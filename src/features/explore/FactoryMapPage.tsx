@@ -3,10 +3,10 @@
  * and searches them, and opens a selected factory's summary and Studio.
  *
  * Basemap style, analytical layers, filters and selection are independent:
- * changing one never resets the others. The map canvases (3D environment,
- * flat basemaps and the offline schematic map) are not built yet: the canvas
- * is an empty placeholder and map interactions (clicks, drawing points,
- * measuring points, camera moves) arrive once a map feeds them in.
+ * changing one never resets the others. The light Map basemap is live: top
+ * or tilted view, building blocks and ground shadows for a Malaysia date and
+ * time. The 3D environment and the offline schematic map are not built yet
+ * and show an empty canvas.
  */
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -36,7 +36,7 @@ import {
 } from 'lucide-react';
 import { distanceM, validatePolygon, type LonLat } from '@/domain/geometry/polygon';
 import { summarisePortfolio } from '@/domain/portfolio/summary';
-import { FACTORIES, filterFactories, isFilterActive, SOLAR_LABEL, STATE_LABEL, type Factory } from '@/domain/enterprise/factories';
+import { FACTORIES, factoryBounds, factoryForFeature, filterFactories, isFilterActive, SOLAR_LABEL, STATE_LABEL, type Factory } from '@/domain/enterprise/factories';
 import { useGis, type DrawnSite, type LayerId } from '@/stores/gis';
 import { Page } from '@/components/layout/Page';
 import { Button } from '@/components/ui/Button';
@@ -44,11 +44,14 @@ import { Dialog } from '@/components/ui/Dialog';
 import { SegmentedControl, TextInput } from '@/components/ui/Field';
 import { cn } from '@/components/ui/cn';
 import { useT } from '@/i18n';
-import { MAP_FEATURES, type MapFeature } from './data/mapFeatures';
+import { MAP_DEFAULTS, MAP_FEATURES, type MapFeature } from './data/mapFeatures';
 import { siteDesignFor } from './data/siteDesign';
 import { BasemapControl } from './map/BasemapControl';
 import { MapCanvasPlaceholder } from './map/MapCanvasPlaceholder';
 import { basemap, MAP_COLORS } from './map/mapStyle';
+import { MapView, type CameraCommand, type FactoryMarker, type FeatureEmphasis, type FlyTarget } from './map/MapView';
+import { SunControl } from './map/SunControl';
+import { daylightMinutes, instantFromMyt, mytNow, sunPosition, type MytTime } from './map/sun';
 import { FactorySummary } from './panels/FactorySummary';
 import { SitePanel } from './panels/SitePanel';
 
@@ -59,7 +62,7 @@ export const LAYER_META: { id: LayerId; label: string; color: string; note?: str
   { id: 'proposed-developments', label: 'Proposed developments', color: MAP_COLORS.proposed },
   { id: 'zones', label: 'Industrial zones (schematic)', color: MAP_COLORS.zone },
   { id: 'solar-resource', label: 'Solar potential', color: MAP_COLORS.solar, note: 'Demo / assumed' },
-  { id: 'osm-buildings', label: 'OSM building context', color: '#5b6b62', note: '3D style only' },
+  { id: 'osm-buildings', label: 'OSM building context', color: '#5b6b62', note: 'Buildings and their shadows' },
   { id: 'land-use', label: 'Land use', color: '#8aa', note: 'No authorised source', disabled: true },
   { id: 'flood', label: 'Flood risk', color: '#5af', note: 'No authorised source', disabled: true },
 ];
@@ -109,11 +112,76 @@ export default function FactoryMapPage() {
   const selectedDesign = siteDesignFor(selectedFactory?.id);
   const style = basemap(gis.mapStyle);
   const threeD = style.threeD && !offline;
+  const liveMap = style.id === 'light' && !offline;
 
-  /** "All factories": clear the focus so every matching factory is shown. */
-  const fitAll = () => gis.selectFactory(null);
+  // Camera: fly targets, view commands, and whether the live map is tilted.
+  const [fly, setFly] = useState<FlyTarget | null>(null);
+  const [camera, setCamera] = useState<(CameraCommand & { nonce: number }) | null>(null);
+  const [tilted, setTilted] = useState(() => (gis.camera?.pitch ?? 0) > 5);
+  const [orbiting, setOrbiting] = useState(false);
+  const command = (c: CameraCommand) => {
+    if (c.kind !== 'orbit') setOrbiting(false);
+    if (c.kind === 'top') setTilted(false);
+    if (c.kind === 'tilt') setTilted(true);
+    setCamera({ ...c, nonce: Date.now() });
+  };
 
-  const focusFactory = (fac: Factory, featureId?: string | null) => gis.selectFactory(fac.id, featureId ?? fac.featureIds[0] ?? null);
+  // Sun time for shadows, in Malaysia time; starts at the current time.
+  const [sunTime, setSunTime] = useState<MytTime>(() => mytNow());
+  const [playing, setPlaying] = useState(false);
+  const sunAt = useMemo(() => instantFromMyt(sunTime), [sunTime]);
+  const sunPlace = selectedFactory?.anchor ?? MAP_DEFAULTS.center;
+  const sun = sunPosition(sunAt, sunPlace);
+  const daylight = useMemo(() => daylightMinutes(sunTime.date, sunPlace), [sunTime.date, sunPlace]);
+
+  /** "All factories": clear the focus and fit every matching factory. */
+  const fitAll = () => {
+    gis.selectFactory(null);
+    const b = factoryBounds(matching);
+    if (b) setFly({ bounds: b, nonce: Date.now() });
+  };
+
+  const focusFactory = (fac: Factory, featureId?: string | null, zoom?: number) => {
+    gis.selectFactory(fac.id, featureId ?? fac.featureIds[0] ?? null);
+    setFly({ center: fac.anchor, zoom, nonce: Date.now() });
+  };
+
+  /** Map click on a feature (or empty map when id is null). */
+  const onFeatureClick = (id: string | null) => {
+    if (!id) return gis.multiSelectMode ? undefined : gis.clearSelection();
+    if (gis.multiSelectMode) return gis.toggleMulti(id);
+    const fac = factoryForFeature(factories, id);
+    if (fac) return gis.selectFactory(fac.id, id);
+    gis.selectFactory(null);
+    gis.select(id);
+  };
+
+  // What the map highlights: the focused factory, other factories, filtered-out ones.
+  const emphasis = useMemo<FeatureEmphasis>(() => {
+    const out: FeatureEmphasis = {};
+    for (const fac of factories) {
+      const shown = matching.some((m) => m.id === fac.id);
+      const level = !shown ? -1 : !selectedFactory ? 1 : fac.id === selectedFactory.id ? 2 : 0;
+      for (const id of fac.featureIds) out[id] = level;
+    }
+    if (!selectedFactory && gis.selectedFeatureId) out[gis.selectedFeatureId] = 2;
+    return out;
+  }, [factories, matching, selectedFactory, gis.selectedFeatureId]);
+  const selectedIds = useMemo(
+    () => (gis.multiSelectMode ? gis.multiSelectIds : selectedFactory ? selectedFactory.featureIds.slice(0, 1) : gis.selectedFeatureId ? [gis.selectedFeatureId] : []),
+    [gis.multiSelectMode, gis.multiSelectIds, selectedFactory, gis.selectedFeatureId],
+  );
+  const markers = useMemo<FactoryMarker[]>(
+    () =>
+      factories.map((fac) => ({
+        id: fac.id,
+        code: fac.code,
+        anchor: fac.anchor,
+        planned: fac.state === 'PLANNED',
+        emphasis: !matching.some((m) => m.id === fac.id) ? 'hidden' : !selectedFactory ? 'normal' : fac.id === selectedFactory.id ? 'selected' : 'dimmed',
+      })),
+    [factories, matching, selectedFactory],
+  );
 
   const finishDrawing = () => {
     const ring = [...draft];
@@ -163,7 +231,37 @@ export default function FactoryMapPage() {
       <div className="solar-map flex h-full min-h-0 w-full flex-col overflow-hidden bg-map" data-map-root>
         <div className="solar-map-canvas relative min-h-0 flex-1">
           {/* Map canvas */}
-          <MapCanvasPlaceholder basemap={style} offline={offline} />
+          {liveMap ? (
+            <MapView
+              initialCamera={gis.camera}
+              defaultCenter={MAP_DEFAULTS.center}
+              defaultZoom={MAP_DEFAULTS.zoom}
+              features={all}
+              drawnSites={gis.drawnSites}
+              layers={gis.layers}
+              emphasis={emphasis}
+              selectedIds={selectedIds}
+              markers={markers}
+              sunAt={sunAt}
+              fly={fly}
+              camera={camera}
+              draft={draft}
+              measure={measure}
+              pointerMode={drawing ? 'draw' : measuring ? 'measure' : 'select'}
+              onFeatureClick={onFeatureClick}
+              onMapClick={(p) => (drawing ? setDraft((r) => [...r, p]) : setMeasure((r) => [...r, p]))}
+              onMapDoubleClick={finishDrawing}
+              onCamera={gis.setCamera}
+              onPitchChange={setTilted}
+              onMarkerClick={(id) => {
+                const fac = factories.find((f) => f.id === id);
+                if (fac) focusFactory(fac);
+              }}
+              onUnavailable={() => setForceOffline(true)}
+            />
+          ) : (
+            <MapCanvasPlaceholder basemap={style} offline={offline} />
+          )}
 
           {/* Left panel: enterprise factories, map layers */}
           {!showPanel && (
@@ -462,7 +560,7 @@ export default function FactoryMapPage() {
                   factory={selectedFactory}
                   onClose={() => gis.clearSelection()}
                   design={selectedDesign}
-                  onZoomRoof={selectedDesign && threeD ? () => focusFactory(selectedFactory) : undefined}
+                  onZoomRoof={selectedDesign && (threeD || liveMap) ? () => focusFactory(selectedFactory, null, 18) : undefined}
                 />
               ) : (
                 <SitePanel feature={selected} drawn={selectedDrawn} onClose={() => gis.select(null)} onCreateFromDrawn={setCreateFrom} onRemoveDrawn={gis.removeDrawnSite} />
@@ -484,16 +582,41 @@ export default function FactoryMapPage() {
               onMultiSelect={() => gis.setMultiSelectMode(!gis.multiSelectMode)}
               onMeasure={toggleMeasuring}
             />
-            {threeD && (
+            {style.tilt && !offline && (
               <div role="toolbar" aria-label="3D view" className="flex items-center gap-0.5 bg-surface shadow-pop">
-                <ViewButton label="2D top view" icon={<Square size={15} />} text="2D" />
-                <ViewButton label="3D tilted view" icon={<Box size={15} />} text="3D" />
+                <ViewButton live={liveMap} label="2D top view" icon={<Square size={15} />} text="2D" active={liveMap && !tilted} onClick={() => command({ kind: 'top' })} />
+                <ViewButton live={liveMap} label="3D tilted view" icon={<Box size={15} />} text="3D" active={liveMap && tilted} onClick={() => command({ kind: 'tilt' })} />
                 <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
-                <ViewButton label="Rotate left 45°" icon={<RotateCcw size={15} />} />
-                <ViewButton label="Rotate right 45°" icon={<RotateCw size={15} />} />
-                <ViewButton label="Orbit around the view" icon={<Orbit size={15} />} text="Orbit" />
-                <ViewButton label="Face north" icon={<Compass size={15} />} />
+                <ViewButton live={liveMap} label="Rotate left 45°" icon={<RotateCcw size={15} />} onClick={() => command({ kind: 'rotate', deg: -45 })} />
+                <ViewButton live={liveMap} label="Rotate right 45°" icon={<RotateCw size={15} />} onClick={() => command({ kind: 'rotate', deg: 45 })} />
+                <ViewButton
+                  live={liveMap}
+                  label={orbiting ? 'Stop orbiting' : 'Orbit around the view'}
+                  icon={<Orbit size={15} />}
+                  text="Orbit"
+                  active={orbiting}
+                  onClick={() => {
+                    setOrbiting(!orbiting);
+                    if (!orbiting) setTilted(true);
+                    setCamera({ kind: 'orbit', on: !orbiting, nonce: Date.now() });
+                  }}
+                />
+                <ViewButton live={liveMap} label="Face north" icon={<Compass size={15} />} onClick={() => command({ kind: 'north' })} />
               </div>
+            )}
+            {liveMap && (
+              <SunControl
+                time={sunTime}
+                daylight={daylight}
+                sunAltitudeDeg={sun.altitudeDeg}
+                playing={playing}
+                onTime={setSunTime}
+                onPlaying={setPlaying}
+                onNow={() => {
+                  setPlaying(false);
+                  setSunTime(mytNow());
+                }}
+              />
             )}
           </div>
 
@@ -526,15 +649,20 @@ export default function FactoryMapPage() {
   );
 }
 
-/** 3D camera control; the 3D environment wires it up when it is built. */
-function ViewButton({ label, icon, text }: { label: string; icon: React.ReactNode; text?: string }) {
+/** Camera control. Live on the Map; the 3D environment wires it up when it is built. */
+function ViewButton({ label, icon, text, live, active, onClick }: { label: string; icon: React.ReactNode; text?: string; live: boolean; active?: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       aria-label={label}
-      title={`${label} (available with the 3D environment)`}
-      disabled
-      className="inline-flex h-8 items-center gap-1 rounded px-2 text-[12px] font-medium text-muted disabled:cursor-not-allowed"
+      title={live ? label : `${label} (available with the 3D environment)`}
+      aria-pressed={live && active !== undefined ? active : undefined}
+      disabled={!live}
+      onClick={onClick}
+      className={cn(
+        'inline-flex h-8 items-center gap-1 rounded px-2 text-[12px] font-medium disabled:cursor-not-allowed',
+        active ? 'bg-[#efefef] text-ink' : 'text-muted hover:bg-[#efefef] hover:text-ink disabled:hover:bg-transparent disabled:hover:text-muted',
+      )}
     >
       {icon}
       {text && <span>{text}</span>}

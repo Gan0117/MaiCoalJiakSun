@@ -1,0 +1,498 @@
+/**
+ * Light factory map (MapLibre). Top view or tilted 3D view with OSM
+ * buildings as plain blocks, the enterprise's factories in teal, planned
+ * buildings as see-through massing, and ground shadows for the chosen
+ * Malaysia date and time. Building walls are lit from the same sun.
+ *
+ * OSM buildings that overlap an enterprise footprint are hidden, so every
+ * place is drawn once. Calls onUnavailable when the style or WebGL fails.
+ */
+import { useEffect, useRef } from 'react';
+import { Minus, Plus } from 'lucide-react';
+import maplibregl, { type GeoJSONSource, type Map as MLMap } from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import type { FeatureCollection, Polygon } from 'geojson';
+import type { LonLat } from '@/domain/geometry/polygon';
+import type { DrawnSite, LayerId, MapCamera } from '@/stores/gis';
+import type { MapFeature } from '../data/mapFeatures';
+import { LIGHT_STYLE_URL, MAP_COLORS, OSM_BUILDINGS_TILEJSON, STYLE_TIMEOUT_MS, TILT_PITCH } from './mapStyle';
+import { shadowCollection, MIN_SUN_ALTITUDE_DEG, type ShadowCaster } from './shadows';
+import { sunPosition, type SunPosition } from './sun';
+
+/** Camera commands from the on-map view controls. */
+export type CameraCommand = { kind: 'top' | 'tilt' | 'north' } | { kind: 'rotate'; deg: number } | { kind: 'orbit'; on: boolean };
+
+export interface FlyTarget {
+  center?: LonLat;
+  zoom?: number;
+  bounds?: [LonLat, LonLat];
+  nonce: number;
+}
+
+/** A factory label on the map. */
+export interface FactoryMarker {
+  id: string;
+  code: string;
+  anchor: LonLat;
+  planned: boolean;
+  emphasis: 'selected' | 'normal' | 'dimmed' | 'hidden';
+}
+
+/** Emphasis per map feature: 2 focused, 1 normal, 0 subdued, -1 filtered out. */
+export type FeatureEmphasis = Record<string, 2 | 1 | 0 | -1>;
+
+export interface MapViewProps {
+  initialCamera: MapCamera | null;
+  defaultCenter: LonLat;
+  defaultZoom: number;
+  features: MapFeature[];
+  drawnSites: DrawnSite[];
+  layers: Record<LayerId, boolean>;
+  emphasis: FeatureEmphasis;
+  selectedIds: string[];
+  markers: FactoryMarker[];
+  sunAt: Date;
+  fly: FlyTarget | null;
+  camera: (CameraCommand & { nonce: number }) | null;
+  draft: LonLat[];
+  measure: LonLat[];
+  pointerMode: 'select' | 'draw' | 'measure';
+  onFeatureClick: (id: string | null) => void;
+  onMapClick: (p: LonLat) => void;
+  onMapDoubleClick: () => void;
+  onCamera: (c: MapCamera) => void;
+  onPitchChange: (tilted: boolean) => void;
+  onMarkerClick: (factoryId: string) => void;
+  onUnavailable: () => void;
+}
+
+const CLICKABLE = ['co-extrude', 'co-ghost', 'co-plot-fill', 'co-drawn-fill'];
+const SHADOW_MIN_ZOOM = 13;
+const MAX_OSM_CASTERS = 6000;
+const FALLBACK_HEIGHT_M = 6;
+
+type Casters = { osm: ShadowCaster[]; own: ShadowCaster[]; plan: ShadowCaster[] };
+
+function emptyFC(): FeatureCollection {
+  return { type: 'FeatureCollection', features: [] };
+}
+
+function featureCollection(features: MapFeature[], drawn: DrawnSite[], emphasis: FeatureEmphasis): FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: [
+      ...features.map((f) => ({
+        type: 'Feature' as const,
+        id: f.id,
+        properties: { id: f.id, layer: f.layer, height: f.heightM ?? 0, emph: emphasis[f.id] ?? 1, own: f.siteId ? 1 : 0, area: f.areaM2 ?? Number.MAX_SAFE_INTEGER },
+        geometry: { type: 'Polygon' as const, coordinates: [f.ring] },
+      })),
+      ...drawn.map((d) => ({
+        type: 'Feature' as const,
+        id: d.id,
+        properties: { id: d.id, layer: 'drawn', height: 0, emph: emphasis[d.id] ?? 1, own: 0, area: d.areaM2 },
+        geometry: { type: 'Polygon' as const, coordinates: [d.ring] },
+      })),
+    ],
+  };
+}
+
+function pointInRing([x, y]: LonLat, ring: LonLat[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+function ringCentroid(ring: LonLat[]): LonLat {
+  let x = 0;
+  let y = 0;
+  for (const p of ring) {
+    x += p[0];
+    y += p[1];
+  }
+  return [x / ring.length, y / ring.length];
+}
+
+export function MapView(props: MapViewProps) {
+  const container = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MLMap | null>(null);
+  const latest = useRef(props);
+  latest.current = props;
+  const casters = useRef<Casters>({ osm: [], own: [], plan: [] });
+  const hiddenOsm = useRef<(string | number)[]>([]);
+  const markerRefs = useRef(new Map<string, { marker: maplibregl.Marker; el: HTMLButtonElement }>());
+  const orbit = useRef<number | null>(null);
+  const ready = useRef(false);
+
+  // Create the map once.
+  useEffect(() => {
+    if (!container.current) return;
+    let map: MLMap;
+    const cam = props.initialCamera;
+    try {
+      map = new maplibregl.Map({
+        container: container.current,
+        style: LIGHT_STYLE_URL,
+        center: cam?.center ?? props.defaultCenter,
+        zoom: cam?.zoom ?? props.defaultZoom,
+        pitch: cam?.pitch ?? 0,
+        bearing: cam?.bearing ?? 0,
+        maxPitch: 70,
+        attributionControl: { compact: true },
+        canvasContextAttributes: { antialias: true },
+      });
+    } catch {
+      props.onUnavailable();
+      return;
+    }
+    mapRef.current = map;
+    const timeout = window.setTimeout(() => {
+      if (!ready.current) latest.current.onUnavailable();
+    }, STYLE_TIMEOUT_MS);
+    map.on('error', (e) => {
+      if (!ready.current && /style|Failed to fetch|NetworkError/i.test(String(e.error?.message ?? ''))) latest.current.onUnavailable();
+    });
+
+    map.on('load', () => {
+      ready.current = true;
+      window.clearTimeout(timeout);
+      addLayers(map);
+      syncAll(map);
+      collectCasters(map);
+      updateShadows(map);
+    });
+    map.on('idle', () => {
+      if (!ready.current) return;
+      const before = casters.current.osm.length;
+      collectCasters(map);
+      if (casters.current.osm.length !== before) updateShadows(map);
+    });
+    map.on('moveend', () => {
+      const c = map.getCenter();
+      latest.current.onCamera({ center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() });
+    });
+    map.on('pitchend', () => latest.current.onPitchChange(map.getPitch() > 5));
+    map.on('click', (e) => {
+      const p = latest.current;
+      if (p.pointerMode !== 'select') {
+        p.onMapClick([e.lngLat.lng, e.lngLat.lat]);
+        return;
+      }
+      const hits = map.queryRenderedFeatures(e.point, { layers: CLICKABLE.filter((l) => map.getLayer(l)) });
+      const ids = hits
+        .map((h) => ({ id: String(h.properties?.id), area: Number(h.properties?.area) }))
+        .filter((h) => (p.emphasis[h.id] ?? 1) >= 0)
+        .sort((a, b) => a.area - b.area);
+      p.onFeatureClick(ids[0]?.id ?? null);
+    });
+    map.on('dblclick', (e) => {
+      if (latest.current.pointerMode === 'draw') {
+        e.preventDefault();
+        latest.current.onMapDoubleClick();
+      }
+    });
+    map.on('mousemove', (e) => {
+      if (latest.current.pointerMode !== 'select') {
+        map.getCanvas().style.cursor = 'crosshair';
+        return;
+      }
+      const hits = map.queryRenderedFeatures(e.point, { layers: CLICKABLE.filter((l) => map.getLayer(l)) });
+      map.getCanvas().style.cursor = hits.length ? 'pointer' : '';
+    });
+
+    const markers = markerRefs.current;
+    return () => {
+      window.clearTimeout(timeout);
+      if (orbit.current) cancelAnimationFrame(orbit.current);
+      markers.forEach((m) => m.marker.remove());
+      markers.clear();
+      map.remove();
+      mapRef.current = null;
+      ready.current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function addLayers(map: MLMap) {
+    const style = map.getStyle();
+    const layers = style.layers ?? [];
+    // The basemap's own flat buildings are replaced by the extruded OSM blocks below.
+    for (const l of layers) if ('source-layer' in l && l['source-layer'] === 'building') map.setLayoutProperty(l.id, 'visibility', 'none');
+    const firstRoad = layers.find((l) => /road|tunnel|bridge|highway|transportation/i.test(l.id))?.id;
+    // Overlays go above every road and area layer, under the labels that close the style.
+    // (Some labels, such as waterway names, sit low in the stack and must not be used.)
+    let lastShape = -1;
+    layers.forEach((l, i) => {
+      if (l.type !== 'symbol') lastShape = i;
+    });
+    const firstSymbol = layers[lastShape + 1]?.id;
+
+    map.addSource('osm3d', { type: 'vector', url: OSM_BUILDINGS_TILEJSON });
+    map.addSource('co', { type: 'geojson', data: emptyFC(), promoteId: 'id' });
+    map.addSource('sun-shadows', { type: 'geojson', data: emptyFC() });
+    map.addSource('sun-shadows-plan', { type: 'geojson', data: emptyFC() });
+    map.addSource('draft', { type: 'geojson', data: emptyFC() });
+
+    // Shadows sit on the ground, under roads, so streets stay readable.
+    map.addLayer({ id: 'sun-shadows-plan', type: 'fill', source: 'sun-shadows-plan', minzoom: SHADOW_MIN_ZOOM, paint: { 'fill-color': '#d3d7cf', 'fill-antialias': false } }, firstRoad);
+    map.addLayer({ id: 'sun-shadows', type: 'fill', source: 'sun-shadows', minzoom: SHADOW_MIN_ZOOM, paint: { 'fill-color': MAP_COLORS.shadow, 'fill-antialias': false } }, firstRoad);
+
+    map.addLayer({ id: 'co-zone-fill', type: 'fill', source: 'co', filter: ['in', ['get', 'layer'], ['literal', ['zones', 'solar-resource']]], paint: { 'fill-color': ['match', ['get', 'layer'], 'zones', MAP_COLORS.zone, MAP_COLORS.solar], 'fill-opacity': 0.06 } }, firstSymbol);
+    map.addLayer({ id: 'co-zone-line', type: 'line', source: 'co', filter: ['in', ['get', 'layer'], ['literal', ['zones', 'solar-resource']]], paint: { 'line-color': ['match', ['get', 'layer'], 'zones', MAP_COLORS.zone, MAP_COLORS.solar], 'line-width': 1, 'line-dasharray': [3, 2] } }, firstSymbol);
+    map.addLayer({ id: 'co-plot-fill', type: 'fill', source: 'co', filter: ['==', ['get', 'layer'], 'development-plots'], paint: { 'fill-color': MAP_COLORS.plot, 'fill-opacity': ['case', ['<', ['get', 'emph'], 0], 0, ['==', ['get', 'emph'], 2], 0.16, 0.1] } }, firstSymbol);
+    map.addLayer({ id: 'co-plot-line', type: 'line', source: 'co', filter: ['==', ['get', 'layer'], 'development-plots'], paint: { 'line-color': MAP_COLORS.plot, 'line-width': ['case', ['==', ['get', 'emph'], 2], 2.5, 1.5], 'line-opacity': ['case', ['<', ['get', 'emph'], 0], 0, 1], 'line-dasharray': [3, 2] } }, firstSymbol);
+    map.addLayer({ id: 'co-halo', type: 'line', source: 'co', filter: ['==', ['get', 'id'], ''], paint: { 'line-color': MAP_COLORS.existing, 'line-width': 9, 'line-opacity': 0.35, 'line-blur': 1 } }, firstSymbol);
+
+    map.addLayer(
+      {
+        id: 'osm-buildings',
+        type: 'fill-extrusion',
+        source: 'osm3d',
+        'source-layer': 'building',
+        minzoom: SHADOW_MIN_ZOOM,
+        paint: {
+          'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], FALLBACK_HEIGHT_M], 4, MAP_COLORS.osmBuilding, 30, MAP_COLORS.osmBuildingTall],
+          'fill-extrusion-height': ['coalesce', ['get', 'render_height'], FALLBACK_HEIGHT_M],
+          'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+          'fill-extrusion-vertical-gradient': true,
+        },
+      },
+      firstSymbol,
+    );
+    const own: maplibregl.ExpressionSpecification = ['==', ['get', 'own'], 1];
+    map.addLayer(
+      {
+        id: 'co-extrude',
+        type: 'fill-extrusion',
+        source: 'co',
+        filter: ['all', ['==', ['get', 'layer'], 'existing-buildings'], ['>=', ['get', 'emph'], 0]],
+        paint: {
+          'fill-extrusion-color': ['match', ['get', 'emph'], 2, MAP_COLORS.selected, 0, '#8fc9b4', MAP_COLORS.existing],
+          'fill-extrusion-height': ['get', 'height'],
+          'fill-extrusion-vertical-gradient': true,
+        },
+      },
+      firstSymbol,
+    );
+    // Planned buildings: see-through massing, so they read as assumed, not built.
+    map.addLayer(
+      {
+        id: 'co-ghost',
+        type: 'fill-extrusion',
+        source: 'co',
+        filter: ['all', ['==', ['get', 'layer'], 'proposed-developments'], ['>=', ['get', 'emph'], 0]],
+        paint: {
+          'fill-extrusion-color': ['case', own, ['match', ['get', 'emph'], 2, '#5fb79a', '#9fd6c3'], '#c9ccc6'],
+          'fill-extrusion-height': ['get', 'height'],
+          'fill-extrusion-opacity': 0.5,
+        },
+      },
+      firstSymbol,
+    );
+    map.addLayer({ id: 'co-outline', type: 'line', source: 'co', filter: ['==', ['get', 'id'], ''], paint: { 'line-color': MAP_COLORS.selected, 'line-width': 2 } }, firstSymbol);
+    map.addLayer({ id: 'co-drawn-fill', type: 'fill', source: 'co', filter: ['==', ['get', 'layer'], 'drawn'], paint: { 'fill-color': MAP_COLORS.drawn, 'fill-opacity': 0.08 } }, firstSymbol);
+    map.addLayer({ id: 'co-drawn-line', type: 'line', source: 'co', filter: ['==', ['get', 'layer'], 'drawn'], paint: { 'line-color': MAP_COLORS.drawn, 'line-width': 2, 'line-dasharray': [1, 1.5] } }, firstSymbol);
+    map.addLayer({ id: 'draft-line', type: 'line', source: 'draft', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': MAP_COLORS.drawn, 'line-width': 2, 'line-dasharray': [2, 1.5] } });
+    map.addLayer({ id: 'draft-pts', type: 'circle', source: 'draft', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 4, 'circle-color': '#ffffff', 'circle-stroke-color': MAP_COLORS.drawn, 'circle-stroke-width': 2 } });
+  }
+
+  /** Re-read OSM building footprints in view and mark those under enterprise footprints. */
+  function collectCasters(map: MLMap) {
+    const p = latest.current;
+    const ownRings = p.features.filter((f) => f.siteId && (f.layer === 'existing-buildings' || f.layer === 'proposed-developments' || f.layer === 'development-plots')).map((f) => f.ring);
+    casters.current.own = p.features.filter((f) => f.layer === 'existing-buildings' && (p.emphasis[f.id] ?? 1) >= 0 && f.heightM).map((f) => ({ ring: f.ring, heightM: f.heightM ?? 0 }));
+    casters.current.plan = p.features.filter((f) => f.layer === 'proposed-developments' && (p.emphasis[f.id] ?? 1) >= 0 && f.heightM).map((f) => ({ ring: f.ring, heightM: f.heightM ?? 0 }));
+    if (!map.getSource('osm3d') || map.getZoom() < SHADOW_MIN_ZOOM) {
+      casters.current.osm = [];
+      return;
+    }
+    const seen = new Set<string | number>();
+    const hidden = new Set<string | number>();
+    const osm: ShadowCaster[] = [];
+    let features: ReturnType<MLMap["querySourceFeatures"]> = [];
+    try {
+      features = map.querySourceFeatures('osm3d', { sourceLayer: 'building' });
+    } catch {
+      features = [];
+    }
+    for (const f of features) {
+      if (osm.length >= MAX_OSM_CASTERS) break;
+      const key = f.id ?? JSON.stringify((f.geometry as Polygon).coordinates?.[0]?.[0]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const heightM = Number(f.properties?.render_height ?? FALLBACK_HEIGHT_M);
+      const rings: LonLat[][] =
+        f.geometry.type === 'Polygon' ? [f.geometry.coordinates[0] as LonLat[]] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates.map((poly: number[][][]) => poly[0] as LonLat[]) : [];
+      for (const ring of rings) {
+        if (ownRings.some((own) => pointInRing(ringCentroid(ring), own))) {
+          if (f.id != null) hidden.add(f.id);
+          continue;
+        }
+        osm.push({ ring, heightM });
+      }
+    }
+    casters.current.osm = osm;
+    const ids = [...hidden];
+    if (ids.join() !== hiddenOsm.current.join()) {
+      hiddenOsm.current = ids;
+      syncOsmFilter(map);
+    }
+  }
+
+  function syncOsmFilter(map: MLMap) {
+    if (!map.getLayer('osm-buildings')) return;
+    map.setFilter('osm-buildings', hiddenOsm.current.length ? ['!', ['in', ['id'], ['literal', hiddenOsm.current]]] : null);
+  }
+
+  function updateShadows(map: MLMap) {
+    const p = latest.current;
+    const center = map.getCenter();
+    const sun = sunPosition(p.sunAt, [center.lng, center.lat]);
+    const showOsm = p.layers['osm-buildings'];
+    (map.getSource('sun-shadows') as GeoJSONSource | undefined)?.setData(shadowCollection([...(showOsm ? casters.current.osm : []), ...(p.layers['existing-buildings'] ? casters.current.own : [])], sun));
+    (map.getSource('sun-shadows-plan') as GeoJSONSource | undefined)?.setData(shadowCollection(p.layers['proposed-developments'] ? casters.current.plan : [], sun));
+    applyLight(map, sun);
+  }
+
+  function applyLight(map: MLMap, sun: SunPosition) {
+    const up = sun.altitudeDeg >= MIN_SUN_ALTITUDE_DEG;
+    map.setLight({
+      anchor: 'map',
+      color: up ? '#ffffff' : '#c9d1e0',
+      intensity: up ? 0.45 : 0.2,
+      position: [1.3, sun.azimuthDeg, Math.min(88, Math.max(10, 90 - sun.altitudeDeg))],
+    });
+  }
+
+  function syncAll(map: MLMap) {
+    const p = latest.current;
+    (map.getSource('co') as GeoJSONSource | undefined)?.setData(featureCollection(p.features, p.drawnSites, p.emphasis));
+    const vis = (on: boolean) => (on ? 'visible' : 'none');
+    map.setLayoutProperty('osm-buildings', 'visibility', vis(p.layers['osm-buildings']));
+    map.setLayoutProperty('co-extrude', 'visibility', vis(p.layers['existing-buildings']));
+    map.setLayoutProperty('co-ghost', 'visibility', vis(p.layers['proposed-developments']));
+    for (const id of ['co-plot-fill', 'co-plot-line']) map.setLayoutProperty(id, 'visibility', vis(p.layers['development-plots']));
+    const zoneLayers: string[] = [p.layers.zones && 'zones', p.layers['solar-resource'] && 'solar-resource'].filter(Boolean) as string[];
+    for (const id of ['co-zone-fill', 'co-zone-line']) map.setFilter(id, ['in', ['get', 'layer'], ['literal', zoneLayers]]);
+    map.setFilter('co-halo', ['in', ['get', 'id'], ['literal', p.selectedIds]]);
+    map.setFilter('co-outline', ['in', ['get', 'id'], ['literal', p.selectedIds]]);
+    syncMarkers(map);
+  }
+
+  function syncMarkers(map: MLMap) {
+    const p = latest.current;
+    const refs = markerRefs.current;
+    for (const m of p.markers) {
+      let ref = refs.get(m.id);
+      if (!ref) {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'solar-factory-marker';
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          latest.current.onMarkerClick(m.id);
+        });
+        ref = { el, marker: new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -6] }).setLngLat(m.anchor).addTo(map) };
+        refs.set(m.id, ref);
+      }
+      ref.el.textContent = m.planned ? `${m.code} · planned` : m.code;
+      ref.el.dataset.emphasis = m.emphasis;
+      ref.el.dataset.planned = m.planned ? 'true' : 'false';
+      ref.el.setAttribute('aria-label', `Select ${m.code}`);
+      ref.el.style.display = m.emphasis === 'hidden' ? 'none' : '';
+    }
+  }
+
+  // Data, layers, selection and filters.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready.current) return;
+    syncAll(map);
+    collectCasters(map);
+    updateShadows(map);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.features, props.drawnSites, props.layers, props.emphasis, props.selectedIds, props.markers]);
+
+  // Sun time: recompute shadows only, on the next frame.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready.current) return;
+    const id = requestAnimationFrame(() => updateShadows(map));
+    return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.sunAt]);
+
+  // Draft polygon and measuring line.
+  useEffect(() => {
+    const map = mapRef.current;
+    const src = map?.getSource('draft') as GeoJSONSource | undefined;
+    if (!src) return;
+    const pts = props.pointerMode === 'measure' ? props.measure : props.draft;
+    const line = props.pointerMode === 'draw' && pts.length > 2 ? [...pts, pts[0]] : pts;
+    src.setData({
+      type: 'FeatureCollection',
+      features: [
+        ...(line.length > 1 ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: line } }] : []),
+        ...pts.map((c) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: c } })),
+      ],
+    });
+  }, [props.draft, props.measure, props.pointerMode]);
+
+  // Fly to a factory or fit a set of factories.
+  useEffect(() => {
+    const map = mapRef.current;
+    const f = props.fly;
+    if (!map || !f) return;
+    const padding = { top: 60, bottom: 80, left: 260, right: 300 };
+    if (f.bounds) map.fitBounds(f.bounds, { padding, maxZoom: 16, duration: 1200 });
+    else if (f.center) map.flyTo({ center: f.center, zoom: f.zoom ?? 16.5, padding, duration: 1400 });
+  }, [props.fly]);
+
+  // View commands: top, tilt, rotate, orbit, north.
+  useEffect(() => {
+    const map = mapRef.current;
+    const c = props.camera;
+    if (!map || !c) return;
+    if (c.kind !== 'orbit' && orbit.current) {
+      cancelAnimationFrame(orbit.current);
+      orbit.current = null;
+    }
+    if (c.kind === 'top') map.easeTo({ pitch: 0, duration: 700 });
+    else if (c.kind === 'tilt') map.easeTo({ pitch: TILT_PITCH, duration: 700 });
+    else if (c.kind === 'north') map.easeTo({ bearing: 0, duration: 700 });
+    else if (c.kind === 'rotate') map.easeTo({ bearing: map.getBearing() + c.deg, duration: 700 });
+    else if (c.kind === 'orbit') {
+      if (orbit.current) cancelAnimationFrame(orbit.current);
+      orbit.current = null;
+      if (c.on) {
+        if (map.getPitch() < 20) map.easeTo({ pitch: TILT_PITCH, duration: 600 });
+        const step = () => {
+          map.setBearing(map.getBearing() + 0.15);
+          orbit.current = requestAnimationFrame(step);
+        };
+        orbit.current = requestAnimationFrame(step);
+      }
+    }
+  }, [props.camera]);
+
+  return (
+    <div className="absolute inset-0">
+      {/* Inline position: the map library's own stylesheet sets position: relative on this element. */}
+      <div ref={container} style={{ position: 'absolute', inset: 0 }} aria-label="Factory map" role="region" />
+      <div className="solar-map-nav" role="toolbar" aria-label="Map navigation">
+        <div className="solar-map-zoom">
+          <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => mapRef.current?.zoomOut()}>
+            <Minus size={17} />
+          </button>
+          <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => mapRef.current?.zoomIn()}>
+            <Plus size={17} />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
