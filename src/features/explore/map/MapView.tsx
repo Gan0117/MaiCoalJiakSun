@@ -12,7 +12,7 @@ import { Minus, Plus } from 'lucide-react';
 import maplibregl, { type GeoJSONSource, type Map as MLMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { FeatureCollection, Polygon } from 'geojson';
-import type { LonLat } from '@/domain/geometry/polygon';
+import { centroid, distanceM, openRing, type LonLat } from '@/domain/geometry/polygon';
 import type { DrawnSite, LayerId, MapCamera } from '@/stores/gis';
 import type { MapFeature } from '../data/mapFeatures';
 import { LIGHT_STYLE_URL, MAP_COLORS, OSM_BUILDINGS_TILEJSON, STYLE_TIMEOUT_MS, TILT_PITCH } from './mapStyle';
@@ -94,6 +94,31 @@ function featureCollection(features: MapFeature[], drawn: DrawnSite[], emphasis:
         properties: { id: f.id, layer: f.layer, height: f.heightM ?? 0, emph: emphasis[f.id] ?? 1, own: f.id in emphasis ? 1 : 0, area: f.areaM2 ?? Number.MAX_SAFE_INTEGER },
         geometry: { type: 'Polygon' as const, coordinates: [f.ring] },
       })),
+      // Measurements for planned sites: two edge lengths each for the plot and the
+      // enterprise's planned building, and the plot area at its centre.
+      ...features
+        .filter((f) => f.layer === 'development-plots' || (f.layer === 'proposed-developments' && f.id in emphasis))
+        .flatMap((f) => {
+          const ring = openRing(f.ring);
+          const plot = f.layer === 'development-plots';
+          const edges = ring.slice(0, 2).map((a, i) => {
+            const b = ring[(i + 1) % ring.length];
+            return {
+              type: 'Feature' as const,
+              properties: { id: f.id, layer: 'dim', kind: plot ? 'plot' : 'building', text: `${distanceM(a, b).toFixed(1)} m`, emph: emphasis[f.id] ?? 1 },
+              geometry: { type: 'Point' as const, coordinates: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] },
+            };
+          });
+          if (!plot || !f.areaM2) return edges;
+          return [
+            ...edges,
+            {
+              type: 'Feature' as const,
+              properties: { id: f.id, layer: 'dim', kind: 'area', text: `Plot ${f.areaM2.toLocaleString('en-MY')} m²`, emph: emphasis[f.id] ?? 1 },
+              geometry: { type: 'Point' as const, coordinates: centroid(ring) },
+            },
+          ];
+        }),
       // Survey markers at the corners of development plots.
       ...features
         .filter((f) => f.layer === 'development-plots')
@@ -379,6 +404,32 @@ export function MapView(props: MapViewProps) {
     map.addLayer({ id: 'co-outline', type: 'line', source: 'co', filter: ['==', ['get', 'id'], ''], paint: { 'line-color': MAP_COLORS.selected, 'line-width': 2 } }, firstSymbol);
     map.addLayer({ id: 'co-drawn-fill', type: 'fill', source: 'co', filter: ['==', ['get', 'layer'], 'drawn'], paint: { 'fill-color': MAP_COLORS.drawn, 'fill-opacity': 0.08 } }, firstSymbol);
     map.addLayer({ id: 'co-drawn-line', type: 'line', source: 'co', filter: ['==', ['get', 'layer'], 'drawn'], paint: { 'line-color': MAP_COLORS.drawn, 'line-width': 2, 'line-dasharray': [1, 1.5] } }, firstSymbol);
+    // Dimension tags: dark pills with white text, as on a site plan.
+    const labelLayer = layers.find((l): l is maplibregl.SymbolLayerSpecification => l.type === 'symbol' && Array.isArray(l.layout?.['text-font']));
+    const font = (labelLayer?.layout?.['text-font'] as string[] | undefined) ?? ['Open Sans Regular'];
+    map.addLayer({
+      id: 'co-dims',
+      type: 'symbol',
+      source: 'co',
+      // Only close enough in that the site is larger than its labels.
+      minzoom: 16.8,
+      filter: ['all', ['==', ['get', 'layer'], 'dim'], ['>=', ['get', 'emph'], 1]],
+      layout: {
+        'text-field': ['get', 'text'],
+        'text-font': font,
+        'text-size': ['match', ['get', 'kind'], 'area', 12, 11],
+        'text-offset': ['match', ['get', 'kind'], 'area', ['literal', [0, 2.2]], ['literal', [0, 0]]],
+        'icon-image': TEXTURES.pill,
+        'icon-text-fit': 'both',
+        'icon-text-fit-padding': [3, 7, 3, 7],
+        'text-allow-overlap': true,
+        'icon-allow-overlap': true,
+      },
+      paint: {
+        'text-color': '#ffffff',
+        'icon-opacity': ['match', ['get', 'kind'], 'plot', 0.9, 'area', 0.9, 0.82],
+      },
+    });
     map.addLayer({ id: 'draft-line', type: 'line', source: 'draft', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': MAP_COLORS.drawn, 'line-width': 2, 'line-dasharray': [2, 1.5] } });
     map.addLayer({ id: 'draft-pts', type: 'circle', source: 'draft', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 4, 'circle-color': '#ffffff', 'circle-stroke-color': MAP_COLORS.drawn, 'circle-stroke-width': 2 } });
   }
@@ -460,7 +511,7 @@ export function MapView(props: MapViewProps) {
     for (const id of ['osm-buildings', 'osm-roofs']) map.setLayoutProperty(id, 'visibility', vis(p.layers['osm-buildings']));
     for (const id of ['co-extrude', 'co-roofs']) map.setLayoutProperty(id, 'visibility', vis(p.layers['existing-buildings']));
     for (const id of ['co-ghost', 'co-ghost-roofs']) map.setLayoutProperty(id, 'visibility', vis(p.layers['proposed-developments']));
-    for (const id of ['co-plot-tint', 'co-plot-fill', 'co-plot-line', 'co-plot-corners']) map.setLayoutProperty(id, 'visibility', vis(p.layers['development-plots']));
+    for (const id of ['co-plot-tint', 'co-plot-fill', 'co-plot-line', 'co-plot-corners', 'co-dims']) map.setLayoutProperty(id, 'visibility', vis(p.layers['development-plots']));
     const zoneLayers: string[] = [p.layers.zones && 'zones', p.layers['solar-resource'] && 'solar-resource'].filter(Boolean) as string[];
     for (const id of ['co-zone-fill', 'co-zone-line']) map.setFilter(id, ['in', ['get', 'layer'], ['literal', zoneLayers]]);
     map.setFilter('co-halo', ['in', ['get', 'id'], ['literal', p.selectedIds]]);

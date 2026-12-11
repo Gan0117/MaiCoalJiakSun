@@ -91,7 +91,23 @@ const hatch: Draw = (g) => {
   g.stroke();
 };
 
-export const TEXTURES = { facade: 'bld-facade', glass: 'bld-glass', cladding: 'bld-cladding', model: 'bld-model', hatch: 'plot-hatch' } as const;
+export const TEXTURES = { facade: 'bld-facade', glass: 'bld-glass', cladding: 'bld-cladding', model: 'bld-model', hatch: 'plot-hatch', pill: 'dim-pill' } as const;
+
+/** Rounded dark tag behind dimension labels; stretches around its text. */
+function addPill(map: MLMap) {
+  const w = 24;
+  const h = 24;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const g = canvas.getContext('2d');
+  if (!g || map.hasImage(TEXTURES.pill)) return;
+  g.fillStyle = '#26282b';
+  g.beginPath();
+  g.roundRect(1, 1, w - 2, h - 2, 8);
+  g.fill();
+  map.addImage(TEXTURES.pill, g.getImageData(0, 0, w, h), { pixelRatio: 2, stretchX: [[10, 14]], stretchY: [[10, 14]], content: [6, 6, 18, 18] });
+}
 
 export function addBuildingTextures(map: MLMap) {
   const all: [string, Draw][] = [
@@ -105,4 +121,5 @@ export function addBuildingTextures(map: MLMap) {
     const data = tile(draw);
     if (data && !map.hasImage(name)) map.addImage(name, data, { pixelRatio: 2 });
   }
+  addPill(map);
 }
