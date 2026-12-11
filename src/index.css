@@ -214,9 +214,12 @@ svg.lucide { stroke-width: 1.5; }
 .solar-sun-control > button { display: grid; place-items: center; height: 28px; min-width: 28px; padding: 0 6px; border-radius: 3px; color: #444; }
 .solar-sun-control > button:hover, .solar-sun-control > button[aria-pressed='true'] { background: #efefef; }
 .solar-sun-time { min-width: 38px; font-weight: 700; font-variant-numeric: tabular-nums; color: #303033; }
-.solar-sun-control input[type='range'] { width: 150px; height: 4px; appearance: none; border-radius: 2px; cursor: pointer; background: linear-gradient(to right, #d7d9dc 0 var(--rise), #f3c46a var(--rise) var(--set), #d7d9dc var(--set) 100%); }
+.solar-sun-control input[type='range'] { width: 168px; height: 4px; appearance: none; border-radius: 2px; cursor: pointer; background: linear-gradient(to right, #d7d9dc 0 var(--rise), #f3c46a var(--rise) var(--set), #d7d9dc var(--set) 100%); }
 .solar-sun-control input[type='range']::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid #ba7517; }
 .solar-sun-control input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid #ba7517; }
 .solar-sun-date { height: 24px; padding: 0 4px; border: 1px solid var(--color-border); border-radius: 3px; font-size: 12px; color: #444; background: #fff; }
 .solar-sun-now { font-size: 12px; font-weight: 600; }
-.solar-sun-alt { display: inline-flex; align-items: center; gap: 3px; min-width: 44px; color: #77777b; font-variant-numeric: tabular-nums; }
+.solar-sun-time small { margin-left: 3px; font-size: 10px; font-weight: 500; color: #9a9a9e; }
+.solar-sun-control > .solar-sun-toggle { display: inline-flex; white-space: nowrap; flex-shrink: 0; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 6px; font-size: 12px; color: #77777b; }
+.solar-sun-control > .solar-sun-toggle[aria-pressed='true'] { background: #e8f2ee; color: #1f5c49; font-weight: 600; }
+.solar-sun-alt { display: inline-flex; white-space: nowrap; align-items: center; gap: 3px; min-width: 44px; color: #77777b; font-variant-numeric: tabular-nums; }

@@ -17,7 +17,7 @@ import type { DrawnSite, LayerId, MapCamera } from '@/stores/gis';
 import type { MapFeature } from '../data/mapFeatures';
 import { LIGHT_STYLE_URL, MAP_COLORS, OSM_BUILDINGS_TILEJSON, STYLE_TIMEOUT_MS, TILT_PITCH } from './mapStyle';
 import { addBuildingTextures, TEXTURES } from './buildingTextures';
-import { shadowCollection, MIN_SUN_ALTITUDE_DEG, type ShadowCaster } from './shadows';
+import { shadowCollection, shadowStrength, MIN_SUN_ALTITUDE_DEG, type ShadowCaster } from './shadows';
 import { sunPosition, type SunPosition } from './sun';
 
 /** Camera commands from the on-map view controls. */
@@ -55,6 +55,8 @@ export interface MapViewProps {
   selectedIds: string[];
   markers: FactoryMarker[];
   sunAt: Date;
+  /** Draw sun shadows (on by default); building lighting still follows the sun. */
+  shadows?: boolean;
   fly: FlyTarget | null;
   camera: (CameraCommand & { nonce: number }) | null;
   draft: LonLat[];
@@ -159,6 +161,16 @@ function ringCentroid(ring: LonLat[]): LonLat {
     y += p[1];
   }
   return [x / ring.length, y / ring.length];
+}
+
+/** Ground colour shadows fade towards when the sun is low. */
+const SHADOW_GROUND = '#f2f2ef';
+
+/** Linear blend of two #rrggbb colours (t = 0 gives a, 1 gives b). */
+function mixHex(a: string, b: string, t: number): string {
+  const ca = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
+  const cb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
+  return `#${ca.map((v, i) => Math.round(v + (cb[i] - v) * t).toString(16).padStart(2, '0')).join('')}`;
 }
 
 /** Closest the camera goes when framing one factory. */
@@ -305,8 +317,15 @@ export function MapView(props: MapViewProps) {
     map.addSource('draft', { type: 'geojson', data: emptyFC() });
 
     // Shadows sit on the ground, under roads, so streets stay readable.
-    map.addLayer({ id: 'sun-shadows-plan', type: 'fill', source: 'sun-shadows-plan', minzoom: SHADOW_MIN_ZOOM, paint: { 'fill-color': '#d3d7cf', 'fill-antialias': false } }, firstRoad);
-    map.addLayer({ id: 'sun-shadows', type: 'fill', source: 'sun-shadows', minzoom: SHADOW_MIN_ZOOM, paint: { 'fill-color': MAP_COLORS.shadow, 'fill-antialias': false } }, firstRoad);
+    // Each shadow is drawn opaque, so overlapping shadows never darken twice; its colour
+    // is blended towards the ground as the sun drops. A blurred outline softens the edge.
+    for (const [id, edge] of [
+      ['sun-shadows-plan', 'sun-shadows-plan-edge'],
+      ['sun-shadows', 'sun-shadows-edge'],
+    ] as const) {
+      map.addLayer({ id: edge, type: 'line', source: id, minzoom: SHADOW_MIN_ZOOM, paint: { 'line-color': MAP_COLORS.shadow, 'line-width': 5, 'line-blur': 5, 'line-opacity': 0.7 } }, firstRoad);
+      map.addLayer({ id, type: 'fill', source: id, minzoom: SHADOW_MIN_ZOOM, paint: { 'fill-color': MAP_COLORS.shadow, 'fill-antialias': false } }, firstRoad);
+    }
 
     map.addLayer({ id: 'co-zone-fill', type: 'fill', source: 'co', filter: ['in', ['get', 'layer'], ['literal', ['zones', 'solar-resource']]], paint: { 'fill-color': ['match', ['get', 'layer'], 'zones', MAP_COLORS.zone, MAP_COLORS.solar], 'fill-opacity': 0.06 } }, firstSymbol);
     map.addLayer({ id: 'co-zone-line', type: 'line', source: 'co', filter: ['in', ['get', 'layer'], ['literal', ['zones', 'solar-resource']]], paint: { 'line-color': ['match', ['get', 'layer'], 'zones', MAP_COLORS.zone, MAP_COLORS.solar], 'line-width': 1, 'line-dasharray': [3, 2] } }, firstSymbol);
@@ -511,18 +530,29 @@ export function MapView(props: MapViewProps) {
     const center = map.getCenter();
     const sun = sunPosition(p.sunAt, [center.lng, center.lat]);
     const showOsm = p.layers['osm-buildings'];
-    (map.getSource('sun-shadows') as GeoJSONSource | undefined)?.setData(shadowCollection([...(showOsm ? casters.current.osm : []), ...(p.layers['existing-buildings'] ? casters.current.own : [])], sun));
-    (map.getSource('sun-shadows-plan') as GeoJSONSource | undefined)?.setData(shadowCollection(p.layers['proposed-developments'] ? casters.current.plan : [], sun));
+    const on = p.shadows !== false;
+    (map.getSource('sun-shadows') as GeoJSONSource | undefined)?.setData(shadowCollection(on ? [...(showOsm ? casters.current.osm : []), ...(p.layers['existing-buildings'] ? casters.current.own : [])] : [], sun));
+    (map.getSource('sun-shadows-plan') as GeoJSONSource | undefined)?.setData(shadowCollection(on && p.layers['proposed-developments'] ? casters.current.plan : [], sun));
+    // Fade with the sun: full colour from about 12° up, ground colour at the horizon.
+    const k = shadowStrength(sun.altitudeDeg);
+    const own = mixHex(SHADOW_GROUND, MAP_COLORS.shadow, k);
+    const plan = mixHex(SHADOW_GROUND, MAP_COLORS.shadowPlanned, k);
+    map.setPaintProperty('sun-shadows', 'fill-color', own);
+    map.setPaintProperty('sun-shadows-edge', 'line-color', own);
+    map.setPaintProperty('sun-shadows-plan', 'fill-color', plan);
+    map.setPaintProperty('sun-shadows-plan-edge', 'line-color', plan);
     applyLight(map, sun);
   }
 
   function applyLight(map: MLMap, sun: SunPosition) {
     const up = sun.altitudeDeg >= MIN_SUN_ALTITUDE_DEG;
+    const k = shadowStrength(sun.altitudeDeg);
     map.setLight({
       anchor: 'map',
-      color: up ? '#fffaf2' : '#e4e9f0',
+      // Warm, soft light near sunrise and sunset; neutral and strong by day.
+      color: up ? mixHex('#ffe8cc', '#fffaf2', k) : '#e4e9f0',
       // Strong enough that sunlit and shaded walls read clearly apart.
-      intensity: up ? 0.55 : 0.3,
+      intensity: up ? 0.35 + 0.2 * k : 0.3,
       position: [1.3, sun.azimuthDeg, Math.min(88, Math.max(10, 90 - sun.altitudeDeg))],
     });
   }
@@ -583,7 +613,7 @@ export function MapView(props: MapViewProps) {
     const id = requestAnimationFrame(() => updateShadows(map));
     return () => cancelAnimationFrame(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.sunAt]);
+  }, [props.sunAt, props.shadows]);
 
   // Draft polygon and measuring line.
   useEffect(() => {

@@ -19,11 +19,22 @@ export interface ShadowCaster {
 }
 
 /** Below this altitude the sun is treated as down and nothing is drawn. */
-export const MIN_SUN_ALTITUDE_DEG = 2;
+export const MIN_SUN_ALTITUDE_DEG = 0.5;
+/** Shadows fade in from the horizon and reach full strength at this altitude. */
+export const FULL_SHADOW_ALTITUDE_DEG = 12;
 /** Longest shadow drawn, so a low sun cannot smear a building across the map. */
 export const MAX_SHADOW_M = 400;
 
 const M_PER_DEG_LAT = 110_540;
+
+/**
+ * How strong shadows read, 0–1: low sun gives weak, diffuse shadows, so
+ * they fade in after sunrise and out before sunset instead of popping.
+ */
+export function shadowStrength(altitudeDeg: number): number {
+  const t = Math.min(1, Math.max(0, (altitudeDeg - MIN_SUN_ALTITUDE_DEG) / (FULL_SHADOW_ALTITUDE_DEG - MIN_SUN_ALTITUDE_DEG)));
+  return t * t * (3 - 2 * t);
+}
 
 /** Shadow offset in metres: east and north components. */
 export function shadowOffsetM(sun: SunPosition, heightM: number): [number, number] | null {

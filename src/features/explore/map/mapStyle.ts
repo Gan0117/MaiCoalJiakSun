@@ -49,6 +49,7 @@ export const MAP_COLORS = {
   roof: '#eeede9',
   roofTower: '#d5dbe0',
   shadow: '#b9beb4',
+  shadowPlanned: '#d3d7cf',
 };
 
 /** Tilt of the 3D view, degrees. */

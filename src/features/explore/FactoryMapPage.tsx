@@ -95,6 +95,7 @@ export default function FactoryMapPage() {
   const factories = useMemo(() => [...FACTORIES, ...gis.userSites.map(userFactory)], [gis.userSites]);
   // Adding a factory: the details and finished boundary; corners in progress live in `draft`.
   const [adding, setAdding] = useState<AddFactoryDraft | null>(null);
+  const [showShadows, setShowShadows] = useState(true);
   const [addError, setAddError] = useState<string | null>(null);
   const [removeId, setRemoveId] = useState<string | null>(null);
   /** Map features with user sites added, Site Editor height changes applied, and the boundary being drawn. */
@@ -329,6 +330,7 @@ export default function FactoryMapPage() {
               selectedIds={selectedIds}
               markers={markers}
               sunAt={sunAt}
+              shadows={showShadows}
               fly={fly}
               camera={camera}
               draft={draft}
@@ -704,6 +706,9 @@ export default function FactoryMapPage() {
                 time={sunTime}
                 daylight={daylight}
                 sunAltitudeDeg={sun.altitudeDeg}
+                sunAzimuthDeg={sun.azimuthDeg}
+                shadows={showShadows}
+                onShadows={setShowShadows}
                 playing={playing}
                 onTime={setSunTime}
                 onPlaying={setPlaying}
