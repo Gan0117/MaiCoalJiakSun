@@ -16,6 +16,7 @@ import type { LonLat } from '@/domain/geometry/polygon';
 import type { DrawnSite, LayerId, MapCamera } from '@/stores/gis';
 import type { MapFeature } from '../data/mapFeatures';
 import { LIGHT_STYLE_URL, MAP_COLORS, OSM_BUILDINGS_TILEJSON, STYLE_TIMEOUT_MS, TILT_PITCH } from './mapStyle';
+import { addBuildingTextures, TEXTURES } from './buildingTextures';
 import { shadowCollection, MIN_SUN_ALTITUDE_DEG, type ShadowCaster } from './shadows';
 import { sunPosition, type SunPosition } from './sun';
 
@@ -66,10 +67,16 @@ export interface MapViewProps {
   onUnavailable: () => void;
 }
 
-const CLICKABLE = ['co-extrude', 'co-ghost', 'co-plot-fill', 'co-drawn-fill'];
+const CLICKABLE = ['co-extrude', 'co-roofs', 'co-ghost', 'co-plot-fill', 'co-drawn-fill'];
 const SHADOW_MIN_ZOOM = 13;
 const MAX_OSM_CASTERS = 6000;
 const FALLBACK_HEIGHT_M = 6;
+/** From this height OSM buildings get a glass curtain wall. */
+const GLASS_TOWER_M = 45;
+/** Thickness of the plain roof cap drawn over textured walls. */
+const ROOF_CAP_M = 0.8;
+/** Building parts the tiles flag as not for 3D (they duplicate an outline). */
+const OSM_BASE_FILTER: maplibregl.ExpressionSpecification = ['!=', ['get', 'hide_3d'], true];
 
 type Casters = { osm: ShadowCaster[]; own: ShadowCaster[]; plan: ShadowCaster[] };
 
@@ -247,6 +254,10 @@ export function MapView(props: MapViewProps) {
     map.addLayer({ id: 'co-plot-line', type: 'line', source: 'co', filter: ['==', ['get', 'layer'], 'development-plots'], paint: { 'line-color': MAP_COLORS.plot, 'line-width': ['case', ['==', ['get', 'emph'], 2], 2.5, 1.5], 'line-opacity': ['case', ['<', ['get', 'emph'], 0], 0, 1], 'line-dasharray': [3, 2] } }, firstSymbol);
     map.addLayer({ id: 'co-halo', type: 'line', source: 'co', filter: ['==', ['get', 'id'], ''], paint: { 'line-color': MAP_COLORS.existing, 'line-width': 9, 'line-opacity': 0.35, 'line-blur': 1 } }, firstSymbol);
 
+    // Buildings are drawn twice: textured walls (windows, floors, cladding),
+    // then a thin plain cap over the top so roofs stay clean and readable.
+    addBuildingTextures(map);
+    const osmHeight: maplibregl.ExpressionSpecification = ['coalesce', ['get', 'render_height'], FALLBACK_HEIGHT_M];
     map.addLayer(
       {
         id: 'osm-buildings',
@@ -254,26 +265,61 @@ export function MapView(props: MapViewProps) {
         source: 'osm3d',
         'source-layer': 'building',
         minzoom: SHADOW_MIN_ZOOM,
+        filter: OSM_BASE_FILTER,
         paint: {
-          'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], FALLBACK_HEIGHT_M], 4, MAP_COLORS.osmBuilding, 30, MAP_COLORS.osmBuildingTall],
-          'fill-extrusion-height': ['coalesce', ['get', 'render_height'], FALLBACK_HEIGHT_M],
+          'fill-extrusion-pattern': ['case', ['>=', osmHeight, GLASS_TOWER_M], TEXTURES.glass, TEXTURES.facade],
+          'fill-extrusion-height': osmHeight,
           'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
           'fill-extrusion-vertical-gradient': true,
         },
       },
       firstSymbol,
     );
+    map.addLayer(
+      {
+        id: 'osm-roofs',
+        type: 'fill-extrusion',
+        source: 'osm3d',
+        'source-layer': 'building',
+        minzoom: SHADOW_MIN_ZOOM,
+        filter: OSM_BASE_FILTER,
+        paint: {
+          'fill-extrusion-color': ['case', ['>=', osmHeight, GLASS_TOWER_M], MAP_COLORS.roofTower, MAP_COLORS.roof],
+          'fill-extrusion-height': osmHeight,
+          'fill-extrusion-base': ['max', ['-', osmHeight, ROOF_CAP_M], ['coalesce', ['get', 'render_min_height'], 0]],
+          'fill-extrusion-vertical-gradient': false,
+        },
+      },
+      firstSymbol,
+    );
     const own: maplibregl.ExpressionSpecification = ['==', ['get', 'own'], 1];
+    const factory: maplibregl.FilterSpecification = ['all', ['==', ['get', 'layer'], 'existing-buildings'], ['>=', ['get', 'emph'], 0]];
     map.addLayer(
       {
         id: 'co-extrude',
         type: 'fill-extrusion',
         source: 'co',
-        filter: ['all', ['==', ['get', 'layer'], 'existing-buildings'], ['>=', ['get', 'emph'], 0]],
+        filter: factory,
         paint: {
-          'fill-extrusion-color': ['match', ['get', 'emph'], 2, MAP_COLORS.selected, 0, '#8fc9b4', MAP_COLORS.existing],
+          'fill-extrusion-pattern': TEXTURES.cladding,
           'fill-extrusion-height': ['get', 'height'],
           'fill-extrusion-vertical-gradient': true,
+        },
+      },
+      firstSymbol,
+    );
+    // The enterprise's roofs carry the highlight colour: teal, darker when focused.
+    map.addLayer(
+      {
+        id: 'co-roofs',
+        type: 'fill-extrusion',
+        source: 'co',
+        filter: factory,
+        paint: {
+          'fill-extrusion-color': ['match', ['get', 'emph'], 2, MAP_COLORS.selected, 0, '#9cc9b9', MAP_COLORS.existing],
+          'fill-extrusion-height': ['+', ['get', 'height'], 0.6],
+          'fill-extrusion-base': ['max', ['-', ['get', 'height'], ROOF_CAP_M], 0],
+          'fill-extrusion-vertical-gradient': false,
         },
       },
       firstSymbol,
@@ -345,7 +391,8 @@ export function MapView(props: MapViewProps) {
 
   function syncOsmFilter(map: MLMap) {
     if (!map.getLayer('osm-buildings')) return;
-    map.setFilter('osm-buildings', hiddenOsm.current.length ? ['!', ['in', ['id'], ['literal', hiddenOsm.current]]] : null);
+    const filter: maplibregl.FilterSpecification = hiddenOsm.current.length ? ['all', OSM_BASE_FILTER, ['!', ['in', ['id'], ['literal', hiddenOsm.current]]]] : OSM_BASE_FILTER;
+    for (const id of ['osm-buildings', 'osm-roofs']) map.setFilter(id, filter);
   }
 
   function updateShadows(map: MLMap) {
@@ -362,8 +409,9 @@ export function MapView(props: MapViewProps) {
     const up = sun.altitudeDeg >= MIN_SUN_ALTITUDE_DEG;
     map.setLight({
       anchor: 'map',
-      color: up ? '#ffffff' : '#c9d1e0',
-      intensity: up ? 0.45 : 0.2,
+      color: up ? '#fffaf2' : '#e4e9f0',
+      // Strong enough that sunlit and shaded walls read clearly apart.
+      intensity: up ? 0.55 : 0.3,
       position: [1.3, sun.azimuthDeg, Math.min(88, Math.max(10, 90 - sun.altitudeDeg))],
     });
   }
@@ -372,8 +420,8 @@ export function MapView(props: MapViewProps) {
     const p = latest.current;
     (map.getSource('co') as GeoJSONSource | undefined)?.setData(featureCollection(p.features, p.drawnSites, p.emphasis));
     const vis = (on: boolean) => (on ? 'visible' : 'none');
-    map.setLayoutProperty('osm-buildings', 'visibility', vis(p.layers['osm-buildings']));
-    map.setLayoutProperty('co-extrude', 'visibility', vis(p.layers['existing-buildings']));
+    for (const id of ['osm-buildings', 'osm-roofs']) map.setLayoutProperty(id, 'visibility', vis(p.layers['osm-buildings']));
+    for (const id of ['co-extrude', 'co-roofs']) map.setLayoutProperty(id, 'visibility', vis(p.layers['existing-buildings']));
     map.setLayoutProperty('co-ghost', 'visibility', vis(p.layers['proposed-developments']));
     for (const id of ['co-plot-fill', 'co-plot-line']) map.setLayoutProperty(id, 'visibility', vis(p.layers['development-plots']));
     const zoneLayers: string[] = [p.layers.zones && 'zones', p.layers['solar-resource'] && 'solar-resource'].filter(Boolean) as string[];

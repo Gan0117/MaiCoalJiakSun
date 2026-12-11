@@ -58,8 +58,8 @@ export const MAP_COLORS = {
   solar: '#ef9f27',
   drawn: '#303033',
   dimmed: '#9aa39e',
-  osmBuilding: '#ffffff',
-  osmBuildingTall: '#e4e7e3',
+  roof: '#eeede9',
+  roofTower: '#d5dbe0',
   shadow: '#b9beb4',
 };
 
