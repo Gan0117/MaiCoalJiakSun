@@ -27,6 +27,8 @@ export interface FlyTarget {
   center?: LonLat;
   zoom?: number;
   bounds?: [LonLat, LonLat];
+  /** Frame one factory: fill the free map area between the panels, keep the current tilt. */
+  focus?: boolean;
   nonce: number;
 }
 
@@ -157,6 +159,27 @@ function ringCentroid(ring: LonLat[]): LonLat {
     y += p[1];
   }
   return [x / ring.length, y / ring.length];
+}
+
+/** Closest the camera goes when framing one factory. */
+const FOCUS_MAX_ZOOM = 19.3;
+
+/** Map padding that keeps a framed site clear of the floating panels and bottom controls. */
+function overlayPadding(container: HTMLElement) {
+  const box = container.getBoundingClientRect();
+  const gap = 28;
+  const visible = (el: Element | null) => {
+    const r = el?.getBoundingClientRect();
+    return r && r.width > 0 && r.height > 0 ? r : null;
+  };
+  const left = visible(container.closest('.solar-map-canvas')?.querySelector('.solar-map-panel') ?? null);
+  const right = visible(container.closest('.solar-map')?.querySelector('.solar-map-inspector') ?? null);
+  return {
+    top: 70,
+    bottom: 110,
+    left: Math.max(gap, left ? left.right - box.left + gap : gap),
+    right: Math.max(gap, right ? box.right - right.left + gap : gap),
+  };
 }
 
 export function MapView(props: MapViewProps) {
@@ -583,8 +606,9 @@ export function MapView(props: MapViewProps) {
     const map = mapRef.current;
     const f = props.fly;
     if (!map || !f) return;
-    const padding = { top: 60, bottom: 80, left: 260, right: 300 };
-    if (f.bounds) map.fitBounds(f.bounds, { padding, maxZoom: 16, duration: 1200 });
+    const padding = overlayPadding(map.getContainer());
+    if (f.bounds && f.focus) map.fitBounds(f.bounds, { padding, maxZoom: FOCUS_MAX_ZOOM, pitch: map.getPitch(), bearing: map.getBearing(), duration: 1400 });
+    else if (f.bounds) map.fitBounds(f.bounds, { padding, maxZoom: 16, duration: 1200 });
     else if (f.center) map.flyTo({ center: f.center, zoom: f.zoom ?? 16.5, padding, duration: 1400 });
   }, [props.fly]);
 

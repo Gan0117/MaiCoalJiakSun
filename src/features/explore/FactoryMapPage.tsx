@@ -141,9 +141,14 @@ export default function FactoryMapPage() {
     if (b) setFly({ bounds: b, nonce: Date.now() });
   };
 
-  const focusFactory = (fac: Factory, featureId?: string | null, zoom?: number) => {
+  /** Select a factory and frame its buildings and plot so they fill the free map area. */
+  const focusFactory = (fac: Factory, featureId?: string | null) => {
     gis.selectFactory(fac.id, featureId ?? fac.featureIds[0] ?? null);
-    setFly({ center: fac.anchor, zoom, nonce: Date.now() });
+    const pts = fac.featureIds.flatMap((id) => byId.get(id)?.ring ?? []);
+    if (!pts.length) return setFly({ center: fac.anchor, zoom: 18, nonce: Date.now() });
+    const lons = pts.map((p) => p[0]);
+    const lats = pts.map((p) => p[1]);
+    setFly({ bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], focus: true, nonce: Date.now() });
   };
 
   /** Map click on a feature (or empty map when id is null). */
@@ -151,7 +156,7 @@ export default function FactoryMapPage() {
     if (!id) return gis.multiSelectMode ? undefined : gis.clearSelection();
     if (gis.multiSelectMode) return gis.toggleMulti(id);
     const fac = factoryForFeature(factories, id);
-    if (fac) return gis.selectFactory(fac.id, id);
+    if (fac) return focusFactory(fac, id);
     gis.selectFactory(null);
     gis.select(id);
   };
@@ -560,7 +565,7 @@ export default function FactoryMapPage() {
                   factory={selectedFactory}
                   onClose={() => gis.clearSelection()}
                   design={selectedDesign}
-                  onZoomRoof={selectedDesign && (threeD || liveMap) ? () => focusFactory(selectedFactory, null, 18) : undefined}
+                  onZoomRoof={selectedDesign && (threeD || liveMap) ? () => focusFactory(selectedFactory) : undefined}
                 />
               ) : (
                 <SitePanel feature={selected} drawn={selectedDrawn} onClose={() => gis.select(null)} onCreateFromDrawn={setCreateFrom} onRemoveDrawn={gis.removeDrawnSite} />
