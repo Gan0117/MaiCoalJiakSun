@@ -29,7 +29,20 @@
   --color-brand-dark: #0f1a13;
   --color-brand-lime: #7cf04a;
   --color-danger: #b91c1c;
+  --color-danger-soft: #fee2e2;
+  --color-success: #15803d;
+  --color-success-soft: #dcfce7;
+  --color-warning: #a14d07;
+  --color-warning-soft: #fef3c7;
+  --color-info: #1d4ed8;
+  --color-info-soft: #dbeafe;
+  --color-sim: #6d28d9;
+  --color-sim-soft: #ede9fe;
 
+  /* GIS canvas behind the map while tiles load and for the offline schematic map. */
+  --color-map: #0c110f;
+
+  --radius-card: 6px;
   --shadow-pop: 0 4px 16px rgb(15 26 19 / 0.12), 0 1px 3px rgb(15 26 19 / 0.08);
 }
 
