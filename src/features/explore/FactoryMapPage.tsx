@@ -126,8 +126,12 @@ export default function FactoryMapPage() {
     setCamera({ ...c, nonce: Date.now() });
   };
 
-  // Sun time for shadows, in Malaysia time; starts at the current time.
-  const [sunTime, setSunTime] = useState<MytTime>(() => mytNow());
+  // Sun time for shadows, in Malaysia time: now while the sun is up, else 10:00
+  // the same day, so the map never opens on a shadowless night.
+  const [sunTime, setSunTime] = useState<MytTime>(() => {
+    const now = mytNow();
+    return sunPosition(instantFromMyt(now), MAP_DEFAULTS.center).altitudeDeg >= 8 ? now : { ...now, minutes: 10 * 60 };
+  });
   const [playing, setPlaying] = useState(false);
   const sunAt = useMemo(() => instantFromMyt(sunTime), [sunTime]);
   const sunPlace = selectedFactory?.anchor ?? MAP_DEFAULTS.center;

@@ -28,10 +28,9 @@ export function BasemapControl({ current, offline, multiSelect, measuring, onCha
       >
         {(close) => (
           <>
-            {(['Standard', 'Satellite imagery'] as const).map((group) => (
-              <div key={group} role="group" aria-label={group} className="solar-basemap-group">
-                <div className="solar-basemap-group-label">{group}</div>
-                {BASEMAPS.filter((b) => (b.id === 'satellite') === (group === 'Satellite imagery')).map((b) => (
+            <div role="group" aria-label="Map views" className="solar-basemap-group">
+              <div className="solar-basemap-group-label">Map views</div>
+              {BASEMAPS.map((b) => (
                   <button
                     key={b.id}
                     type="button"
@@ -44,11 +43,10 @@ export function BasemapControl({ current, offline, multiSelect, measuring, onCha
                     <span>{b.label}{b.unavailable && <small>Source not configured</small>}</span>
                     {current.id === b.id && !offline && <Check size={16} aria-hidden="true" />}
                   </button>
-                ))}
-              </div>
-            ))}
+              ))}
+            </div>
             <div className="solar-basemap-source-note">
-              {offline ? 'Return to the live map to change its source.' : current.id === 'satellite' ? 'Configured aerial imagery source' : 'CARTO · OpenStreetMap · OpenFreeMap'}
+              {offline ? 'Return to the live map to change its source.' : 'Map data © OpenStreetMap contributors · CARTO · OpenFreeMap'}
             </div>
           </>
         )}

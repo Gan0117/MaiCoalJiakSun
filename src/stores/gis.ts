@@ -21,8 +21,8 @@ export const DEFAULT_LAYERS: Record<LayerId, boolean> = {
 };
 
 /** Basemap presentation; independent from analytical layers. */
-export type MapStyleId = '3d' | 'light' | 'satellite';
-const MAP_STYLES: MapStyleId[] = ['3d', 'light', 'satellite'];
+export type MapStyleId = '3d' | 'light';
+const MAP_STYLES: MapStyleId[] = ['3d', 'light'];
 
 /** 3D environment overlays; read by the 3D map. */
 export interface SiteDesignOptions {
@@ -126,7 +126,7 @@ export const useGis = create<GisState>()(
       // Fill options added later from defaults while keeping the user's saved choices.
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<GisState>;
-        // Styles that no longer exist (the dark road map) fall back to the light map.
+        // Styles that no longer exist (dark road map, satellite) fall back to the Site Map.
         const mapStyle = p.mapStyle && !MAP_STYLES.includes(p.mapStyle) ? 'light' : (p.mapStyle ?? current.mapStyle);
         return { ...current, ...p, mapStyle, layers: { ...DEFAULT_LAYERS, ...(p.layers ?? {}) }, siteDesign: { ...DEFAULT_SITE_DESIGN, ...(p.siteDesign ?? {}) } };
       },

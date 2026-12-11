@@ -11,13 +11,6 @@ export const LIGHT_STYLE_URL = 'https://basemaps.cartocdn.com/gl/positron-gl-sty
 /** OpenFreeMap (OpenMapTiles schema) for OSM building footprints and heights. */
 export const OSM_BUILDINGS_TILEJSON = 'https://tiles.openfreemap.org/planet';
 
-/**
- * Satellite imagery needs a licensed, configured source. None ships with the
- * prototype, so the option is shown as unavailable unless a style URL is
- * provided via VITE_SATELLITE_STYLE_URL (with its own attribution).
- */
-const SATELLITE_CONFIGURED = Boolean(import.meta.env.VITE_SATELLITE_STYLE_URL);
-
 export interface BasemapOption {
   id: MapStyleId;
   label: string;
@@ -32,15 +25,7 @@ export interface BasemapOption {
 
 export const BASEMAPS: BasemapOption[] = [
   { id: '3d', label: '3D environment', description: 'Daylight pitched view: OSM buildings and landcover, factory 3D models and roof design', threeD: true, tilt: true },
-  { id: 'light', label: 'Map', description: 'Light map, top view or tilted with building shadows', threeD: false, tilt: true },
-  {
-    id: 'satellite',
-    label: 'Satellite',
-    description: 'Aerial imagery',
-    threeD: false,
-    tilt: false,
-    unavailable: SATELLITE_CONFIGURED ? undefined : 'No licensed satellite imagery source is configured for this prototype.',
-  },
+  { id: 'light', label: 'Site Map', description: 'Define and check factory sites: boundaries, buildings, heights and sun shadows', threeD: false, tilt: true },
 ];
 
 export function basemap(id: MapStyleId): BasemapOption {
