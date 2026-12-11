@@ -458,7 +458,12 @@ export default function FactoryMapPage() {
                   </Button>
                 </section>
               ) : selectedFactory ? (
-                <FactorySummary factory={selectedFactory} onClose={() => gis.clearSelection()} design={selectedDesign} />
+                <FactorySummary
+                  factory={selectedFactory}
+                  onClose={() => gis.clearSelection()}
+                  design={selectedDesign}
+                  onZoomRoof={selectedDesign && threeD ? () => focusFactory(selectedFactory) : undefined}
+                />
               ) : (
                 <SitePanel feature={selected} drawn={selectedDrawn} onClose={() => gis.select(null)} onCreateFromDrawn={setCreateFrom} onRemoveDrawn={gis.removeDrawnSite} />
               )}

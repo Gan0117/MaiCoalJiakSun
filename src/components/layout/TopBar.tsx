@@ -3,12 +3,18 @@
  * breadcrumb, language switch, help menu and account menu.
  */
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, CircleHelp, Menu as MenuIcon } from 'lucide-react';
+import { BookOpen, ChevronDown, CircleHelp, Menu as MenuIcon } from 'lucide-react';
 import { BRAND } from '@/app/brand';
 import { HOME_PATH, activeNavItem } from '@/app/navigation';
 import { useT } from '@/i18n';
 import { useSession, type Lang } from '@/stores/session';
-import { Menu } from '../ui/Menu';
+import { Menu, MenuItem, MenuLabel } from '../ui/Menu';
+
+/** Languages offered in the header, each named in its own language. */
+const LANGUAGES: { id: Lang; code: string; label: string }[] = [
+  { id: 'en', code: 'EN', label: 'English' },
+  { id: 'ms', code: 'BM', label: 'Bahasa Melayu' },
+];
 
 const iconBtn = 'grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-surface-sunken hover:text-ink';
 
@@ -40,17 +46,36 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
       </nav>
 
       <div className="ml-auto flex shrink-0 items-center gap-0.5">
-        <label>
-          <span className="sr-only">{t('top.language')}</span>
-          <select
-            value={lang}
-            onChange={(e) => setLang(e.target.value as Lang)}
-            className="h-7 cursor-pointer appearance-none rounded-md bg-transparent px-2.5 text-[13px] font-medium text-muted hover:bg-surface-sunken hover:text-ink focus:outline-none"
-          >
-            <option value="en">EN</option>
-            <option value="ms">BM</option>
-          </select>
-        </label>
+        <Menu
+          label={t('top.language')}
+          width="w-44"
+          triggerClassName="flex h-7 items-center gap-1 rounded-md px-2 text-[13px] font-medium text-muted hover:bg-surface-sunken hover:text-ink aria-expanded:bg-surface-sunken aria-expanded:text-ink [&[aria-expanded=true]>svg]:rotate-180"
+          trigger={
+            <>
+              <span>{LANGUAGES.find((l) => l.id === lang)?.code}</span>
+              <ChevronDown size={14} className="text-subtle transition-transform" aria-hidden="true" />
+            </>
+          }
+        >
+          {(close) => (
+            <>
+              <MenuLabel>{t('top.language')}</MenuLabel>
+              {LANGUAGES.map((l) => (
+                <MenuItem
+                  key={l.id}
+                  checked={lang === l.id}
+                  icon={<span className="w-5 text-left text-[11px] font-semibold text-muted">{l.code}</span>}
+                  onSelect={() => {
+                    setLang(l.id);
+                    close();
+                  }}
+                >
+                  {l.label}
+                </MenuItem>
+              ))}
+            </>
+          )}
+        </Menu>
 
         <Menu label={t('top.help')} triggerClassName={iconBtn} trigger={<CircleHelp size={18} aria-hidden="true" />}>
           {() => (

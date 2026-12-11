@@ -8,7 +8,7 @@
 @font-face { font-family: 'Lato'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/lato-bold.ttf') format('truetype'); }
 
 @theme {
-  --font-sans: 'Lato', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-sans: 'Lato', Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --color-canvas: #ffffff;
@@ -42,7 +42,13 @@
   /* GIS canvas behind the map while tiles load and for the offline schematic map. */
   --color-map: #0c110f;
 
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+  --radius-2xl: 6px;
   --radius-card: 6px;
+  --shadow-card: 0 1px 2px rgb(15 26 19 / 0.04);
   --shadow-pop: 0 4px 16px rgb(15 26 19 / 0.12), 0 1px 3px rgb(15 26 19 / 0.08);
 }
 
@@ -179,3 +185,19 @@ svg.lucide { stroke-width: 1.5; }
   .solar-map:has(.solar-map-inspector) .solar-map-status { bottom: calc(40% + 52px); }
 }
 @media (max-width: 900px) { .solar-map-bottom-controls { flex-direction: column-reverse; align-items: flex-start; } }
+
+/* Compact form and list spacing, including the factory map inspector. */
+.solar-panel-heading > .p-3 { padding: 8px; }
+.solar-map-panel input[type='search'] { height: 28px; font-size: 12px; }
+.solar-filters { margin-top: 4px; }
+.solar-map-panel section[aria-label='Factories'] { padding: 6px; }
+.solar-map-panel section[aria-label='Factories'] ul > li + li { margin-top: 0; }
+.solar-map-panel section[aria-label='Factories'] ul > li { margin-block: 0; }
+.solar-map-panel li button { line-height: 1.35; }
+.solar-map-panel li button span.font-semibold { font-weight: 400; }
+.solar-map-panel section[aria-label='Factories'] > div:first-child { padding-bottom: 2px; }
+.solar-panel-emblem svg { width: 20px; height: 20px; }
+.solar-map-inspector > section > div { padding: 10px 12px; }
+.solar-map-inspector dl { margin-top: 8px; }
+.solar-map-inspector button { min-height: 30px; height: auto; padding-top: 5px; padding-bottom: 5px; }
+.solar-map-inspector > section > header > div > div { font-size: 10px; }
