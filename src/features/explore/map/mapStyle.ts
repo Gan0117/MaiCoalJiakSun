@@ -8,6 +8,14 @@ import type { MapStyleId } from '@/stores/gis';
 
 /** CARTO Positron vector style: light, quiet reference map. */
 export const LIGHT_STYLE_URL = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
+/**
+ * Aerial imagery for the Satellite view: Esri World Imagery raster tiles,
+ * credited in the map views menu. Requested up to zoom 18, which covers Johor everywhere, and stretched beyond (some places have no zoom-19 tiles and get a placeholder).
+ */
+export const SATELLITE_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+export const SATELLITE_MAX_ZOOM = 18;
+export const SATELLITE_CREDIT = 'Imagery © Esri, Maxar, Earthstar Geographics';
+
 /** OpenFreeMap (OpenMapTiles schema) for OSM building footprints and heights. */
 export const OSM_BUILDINGS_TILEJSON = 'https://tiles.openfreemap.org/planet';
 
@@ -26,6 +34,7 @@ export interface BasemapOption {
 export const BASEMAPS: BasemapOption[] = [
   { id: '3d', label: '3D environment', description: 'Daylight pitched view: OSM buildings and landcover, factory 3D models and roof design', threeD: true, tilt: true },
   { id: 'light', label: 'Site Editor', description: 'Define and check factory sites: boundaries, buildings, heights and sun shadows', threeD: false, tilt: true },
+  { id: 'satellite', label: 'Satellite', description: 'Aerial imagery with roads and place names; factory sites drawn on top', threeD: false, tilt: true },
 ];
 
 export function basemap(id: MapStyleId): BasemapOption {

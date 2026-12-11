@@ -1,7 +1,7 @@
 import { Check, ChevronUp, Eye, Map, Ruler, SquareDashed } from 'lucide-react';
 import { Menu } from '@/components/ui/Menu';
 import type { MapStyleId } from '@/stores/gis';
-import { BASEMAPS, type BasemapOption } from './mapStyle';
+import { BASEMAPS, type BasemapOption, SATELLITE_CREDIT } from './mapStyle';
 
 interface Props {
   current: BasemapOption;
@@ -28,9 +28,10 @@ export function BasemapControl({ current, offline, multiSelect, measuring, onCha
       >
         {(close) => (
           <>
-            <div role="group" aria-label="Map views" className="solar-basemap-group">
-              <div className="solar-basemap-group-label">Map views</div>
-              {BASEMAPS.map((b) => (
+            {(['Standard', 'Satellite imagery'] as const).map((group) => (
+            <div key={group} role="group" aria-label={group} className="solar-basemap-group">
+              <div className="solar-basemap-group-label">{group}</div>
+              {BASEMAPS.filter((b) => (b.id === 'satellite') === (group === 'Satellite imagery')).map((b) => (
                   <button
                     key={b.id}
                     type="button"
@@ -45,8 +46,11 @@ export function BasemapControl({ current, offline, multiSelect, measuring, onCha
                   </button>
               ))}
             </div>
+            ))}
             <div className="solar-basemap-source-note">
-              {offline ? 'Return to the live map to change its source.' : 'Map data © OpenStreetMap contributors · CARTO · OpenFreeMap'}
+              {offline
+                ? 'Return to the live map to change its source.'
+                : `${current.id === 'satellite' ? `${SATELLITE_CREDIT} · ` : ''}Map data © OpenStreetMap contributors · CARTO · OpenFreeMap`}
             </div>
           </>
         )}

@@ -8,7 +8,7 @@
  * time. The 3D environment and the offline schematic map are not built yet
  * and show an empty canvas.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -58,6 +58,9 @@ import { AddFactoryPanel, type AddFactoryDraft } from './panels/AddFactoryPanel'
 import { createUserSite, ringInside, type UserSite } from '@/domain/sites/userSite';
 import { siteFigures } from '@/domain/sites/siteFigures';
 import { userFactory, userSiteFeatures } from './data/userSites';
+
+/** Factory the Site Editor opens on. */
+const SITE_EDITOR_ENTRY_FACTORY = 'FAC-02';
 
 /** Analytical layers backed by the synthetic, labelled map features. */
 export const LAYER_META: { id: LayerId; label: string; color: string; note?: string; disabled?: boolean }[] = [
@@ -141,7 +144,9 @@ export default function FactoryMapPage() {
   const selectedDesign = siteDesignFor(selectedFactory?.id);
   const style = basemap(gis.mapStyle);
   const threeD = style.threeD && !offline;
-  const liveMap = style.id === 'light' && !offline;
+  // Site Editor and Satellite share one live map; Satellite swaps the drawn basemap for imagery.
+  const liveMap = (style.id === 'light' || style.id === 'satellite') && !offline;
+  const satellite = style.id === 'satellite';
 
   // Camera: fly targets, view commands, and whether the live map is tilted.
   const [fly, setFly] = useState<FlyTarget | null>(null);
@@ -184,6 +189,15 @@ export default function FactoryMapPage() {
     const lats = pts.map((p) => p[1]);
     setFly({ bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], focus: true, nonce: Date.now() });
   };
+
+  // Entering the Site Editor (or Satellite) opens on Factory 02, the planned site to define and check.
+  // Switching between those two keeps the current view.
+  useEffect(() => {
+    if (!liveMap) return;
+    const entry = factories.find((f) => f.id === SITE_EDITOR_ENTRY_FACTORY);
+    if (entry) focusFactory(entry);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveMap]);
 
   /** Map click on a feature (or empty map when id is null). */
   const onFeatureClick = (id: string | null) => {
@@ -240,7 +254,7 @@ export default function FactoryMapPage() {
     setAddError(null);
     gis.clearSelection();
     if (gis.multiSelectMode) gis.setMultiSelectMode(false);
-    if (gis.mapStyle !== 'light') gis.setMapStyle('light');
+    if (gis.mapStyle === '3d') gis.setMapStyle('light');
     setAdding({ step: 'details', code: `Factory ${String(n).padStart(2, '0')}`, name: '', type: 'PLANNED', boundary: null, heightM: 12 });
   };
   /** Edit a saved site: the same three steps, starting from its saved shapes. */
@@ -249,7 +263,7 @@ export default function FactoryMapPage() {
     setMeasure([]);
     setDraft([]);
     setAddError(null);
-    if (gis.mapStyle !== 'light') gis.setMapStyle('light');
+    if (gis.mapStyle === '3d') gis.setMapStyle('light');
     setAdding({
       step: 'details',
       code: site.code,
@@ -301,7 +315,7 @@ export default function FactoryMapPage() {
 
   /** Building of the selected factory whose height the Site Editor shadow check may change. */
   const heightFeature = (() => {
-    if (!selectedFactory || !liveMap) return null;
+    if (!selectedFactory || !liveMap || satellite) return null;
     if (selectedFactory.state !== 'PLANNED' && selectedFactory.provenance !== 'USER_DRAFT') return null;
     const f = selectedFactory.featureIds.map((id) => byId.get(id)).find((x) => x && (x.layer === 'existing-buildings' || x.layer === 'proposed-developments'));
     return f && f.heightM != null ? f : null;
@@ -365,6 +379,7 @@ export default function FactoryMapPage() {
               markers={markers}
               sunAt={sunAt}
               shadows={showShadows}
+              imagery={satellite}
               fly={fly}
               camera={camera}
               draft={draft}
@@ -740,7 +755,7 @@ export default function FactoryMapPage() {
                 <ViewButton live={liveMap} label="Face north" icon={<Compass size={15} />} onClick={() => command({ kind: 'north' })} />
               </div>
             )}
-            {liveMap && (
+            {liveMap && !satellite && (
               <SunControl
                 time={sunTime}
                 daylight={daylight}

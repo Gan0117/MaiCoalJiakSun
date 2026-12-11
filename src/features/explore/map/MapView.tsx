@@ -8,14 +8,13 @@
  * place is drawn once. Calls onUnavailable when the style or WebGL fails.
  */
 import { useEffect, useRef } from 'react';
-import { Minus, Plus } from 'lucide-react';
 import maplibregl, { type GeoJSONSource, type Map as MLMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { FeatureCollection, Polygon } from 'geojson';
 import { centroid, distanceM, openRing, type LonLat } from '@/domain/geometry/polygon';
 import type { DrawnSite, LayerId, MapCamera } from '@/stores/gis';
 import type { MapFeature } from '../data/mapFeatures';
-import { LIGHT_STYLE_URL, MAP_COLORS, OSM_BUILDINGS_TILEJSON, STYLE_TIMEOUT_MS, TILT_PITCH } from './mapStyle';
+import { LIGHT_STYLE_URL, MAP_COLORS, OSM_BUILDINGS_TILEJSON, SATELLITE_MAX_ZOOM, SATELLITE_TILES, STYLE_TIMEOUT_MS, TILT_PITCH } from './mapStyle';
 import { addBuildingTextures, TEXTURES } from './buildingTextures';
 import { shadowCollection, shadowStrength, MIN_SUN_ALTITUDE_DEG, type ShadowCaster } from './shadows';
 import { sunPosition, type SunPosition } from './sun';
@@ -57,6 +56,12 @@ export interface MapViewProps {
   sunAt: Date;
   /** Draw sun shadows (on by default); building lighting still follows the sun. */
   shadows?: boolean;
+  /**
+   * Aerial imagery under the overlays instead of the drawn basemap. Roads and
+   * place names stay on top; OSM blocks and computed shadows are hidden, since
+   * the photo already shows real roofs and its own shadows.
+   */
+  imagery?: boolean;
   fly: FlyTarget | null;
   camera: (CameraCommand & { nonce: number }) | null;
   draft: LonLat[];
@@ -200,6 +205,9 @@ export function MapView(props: MapViewProps) {
   const latest = useRef(props);
   latest.current = props;
   const casters = useRef<Casters>({ osm: [], own: [], plan: [] });
+  /** Basemap area layers hidden under satellite imagery, and road lines dimmed over it. */
+  const basemapAreas = useRef<string[]>([]);
+  const roadLayers = useRef<string[]>([]);
   const hiddenOsm = useRef<(string | number)[]>([]);
   const markerRefs = useRef(new Map<string, { marker: maplibregl.Marker; el: HTMLButtonElement }>());
   const orbit = useRef<number | null>(null);
@@ -309,6 +317,12 @@ export function MapView(props: MapViewProps) {
       if (l.type !== 'symbol') lastShape = i;
     });
     const firstSymbol = layers[lastShape + 1]?.id;
+
+    // Satellite imagery sits under everything; drawn basemap areas are hidden while it shows.
+    map.addSource('imagery', { type: 'raster', tiles: [SATELLITE_TILES], tileSize: 256, maxzoom: SATELLITE_MAX_ZOOM });
+    map.addLayer({ id: 'imagery', type: 'raster', source: 'imagery', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 150 } }, layers[1]?.id);
+    basemapAreas.current = layers.filter((l, i) => i > 0 && l.type !== 'symbol' && !/road|tunnel|bridge|highway|transportation|boundary/i.test(l.id) && l.layout?.visibility !== 'none' && !('source-layer' in l && l['source-layer'] === 'building')).map((l) => l.id);
+    roadLayers.current = layers.filter((l) => l.type === 'line' && /road|tunnel|bridge|highway|transportation/i.test(l.id)).map((l) => l.id);
 
     map.addSource('osm3d', { type: 'vector', url: OSM_BUILDINGS_TILEJSON });
     map.addSource('co', { type: 'geojson', data: emptyFC(), promoteId: 'id' });
@@ -443,6 +457,50 @@ export function MapView(props: MapViewProps) {
       },
       firstSymbol,
     );
+    // Satellite: buildings as smooth solid massing on the photo. Plain painted walls (no
+    // window textures) with soft top-down shading, a coloured roof slab, and a clean
+    // ground edge, so the blocks read as one calm architectural model over the imagery.
+    const photoBuilding: maplibregl.FilterSpecification = ['all', ['in', ['get', 'layer'], ['literal', ['existing-buildings', 'proposed-developments']]], ['>=', ['get', 'emph'], 0]];
+    const isPlanned: maplibregl.ExpressionSpecification = ['==', ['get', 'layer'], 'proposed-developments'];
+    const hidden = { visibility: 'none' as const };
+    map.addLayer(
+      {
+        id: 'co-photo-walls',
+        type: 'fill-extrusion',
+        source: 'co',
+        filter: photoBuilding,
+        layout: hidden,
+        paint: {
+          'fill-extrusion-color': ['case', isPlanned, '#f6f3ec', ['==', ['get', 'emph'], 2], '#dfeae5', '#e8eeeb'],
+          'fill-extrusion-height': ['get', 'height'],
+          'fill-extrusion-vertical-gradient': true,
+        },
+      },
+      firstSymbol,
+    );
+    map.addLayer(
+      {
+        id: 'co-photo-roofs',
+        type: 'fill-extrusion',
+        source: 'co',
+        filter: photoBuilding,
+        layout: hidden,
+        paint: {
+          'fill-extrusion-color': [
+            'case',
+            isPlanned,
+            ['case', own, ['match', ['get', 'emph'], 2, MAP_COLORS.plannedRoofSelected, MAP_COLORS.plannedRoof], '#ecece8'],
+            ['match', ['get', 'emph'], 2, MAP_COLORS.selected, 0, '#9cc9b9', MAP_COLORS.existing],
+          ],
+          'fill-extrusion-height': ['+', ['get', 'height'], 0.6],
+          'fill-extrusion-base': ['max', ['-', ['get', 'height'], ROOF_CAP_M], 0],
+          'fill-extrusion-vertical-gradient': false,
+        },
+      },
+      firstSymbol,
+    );
+    // Ground edge: where the block meets the photo.
+    map.addLayer({ id: 'co-photo-line', type: 'line', source: 'co', filter: photoBuilding, layout: { ...hidden, 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 1.5, 'line-opacity': 0.8 } }, 'co-photo-walls');
     map.addLayer({ id: 'co-outline', type: 'line', source: 'co', filter: ['==', ['get', 'id'], ''], paint: { 'line-color': MAP_COLORS.selected, 'line-width': 2 } }, firstSymbol);
     map.addLayer({ id: 'co-drawn-fill', type: 'fill', source: 'co', filter: ['==', ['get', 'layer'], 'drawn'], paint: { 'fill-color': MAP_COLORS.drawn, 'fill-opacity': 0.08 } }, firstSymbol);
     map.addLayer({ id: 'co-drawn-line', type: 'line', source: 'co', filter: ['==', ['get', 'layer'], 'drawn'], paint: { 'line-color': MAP_COLORS.drawn, 'line-width': 2, 'line-dasharray': [1, 1.5] } }, firstSymbol);
@@ -530,7 +588,7 @@ export function MapView(props: MapViewProps) {
     const center = map.getCenter();
     const sun = sunPosition(p.sunAt, [center.lng, center.lat]);
     const showOsm = p.layers['osm-buildings'];
-    const on = p.shadows !== false;
+    const on = p.shadows !== false && p.imagery !== true;
     (map.getSource('sun-shadows') as GeoJSONSource | undefined)?.setData(shadowCollection(on ? [...(showOsm ? casters.current.osm : []), ...(p.layers['existing-buildings'] ? casters.current.own : [])] : [], sun));
     (map.getSource('sun-shadows-plan') as GeoJSONSource | undefined)?.setData(shadowCollection(on && p.layers['proposed-developments'] ? casters.current.plan : [], sun));
     // Fade with the sun: full colour from about 12° up, ground colour at the horizon.
@@ -561,10 +619,19 @@ export function MapView(props: MapViewProps) {
     const p = latest.current;
     (map.getSource('co') as GeoJSONSource | undefined)?.setData(featureCollection(p.features, p.drawnSites, p.emphasis));
     const vis = (on: boolean) => (on ? 'visible' : 'none');
-    for (const id of ['osm-buildings', 'osm-roofs']) map.setLayoutProperty(id, 'visibility', vis(p.layers['osm-buildings']));
-    for (const id of ['co-extrude', 'co-roofs']) map.setLayoutProperty(id, 'visibility', vis(p.layers['existing-buildings']));
-    for (const id of ['co-ghost', 'co-ghost-roofs']) map.setLayoutProperty(id, 'visibility', vis(p.layers['proposed-developments']));
-    for (const id of ['co-plot-tint', 'co-plot-fill', 'co-plot-line', 'co-plot-corners', 'co-dims']) map.setLayoutProperty(id, 'visibility', vis(p.layers['development-plots']));
+    const photo = p.imagery === true;
+    map.setLayoutProperty('imagery', 'visibility', vis(photo));
+    for (const id of basemapAreas.current) map.setLayoutProperty(id, 'visibility', vis(!photo));
+    // Roads stay as a faint guide over the photo.
+    for (const id of roadLayers.current) map.setPaintProperty(id, 'line-opacity', photo ? 0.35 : 1);
+    for (const id of ['osm-buildings', 'osm-roofs']) map.setLayoutProperty(id, 'visibility', vis(p.layers['osm-buildings'] && !photo));
+    // Over the photo, buildings are smooth solid blocks; plots keep their edge without the hatch.
+    const buildingsOn = p.layers['existing-buildings'] || p.layers['proposed-developments'];
+    for (const id of ['co-photo-walls', 'co-photo-roofs', 'co-photo-line']) map.setLayoutProperty(id, 'visibility', vis(photo && buildingsOn));
+    for (const id of ['co-extrude', 'co-roofs']) map.setLayoutProperty(id, 'visibility', vis(p.layers['existing-buildings'] && !photo));
+    for (const id of ['co-ghost', 'co-ghost-roofs']) map.setLayoutProperty(id, 'visibility', vis(p.layers['proposed-developments'] && !photo));
+    for (const id of ['co-plot-line', 'co-plot-corners', 'co-dims']) map.setLayoutProperty(id, 'visibility', vis(p.layers['development-plots']));
+    for (const id of ['co-plot-tint', 'co-plot-fill']) map.setLayoutProperty(id, 'visibility', vis(p.layers['development-plots'] && !photo));
     const zoneLayers: string[] = [p.layers.zones && 'zones', p.layers['solar-resource'] && 'solar-resource'].filter(Boolean) as string[];
     for (const id of ['co-zone-fill', 'co-zone-line']) map.setFilter(id, ['in', ['get', 'layer'], ['literal', zoneLayers]]);
     map.setFilter('co-halo', ['in', ['get', 'id'], ['literal', p.selectedIds]]);
@@ -604,7 +671,7 @@ export function MapView(props: MapViewProps) {
     collectCasters(map);
     updateShadows(map);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.features, props.drawnSites, props.layers, props.emphasis, props.selectedIds, props.markers]);
+  }, [props.features, props.drawnSites, props.layers, props.emphasis, props.selectedIds, props.markers, props.imagery]);
 
   // Sun time: recompute shadows only, on the next frame.
   useEffect(() => {
@@ -673,16 +740,6 @@ export function MapView(props: MapViewProps) {
     <div className="absolute inset-0">
       {/* Inline position: the map library's own stylesheet sets position: relative on this element. */}
       <div ref={container} style={{ position: 'absolute', inset: 0 }} aria-label="Factory map" role="region" />
-      <div className="solar-map-nav" role="toolbar" aria-label="Map navigation">
-        <div className="solar-map-zoom">
-          <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => mapRef.current?.zoomOut()}>
-            <Minus size={17} />
-          </button>
-          <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => mapRef.current?.zoomIn()}>
-            <Plus size={17} />
-          </button>
-        </div>
-      </div>
     </div>
   );
 }
