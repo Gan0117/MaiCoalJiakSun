@@ -1,8 +1,591 @@
+/**
+ * Enterprise factory map. Highlights every factory of the enterprise, filters
+ * and searches them, and opens a selected factory's summary and Studio.
+ *
+ * Basemap style, analytical layers, filters and selection are independent:
+ * changing one never resets the others. The map canvases (3D environment,
+ * flat basemaps and the offline schematic map) are not built yet: the canvas
+ * is an empty placeholder and map interactions (clicks, drawing points,
+ * measuring points, camera moves) arrive once a map feeds them in.
+ */
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Box,
+  Building,
+  ChevronDown,
+  Compass,
+  Crosshair,
+  Eraser,
+  Expand,
+  Factory as FactoryIcon,
+  LocateFixed,
+  MousePointerClick,
+  Orbit,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PencilLine,
+  RotateCcw,
+  RotateCw,
+  Ruler,
+  Scan,
+  Search,
+  Square,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import { distanceM, validatePolygon, type LonLat } from '@/domain/geometry/polygon';
+import { summarisePortfolio } from '@/domain/portfolio/summary';
+import { FACTORIES, filterFactories, isFilterActive, SOLAR_LABEL, STATE_LABEL, type Factory } from '@/domain/enterprise/factories';
+import { useGis, type DrawnSite, type LayerId } from '@/stores/gis';
 import { Page } from '@/components/layout/Page';
+import { Button } from '@/components/ui/Button';
+import { Dialog } from '@/components/ui/Dialog';
+import { SegmentedControl, TextInput } from '@/components/ui/Field';
+import { cn } from '@/components/ui/cn';
 import { useT } from '@/i18n';
+import { MAP_FEATURES, type MapFeature } from './data/mapFeatures';
+import { siteDesignFor } from './data/siteDesign';
+import { BasemapControl } from './map/BasemapControl';
+import { MapCanvasPlaceholder } from './map/MapCanvasPlaceholder';
+import { basemap, MAP_COLORS } from './map/mapStyle';
+import { FactorySummary } from './panels/FactorySummary';
+import { SitePanel } from './panels/SitePanel';
 
-/** Factory map: enterprise map of all factories (full-bleed workspace). Build the page content inside <Page>. */
+/** Analytical layers backed by the synthetic, labelled map features. */
+export const LAYER_META: { id: LayerId; label: string; color: string; note?: string; disabled?: boolean }[] = [
+  { id: 'existing-buildings', label: 'Existing buildings', color: MAP_COLORS.existing },
+  { id: 'development-plots', label: 'Development plots', color: MAP_COLORS.plot },
+  { id: 'proposed-developments', label: 'Proposed developments', color: MAP_COLORS.proposed },
+  { id: 'zones', label: 'Industrial zones (schematic)', color: MAP_COLORS.zone },
+  { id: 'solar-resource', label: 'Solar potential', color: MAP_COLORS.solar, note: 'Demo / assumed' },
+  { id: 'osm-buildings', label: 'OSM building context', color: '#5b6b62', note: '3D style only' },
+  { id: 'land-use', label: 'Land use', color: '#8aa', note: 'No authorised source', disabled: true },
+  { id: 'flood', label: 'Flood risk', color: '#5af', note: 'No authorised source', disabled: true },
+];
+
+/** Datasets requested for the map that have no authorised source yet. Never shown with invented values. */
+const UNAVAILABLE_DATASETS: { label: string; reason: string }[] = [
+  { label: 'Population', reason: 'No authorised population dataset loaded' },
+  { label: 'Energy demand', reason: 'Needs assessed evidence per factory; not mapped' },
+];
+
+const SITE_DESIGN_TOGGLES = [
+  ['models', 'Hi3D models'],
+  ['solarAccess', 'Solar access'],
+  ['panels', 'Panels'],
+  ['dimensions', 'Dimensions'],
+  ['scenery', '3D scenery'],
+] as const;
+
+/** Zoom level from which the 3D environment shows factory models and roof designs. */
+const SITE_MIN_ZOOM = 16;
+
 export default function FactoryMapPage() {
   const t = useT();
-  return <Page title={t('nav.factoryMap')} layout="full" />;
+  const navigate = useNavigate();
+  const gis = useGis();
+  const factories = FACTORIES;
+  const all = MAP_FEATURES;
+
+  const [forceOffline, setForceOffline] = useState(false);
+  const offline = forceOffline;
+  const [drawing, setDrawing] = useState(false);
+  const [draft, setDraft] = useState<LonLat[]>([]);
+  const [measuring, setMeasuring] = useState(false);
+  const [measure, setMeasure] = useState<LonLat[]>([]);
+  const [drawError, setDrawError] = useState<string | null>(null);
+  const [createFrom, setCreateFrom] = useState<DrawnSite | null>(null);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [mapTab, setMapTab] = useState<'factories' | 'layers'>('factories');
+  const showPanel = panelOpen;
+
+  const byId = useMemo(() => new Map(all.map((x) => [x.id, x])), [all]);
+  const filter = gis.factoryFilter;
+  const matching = useMemo(() => filterFactories(factories, filter), [factories, filter]);
+  const selectedFactory = factories.find((x) => x.id === gis.selectedFactoryId) ?? null;
+  const selected = gis.selectedFeatureId ? (byId.get(gis.selectedFeatureId) ?? null) : null;
+  const selectedDrawn = gis.selectedFeatureId ? (gis.drawnSites.find((d) => d.id === gis.selectedFeatureId) ?? null) : null;
+  const selectedDesign = siteDesignFor(selectedFactory?.id);
+  const style = basemap(gis.mapStyle);
+  const threeD = style.threeD && !offline;
+
+  /** "All factories": clear the focus so every matching factory is shown. */
+  const fitAll = () => gis.selectFactory(null);
+
+  const focusFactory = (fac: Factory, featureId?: string | null) => gis.selectFactory(fac.id, featureId ?? fac.featureIds[0] ?? null);
+
+  const finishDrawing = () => {
+    const ring = [...draft];
+    const v = validatePolygon(ring);
+    if (!v.valid) {
+      setDrawError(v.message);
+      return;
+    }
+    const n = gis.drawnSites.length + 1;
+    gis.addDrawnSite({ id: `DRAWN-${String(n).padStart(2, '0')}`, ring: [...ring, ring[0]], areaM2: Math.round(v.areaM2), label: `Drawn site ${n}` });
+    setDraft([]);
+    setDrawing(false);
+    setDrawError(null);
+  };
+
+  const multi = useMemo(() => {
+    const picks = gis.multiSelectIds.map((id) => byId.get(id) ?? gis.drawnSites.find((x) => x.id === id)).filter(Boolean) as (MapFeature | DrawnSite)[];
+    return summarisePortfolio(
+      picks.map((p) => ('layer' in p ? { siteId: p.siteId ?? p.id, areaM2: p.areaM2, annualDemandKwh: null } : { siteId: p.id, areaM2: p.areaM2, annualDemandKwh: null })),
+    );
+  }, [gis.multiSelectIds, byId, gis.drawnSites]);
+
+  const rightPanel = !!(selectedFactory || selected || selectedDrawn || gis.multiSelectMode);
+  const toggleDrawing = () => {
+    setMeasuring(false);
+    setMeasure([]);
+    setDrawing((v) => !v);
+    setDraft([]);
+    setDrawError(null);
+  };
+  const toggleMeasuring = () => {
+    setDrawing(false);
+    setDraft([]);
+    setDrawError(null);
+    setMeasure([]);
+    setMeasuring((v) => !v);
+  };
+  const measuredM = measure.reduce((sum, p, i) => (i ? sum + distanceM(measure[i - 1], p) : 0), 0);
+  const toggleFullscreen = () => {
+    const el = document.querySelector('[data-map-root]');
+    if (document.fullscreenElement) void document.exitFullscreen?.();
+    else void (el as HTMLElement | null)?.requestFullscreen?.();
+  };
+
+  return (
+    <Page title={t('nav.factoryMap')} layout="full">
+      <div className="solar-map flex h-full min-h-0 w-full flex-col overflow-hidden bg-map" data-map-root>
+        <div className="solar-map-canvas relative min-h-0 flex-1">
+          {/* Map canvas */}
+          <MapCanvasPlaceholder basemap={style} offline={offline} />
+
+          {/* Left panel: enterprise factories, map layers */}
+          {!showPanel && (
+            <button
+              type="button"
+              aria-label="Show map panel"
+              onClick={() => setPanelOpen(true)}
+              className="absolute left-3 top-3 z-10 flex h-9 items-center gap-2 rounded-md border border-border bg-surface px-3 text-[13px] text-ink shadow-pop"
+            >
+              <PanelLeftOpen size={16} /> Factories
+            </button>
+          )}
+          <aside
+            aria-label="Map panel"
+            className={cn(
+              'solar-map-panel absolute z-10 flex max-w-[calc(100%-24px)] flex-col overflow-hidden bg-surface max-md:bottom-[45%]',
+              !showPanel && 'hidden',
+            )}
+          >
+            <div className="solar-panel-heading border-b border-border">
+              <div className="solar-panel-emblem">
+                <Building size={23} strokeWidth={1.3} />
+              </div>
+              <button
+                type="button"
+                aria-label="Hide map panel"
+                onClick={() => setPanelOpen(false)}
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted hover:bg-surface-sunken"
+              >
+                <PanelLeftClose size={16} />
+              </button>
+              <div className="solar-panel-tabs" role="tablist" aria-label="Map panel sections">
+                <button type="button" role="tab" aria-selected={mapTab === 'factories'} onClick={() => setMapTab('factories')}>
+                  Factories
+                </button>
+                <button type="button" role="tab" aria-selected={mapTab === 'layers'} onClick={() => setMapTab('layers')}>
+                  Map layers
+                </button>
+              </div>
+              <div className={cn('p-3', mapTab !== 'factories' && 'hidden')}>
+                <label className="relative block">
+                  <span className="sr-only">Search factories</span>
+                  <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-subtle" />
+                  <input
+                    type="search"
+                    value={filter.query}
+                    onChange={(e) => gis.setFactoryFilter({ query: e.target.value })}
+                    placeholder="Search factories"
+                    className="h-9 w-full rounded-md border border-border bg-surface pl-8 pr-3 text-[13px] outline-none focus:border-accent-strong"
+                  />
+                </label>
+                <details className="solar-filters mt-2">
+                  <summary>Filter factories</summary>
+                  <div className="mt-2 flex flex-col gap-1.5">
+                    <SegmentedControl
+                      label="Factory status"
+                      size="sm"
+                      value={filter.state}
+                      options={[
+                        { value: 'ALL', label: 'All' },
+                        { value: 'EXISTING', label: 'Existing' },
+                        { value: 'PLANNED', label: 'Planned' },
+                      ]}
+                      onChange={(v) => gis.setFactoryFilter({ state: v })}
+                    />
+                    <SegmentedControl
+                      label="Solar status"
+                      size="sm"
+                      value={filter.solar}
+                      options={[
+                        { value: 'ALL', label: 'Any solar' },
+                        { value: 'INSTALLED', label: 'Installed' },
+                        { value: 'NOT_INSTALLED', label: 'Not installed' },
+                      ]}
+                      onChange={(v) => gis.setFactoryFilter({ solar: v })}
+                    />
+                  </div>
+                </details>
+              </div>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <section aria-label="Factories" className={cn('border-b border-border p-2', mapTab !== 'factories' && 'hidden')}>
+                <div className="flex items-center justify-between px-1.5 pb-1.5">
+                  <span className="text-[12px] text-muted" role="status" aria-live="polite">
+                    {matching.length} of {factories.length} factories
+                  </span>
+                  <button
+                    type="button"
+                    onClick={fitAll}
+                    disabled={!matching.length}
+                    aria-pressed={!selectedFactory}
+                    className={cn(
+                      'inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium disabled:opacity-40',
+                      !selectedFactory ? 'bg-accent-soft text-accent-strong' : 'text-ink hover:bg-surface-sunken',
+                    )}
+                  >
+                    <Scan size={13} /> All factories
+                  </button>
+                </div>
+                {matching.length === 0 ? (
+                  <div className="rounded-lg bg-surface-sunken px-3 py-4 text-center text-[12.5px] text-muted">
+                    <p className="font-medium text-ink">No factories match these filters.</p>
+                    <button type="button" className="mt-1.5 font-medium text-accent-strong underline" onClick={gis.resetFactoryFilter}>
+                      Clear filters
+                    </button>
+                  </div>
+                ) : (
+                  <ul className="space-y-1">
+                    {matching.map((fac) => {
+                      const on = fac.id === selectedFactory?.id;
+                      return (
+                        <li key={fac.id}>
+                          <button
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => focusFactory(fac)}
+                            className={cn('flex w-full items-start gap-2.5 px-2 text-left', on ? 'bg-accent-soft' : 'hover:bg-surface-sunken', selectedFactory && !on && 'opacity-70')}
+                          >
+                            <FactoryIcon size={15} className={cn('mt-0.5 shrink-0', on ? 'text-accent-strong' : 'text-subtle')} />
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[13px] text-ink">{fac.code}</span>
+                              <span className="block truncate text-[11.5px] text-muted">
+                                {STATE_LABEL[fac.state]} · {SOLAR_LABEL[fac.solar]}
+                                {fac.provenance === 'SYNTHETIC_DEMO' ? ' · demo record' : ''}
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {isFilterActive(filter) && matching.length > 0 && (
+                  <button type="button" className="mt-1 px-1.5 text-[12px] font-medium text-accent-strong underline" onClick={gis.resetFactoryFilter}>
+                    Clear filters
+                  </button>
+                )}
+              </section>
+
+              {/* Analytical layers (independent from style) */}
+              <section aria-label="Map layers" className={cn('solar-layers', mapTab !== 'layers' && 'hidden')}>
+                <ul className="px-2 py-1.5">
+                  {LAYER_META.filter((l) => !l.disabled).map((l) => (
+                    <li key={l.id}>
+                      <label className="flex cursor-pointer items-start gap-2.5 rounded-lg px-1.5 py-1.5 text-[13px] hover:bg-surface-sunken">
+                        <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#2c7a14]" checked={gis.layers[l.id]} onChange={() => gis.toggleLayer(l.id)} />
+                        <span className="mt-[3px] h-3 w-3 shrink-0 rounded-[3px] border border-black/10" style={{ background: l.color }} />
+                        <span className="min-w-0 flex-1 leading-snug text-ink">
+                          {l.label}
+                          {l.note && <span className="block text-[11px] text-subtle">{l.note}</span>}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+
+                {/* Datasets without an authorised source: one quiet row instead of greyed-out checkboxes. */}
+                <details className="group mx-3 border-t border-border py-1.5">
+                  <summary className="flex cursor-pointer list-none items-center justify-between py-1 text-[12px] text-muted [&::-webkit-details-marker]:hidden">
+                    Not available ({LAYER_META.filter((l) => l.disabled).length + UNAVAILABLE_DATASETS.length})
+                    <ChevronDown size={14} className="text-subtle transition-transform group-open:rotate-180" aria-hidden="true" />
+                  </summary>
+                  <ul className="space-y-1 pb-1 text-[12px]">
+                    {[...LAYER_META.filter((l) => l.disabled).map((l) => ({ label: l.label, reason: l.note ?? 'Unavailable' })), ...UNAVAILABLE_DATASETS].map((u) => (
+                      <li key={u.label} className="flex justify-between gap-2">
+                        <span className="text-ink">{u.label}</span>
+                        <span className="text-right text-subtle">{u.reason}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+
+                {threeD && (
+                  <fieldset className="mx-3 border-t border-border py-2">
+                    <legend className="sr-only">3D site design</legend>
+                    <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-subtle">3D site design</p>
+                    <div className="space-y-0.5">
+                      {SITE_DESIGN_TOGGLES.map(([key, label]) => (
+                        <label key={key} className="-mx-1.5 flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1 text-[13px] text-ink hover:bg-surface-sunken">
+                          <input type="checkbox" className="h-4 w-4 accent-[#2c7a14]" checked={gis.siteDesign[key]} onChange={(e) => gis.setSiteDesign({ [key]: e.target.checked })} />
+                          {label}
+                        </label>
+                      ))}
+                    </div>
+                    <p className="mt-1 text-[11px] leading-snug text-subtle">Visible from zoom {SITE_MIN_ZOOM}.</p>
+                  </fieldset>
+                )}
+
+                <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2 text-[11px] text-subtle">
+                  <span>Dashed outlines = simulated geometry</span>
+                  {!offline && (
+                    <button type="button" className="shrink-0 font-medium text-muted underline hover:text-ink" onClick={() => setForceOffline(true)}>
+                      Offline map
+                    </button>
+                  )}
+                </div>
+              </section>
+            </div>
+          </aside>
+
+          {/* Toolbar */}
+          <div className="solar-map-toolbar" role="toolbar" aria-label="Map tools">
+            <ToolButton label="Toggle map panel" active={showPanel} onClick={() => setPanelOpen((v) => !v)} icon={<PanelLeftOpen size={16} />} />
+            <span className="solar-toolbar-divider" />
+            <ToolButton
+              label="Fit to selected factory"
+              disabled={!selectedFactory && !selected}
+              onClick={() => selectedFactory && focusFactory(selectedFactory)}
+              icon={<LocateFixed size={16} />}
+            />
+            <ToolButton label="All factories" onClick={fitAll} icon={<Scan size={16} />} />
+            <ToolButton label={drawing ? 'Cancel drawing' : 'Draw site boundary'} active={drawing} onClick={toggleDrawing} icon={<PencilLine size={16} />} />
+            <ToolButton label="Clear selection" onClick={() => gis.clearSelection()} icon={<Eraser size={16} />} />
+            <ToolButton label="Fullscreen" onClick={toggleFullscreen} icon={<Expand size={16} />} />
+          </div>
+
+          {/* Drawing helper */}
+          {drawing && (
+            <div className="absolute left-1/2 top-16 z-10 w-[min(440px,calc(100%-24px))] -translate-x-1/2 rounded-xl bg-surface p-3 text-[13px] shadow-pop" role="status">
+              <div className="flex items-center gap-2 font-medium text-ink">
+                <Crosshair size={15} className="text-accent-strong" /> Click to add points · double-click or Finish to close
+              </div>
+              <div className="mt-1 text-xs text-muted">
+                {draft.length} point{draft.length === 1 ? '' : 's'} placed
+              </div>
+              {drawError && (
+                <p role="alert" className="mt-2 rounded-lg bg-danger-soft px-2 py-1.5 text-xs text-danger">
+                  {drawError}
+                </p>
+              )}
+              <div className="mt-2 flex gap-2">
+                <Button size="sm" variant="primary" disabled={draft.length < 3} onClick={finishDrawing}>
+                  Finish
+                </Button>
+                <Button size="sm" variant="ghost" disabled={!draft.length} onClick={() => setDraft((r) => r.slice(0, -1))}>
+                  Undo point
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Measure helper */}
+          {measuring && (
+            <div className="absolute left-1/2 top-16 z-10 w-[min(360px,calc(100%-24px))] -translate-x-1/2 rounded-xl bg-surface p-3 text-[13px] shadow-pop" role="status">
+              <div className="flex items-center gap-2 font-medium text-ink">
+                <Ruler size={15} className="text-accent-strong" /> Click points on the map to measure
+              </div>
+              <div className="mt-1 text-lg font-semibold text-ink">
+                {measuredM >= 1000 ? `${(Math.round(measuredM / 10) / 100).toLocaleString()} km` : `${Math.round(measuredM).toLocaleString()} m`}
+              </div>
+              <div className="mt-2 flex gap-2">
+                <Button size="sm" variant="ghost" disabled={!measure.length} onClick={() => setMeasure((r) => r.slice(0, -1))}>
+                  Undo point
+                </Button>
+                <Button size="sm" variant="ghost" disabled={!measure.length} onClick={() => setMeasure([])}>
+                  Clear
+                </Button>
+                <Button size="sm" variant="secondary" className="ml-auto" onClick={toggleMeasuring}>
+                  Done
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Right panel */}
+          {rightPanel && (
+            <div className="solar-map-inspector absolute bottom-0 right-0 top-0 z-10 max-w-[calc(100%-24px)] max-md:inset-x-3 max-md:bottom-28 max-md:top-auto max-md:h-[40%] max-md:w-auto">
+              {gis.multiSelectMode ? (
+                <section aria-label="Portfolio selection" className="rounded-[var(--radius-card)] bg-surface p-4 shadow-pop">
+                  <div className="flex items-center gap-2">
+                    <MousePointerClick size={16} className="text-accent-strong" />
+                    <h2 className="text-sm font-semibold text-ink">Portfolio selection</h2>
+                  </div>
+                  <p className="mt-1 text-xs text-muted">Click buildings, plots or drawn sites to compare. Duplicate sites are counted once.</p>
+                  <dl className="mt-3 grid grid-cols-2 gap-2 text-[13px]">
+                    <div className="rounded-lg bg-surface-sunken p-2.5">
+                      <dt className="text-xs text-subtle">Unique sites</dt>
+                      <dd className="text-lg font-semibold text-ink">{multi.uniqueSiteCount}</dd>
+                    </div>
+                    <div className="rounded-lg bg-surface-sunken p-2.5">
+                      <dt className="text-xs text-subtle">Total area</dt>
+                      <dd className="text-lg font-semibold text-ink">
+                        {multi.totalAreaM2 == null ? (multi.uniqueSiteCount ? 'Unknown' : '—') : `${multi.totalAreaM2.toLocaleString()} m²`}
+                      </dd>
+                    </div>
+                  </dl>
+                  {multi.unknownAreaCount > 0 && <p className="mt-2 text-xs text-warning">{multi.unknownAreaCount} site(s) have unknown area — total not computed.</p>}
+                  <p className="mt-2 text-[11px] text-subtle">Annual demand is not shown here: it requires assessment evidence per site.</p>
+                  <Button className="mt-3 w-full" size="sm" variant="secondary" icon={<X size={14} />} onClick={() => gis.setMultiSelectMode(false)}>
+                    Exit multi-select
+                  </Button>
+                </section>
+              ) : selectedFactory ? (
+                <FactorySummary factory={selectedFactory} onClose={() => gis.clearSelection()} design={selectedDesign} />
+              ) : (
+                <SitePanel feature={selected} drawn={selectedDrawn} onClose={() => gis.select(null)} onCreateFromDrawn={setCreateFrom} onRemoveDrawn={gis.removeDrawnSite} />
+              )}
+            </div>
+          )}
+
+          <div className="solar-map-bottom-controls">
+            <BasemapControl
+              current={style}
+              offline={offline}
+              multiSelect={gis.multiSelectMode}
+              measuring={measuring}
+              onChange={(id) => gis.setMapStyle(id)}
+              onLayers={() => {
+                setPanelOpen(true);
+                setMapTab('layers');
+              }}
+              onMultiSelect={() => gis.setMultiSelectMode(!gis.multiSelectMode)}
+              onMeasure={toggleMeasuring}
+            />
+            {threeD && (
+              <div role="toolbar" aria-label="3D view" className="flex items-center gap-0.5 bg-surface shadow-pop">
+                <ViewButton label="2D top view" icon={<Square size={15} />} text="2D" />
+                <ViewButton label="3D tilted view" icon={<Box size={15} />} text="3D" />
+                <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
+                <ViewButton label="Rotate left 45°" icon={<RotateCcw size={15} />} />
+                <ViewButton label="Rotate right 45°" icon={<RotateCw size={15} />} />
+                <ViewButton label="Orbit around the view" icon={<Orbit size={15} />} text="Orbit" />
+                <ViewButton label="Face north" icon={<Compass size={15} />} />
+              </div>
+            )}
+          </div>
+
+          {/* Offline map status */}
+          <div className="solar-map-status absolute z-10 flex flex-wrap items-center gap-2">
+            {offline && (
+              <div role="status" className="flex items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-xs text-ink shadow-pop">
+                <WifiOff size={14} className="shrink-0 text-warning" />
+                <span className="hidden md:inline">Offline schematic map — not a cadastral map</span>
+                <span className="md:hidden">Offline schematic map</span>
+                <button type="button" className="shrink-0 font-medium text-accent-strong underline" onClick={() => setForceOffline(false)}>
+                  Use live map
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Create-from-drawn dialog */}
+        <CreateProjectDialog
+          site={createFrom}
+          onClose={() => setCreateFrom(null)}
+          onCreate={() => {
+            setCreateFrom(null);
+            navigate('/app/assessment');
+          }}
+        />
+      </div>
+    </Page>
+  );
+}
+
+/** 3D camera control; the 3D environment wires it up when it is built. */
+function ViewButton({ label, icon, text }: { label: string; icon: React.ReactNode; text?: string }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={`${label} (available with the 3D environment)`}
+      disabled
+      className="inline-flex h-8 items-center gap-1 rounded px-2 text-[12px] font-medium text-muted disabled:cursor-not-allowed"
+    >
+      {icon}
+      {text && <span>{text}</span>}
+    </button>
+  );
+}
+
+function ToolButton({ label, icon, onClick, active, disabled }: { label: string; icon: React.ReactNode; onClick: () => void; active?: boolean; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={active}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn('grid h-9 w-9 place-items-center rounded-sm text-ink transition-colors disabled:opacity-40', active ? 'bg-accent text-accent-ink' : 'hover:bg-surface-sunken')}
+    >
+      {icon}
+    </button>
+  );
+}
+
+function CreateProjectDialog({ site, onClose, onCreate }: { site: DrawnSite | null; onClose: () => void; onCreate: (name: string, mode: 'EXISTING' | 'FUTURE') => void }) {
+  const [name, setName] = useState('');
+  const [mode, setMode] = useState<'EXISTING' | 'FUTURE'>('FUTURE');
+  return (
+    <Dialog
+      open={!!site}
+      onClose={onClose}
+      title="Add drawn site to your enterprise"
+      description={site ? `${site.label} · ${site.areaM2.toLocaleString()} m² (planar estimate)` : undefined}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" icon={<Box size={15} />} onClick={() => onCreate(name, mode)}>
+            Add and start assessment
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <TextInput label="Site name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Kulai warehouse rooftop" />
+        <SegmentedControl
+          label="Factory state"
+          value={mode}
+          options={[
+            { value: 'EXISTING', label: 'Existing building' },
+            { value: 'FUTURE', label: 'Planned development' },
+          ]}
+          onChange={setMode}
+        />
+        <p className="text-xs text-muted">No data is invented: the new site starts with every field unknown.</p>
+      </div>
+    </Dialog>
+  );
 }
