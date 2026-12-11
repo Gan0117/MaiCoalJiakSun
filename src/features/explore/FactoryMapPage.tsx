@@ -34,7 +34,7 @@ import {
   Plus,
   X,
 } from 'lucide-react';
-import { distanceM, ringAreaM2, validatePolygon, type LonLat } from '@/domain/geometry/polygon';
+import { distanceM, openRing, ringAreaM2, validatePolygon, type LonLat } from '@/domain/geometry/polygon';
 import { summarisePortfolio } from '@/domain/portfolio/summary';
 import { FACTORIES, factoryBounds, factoryForFeature, filterFactories, isFilterActive, SOLAR_LABEL, STATE_LABEL, type Factory } from '@/domain/enterprise/factories';
 import { useGis, type DrawnSite, type LayerId } from '@/stores/gis';
@@ -55,7 +55,8 @@ import { daylightMinutes, instantFromMyt, mytNow, sunPosition, type MytTime } fr
 import { FactorySummary } from './panels/FactorySummary';
 import { SitePanel } from './panels/SitePanel';
 import { AddFactoryPanel, type AddFactoryDraft } from './panels/AddFactoryPanel';
-import { createUserSite, ringInside } from '@/domain/sites/userSite';
+import { createUserSite, ringInside, type UserSite } from '@/domain/sites/userSite';
+import { siteFigures } from '@/domain/sites/siteFigures';
 import { userFactory, userSiteFeatures } from './data/userSites';
 
 /** Analytical layers backed by the synthetic, labelled map features. */
@@ -242,6 +243,23 @@ export default function FactoryMapPage() {
     if (gis.mapStyle !== 'light') gis.setMapStyle('light');
     setAdding({ step: 'details', code: `Factory ${String(n).padStart(2, '0')}`, name: '', type: 'PLANNED', boundary: null, heightM: 12 });
   };
+  /** Edit a saved site: the same three steps, starting from its saved shapes. */
+  const startEditing = (site: UserSite) => {
+    setMeasuring(false);
+    setMeasure([]);
+    setDraft([]);
+    setAddError(null);
+    if (gis.mapStyle !== 'light') gis.setMapStyle('light');
+    setAdding({
+      step: 'details',
+      code: site.code,
+      name: site.name,
+      type: site.type,
+      boundary: null,
+      heightM: site.building?.heightM ?? 12,
+      edit: { id: site.id, createdAt: site.createdAt, boundary: openRing(site.boundary.ring), building: site.building ? openRing(site.building.footprint) : null },
+    });
+  };
   const cancelAdding = () => {
     setAdding(null);
     setDraft([]);
@@ -252,7 +270,7 @@ export default function FactoryMapPage() {
     const v = validatePolygon(draft);
     if (!v.valid) return setAddError(v.message);
     setAdding({ ...adding, step: 'building', boundary: [...draft, draft[0]] });
-    setDraft([]);
+    setDraft(adding.edit?.building ?? []);
     setAddError(null);
   };
   const saveAdding = (withBuilding: boolean) => {
@@ -266,7 +284,8 @@ export default function FactoryMapPage() {
       if (!(adding.heightM >= 3 && adding.heightM <= 200)) return setAddError('Enter a building height between 3 and 200 m.');
     }
     const site = createUserSite({
-      id: `USR-${Date.now().toString(36).toUpperCase()}`,
+      id: adding.edit?.id ?? `USR-${Date.now().toString(36).toUpperCase()}`,
+      createdAt: adding.edit?.createdAt,
       code: adding.code,
       name: adding.name,
       type: adding.type,
@@ -274,7 +293,8 @@ export default function FactoryMapPage() {
       building,
       heightM: adding.heightM,
     });
-    gis.addUserSite(site);
+    if (adding.edit) gis.updateUserSite(site);
+    else gis.addUserSite(site);
     cancelAdding();
     focusFactory(userFactory(site), null, userSiteFeatures(site));
   };
@@ -286,6 +306,20 @@ export default function FactoryMapPage() {
     const f = selectedFactory.featureIds.map((id) => byId.get(id)).find((x) => x && (x.layer === 'existing-buildings' || x.layer === 'proposed-developments'));
     return f && f.heightM != null ? f : null;
   })();
+  /** Land, footprint and coverage for planned or user-defined factories (capacity shown only without a roof layout). */
+  // Only the Site Editor adds size figures and editing; the 3D environment and Satellite
+  // share the same summary panel.
+  const siteEditor = style.id === 'light' && !offline;
+  const selectedSiteFigures = (() => {
+    if (!selectedFactory || !siteEditor) return null;
+    if (selectedFactory.state !== 'PLANNED' && selectedFactory.provenance !== 'USER_DRAFT') return null;
+    const fs = selectedFactory.featureIds.map((id) => byId.get(id)).filter((x): x is NonNullable<typeof x> => !!x);
+    const plot = fs.find((x) => x.layer === 'development-plots');
+    const bldg = fs.find((x) => x.layer === 'existing-buildings' || x.layer === 'proposed-developments');
+    return siteFigures(plot?.areaM2 ?? null, bldg?.areaM2 ?? null, bldg?.heightM ?? null);
+  })();
+  const selectedUserSite = selectedFactory ? gis.userSites.find((x) => x.id === selectedFactory.id) ?? null : null;
+
   /** Height control: user sites save to their record; demo buildings change as a scenario only. */
   const heightCheck = (() => {
     if (!heightFeature || !selectedFactory) return null;
@@ -614,6 +648,7 @@ export default function FactoryMapPage() {
                   onNext={() => {
                     setAddError(null);
                     setAdding({ ...adding, step: 'boundary' });
+                    if (adding.edit) setDraft(adding.edit.boundary);
                   }}
                   onUndo={() => setDraft((r) => r.slice(0, -1))}
                   onFinishBoundary={finishBoundary}
@@ -621,6 +656,8 @@ export default function FactoryMapPage() {
                   onBack={() => {
                     setDraft([]);
                     setAddError(null);
+                    // Back to the boundary keeps its corners so they can be adjusted, not redrawn.
+                    if (adding.step === 'building' && adding.boundary) setDraft(openRing(adding.boundary));
                     setAdding(adding.step === 'building' ? { ...adding, step: 'boundary', boundary: null } : { ...adding, step: 'details' });
                   }}
                   onCancel={cancelAdding}
@@ -657,6 +694,8 @@ export default function FactoryMapPage() {
                   design={selectedDesign}
                   onZoomRoof={selectedDesign && (threeD || liveMap) ? () => focusFactory(selectedFactory) : undefined}
                   height={heightCheck}
+                  site={selectedSiteFigures}
+                  onEditSite={selectedUserSite && siteEditor ? () => startEditing(selectedUserSite) : undefined}
                   onRemove={selectedFactory.provenance === 'USER_DRAFT' ? () => setRemoveId(selectedFactory.id) : undefined}
                 />
               ) : (

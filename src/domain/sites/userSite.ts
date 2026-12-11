@@ -109,6 +109,8 @@ export interface NewUserSite {
   building: LonLat[] | null;
   heightM: number;
   now?: Date;
+  /** Keep the original creation time when a site is edited. */
+  createdAt?: string;
 }
 
 export function createUserSite(input: NewUserSite): UserSite {
@@ -120,7 +122,7 @@ export function createUserSite(input: NewUserSite): UserSite {
     code: input.code,
     name: input.name.trim(),
     type: input.type,
-    createdAt: at,
+    createdAt: input.createdAt ?? at,
     updatedAt: at,
     boundary: { ring: boundary, areaM2: Math.round(ringAreaM2(boundary)), frame: orientedFrame(boundary) },
     building: input.building ? makeBuilding(close(input.building), input.heightM) : null,

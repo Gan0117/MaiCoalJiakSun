@@ -69,6 +69,8 @@ interface GisState {
   heightOverrides: Record<string, number>;
   addUserSite: (s: UserSite) => void;
   removeUserSite: (id: string) => void;
+  /** Replace a saved site with an edited version (same ID). */
+  updateUserSite: (s: UserSite) => void;
   /** Change a user site's building height; saved on the record. */
   setUserSiteHeight: (id: string, heightM: number) => void;
   setHeight: (featureId: string, heightM: number | null) => void;
@@ -103,6 +105,7 @@ export const useGis = create<GisState>()(
       userSites: [],
       heightOverrides: {},
       addUserSite: (site) => set((s) => ({ userSites: [...s.userSites, site], selectedFactoryId: site.id })),
+      updateUserSite: (site) => set((s) => ({ userSites: s.userSites.map((x) => (x.id === site.id ? site : x)), selectedFactoryId: site.id })),
       removeUserSite: (id) =>
         set((s) => ({
           userSites: s.userSites.filter((x) => x.id !== id),

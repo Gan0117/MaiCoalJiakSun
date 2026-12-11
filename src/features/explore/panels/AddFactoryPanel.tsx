@@ -20,6 +20,8 @@ export interface AddFactoryDraft {
   type: UserFactoryType;
   boundary: LonLat[] | null;
   heightM: number;
+  /** Set when editing a saved site: its ID and the shapes to start from (open rings). */
+  edit?: { id: string; createdAt: string; boundary: LonLat[]; building: LonLat[] | null };
 }
 
 interface Props {
@@ -56,7 +58,7 @@ export function AddFactoryPanel({ draft, points, error, onChange, onNext, onUndo
           <FactoryIcon size={16} />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[15px] font-semibold leading-tight text-ink">Add {draft.code}</h2>
+          <h2 className="truncate text-[15px] font-semibold leading-tight text-ink">{draft.edit ? 'Edit' : 'Add'} {draft.code}</h2>
           <p className="mt-0.5 text-[12px] text-muted">Define the site on the map</p>
         </div>
         <button type="button" aria-label="Cancel adding a factory" onClick={onCancel} className="rounded-md p-1 text-subtle hover:bg-surface-sunken hover:text-ink">
