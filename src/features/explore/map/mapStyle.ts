@@ -25,7 +25,7 @@ export interface BasemapOption {
 
 export const BASEMAPS: BasemapOption[] = [
   { id: '3d', label: '3D environment', description: 'Daylight pitched view: OSM buildings and landcover, factory 3D models and roof design', threeD: true, tilt: true },
-  { id: 'light', label: 'Site Map', description: 'Define and check factory sites: boundaries, buildings, heights and sun shadows', threeD: false, tilt: true },
+  { id: 'light', label: 'Site Editor', description: 'Define and check factory sites: boundaries, buildings, heights and sun shadows', threeD: false, tilt: true },
 ];
 
 export function basemap(id: MapStyleId): BasemapOption {

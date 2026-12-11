@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { LonLat } from '@/domain/geometry/polygon';
 import { DEFAULT_FILTER, type FactoryFilter } from '@/domain/enterprise/factories';
+import { migrateUserSite, withBuildingHeight, type UserSite } from '@/domain/sites/userSite';
 
 export type LayerId = 'existing-buildings' | 'development-plots' | 'proposed-developments' | 'zones' | 'solar-resource' | 'land-use' | 'flood' | 'osm-buildings';
 
@@ -62,6 +63,15 @@ interface GisState {
   /** Last camera, restored when returning to the map. */
   camera: MapCamera | null;
   siteDesign: SiteDesignOptions;
+  /** Factories the user defined in the Site Editor. */
+  userSites: UserSite[];
+  /** Scenario heights for demo buildings changed in the Site Editor, by map feature ID (metres). */
+  heightOverrides: Record<string, number>;
+  addUserSite: (s: UserSite) => void;
+  removeUserSite: (id: string) => void;
+  /** Change a user site's building height; saved on the record. */
+  setUserSiteHeight: (id: string, heightM: number) => void;
+  setHeight: (featureId: string, heightM: number | null) => void;
   setSiteDesign: (o: Partial<SiteDesignOptions>) => void;
   setMapStyle: (s: MapStyleId) => void;
   selectFactory: (id: string | null, featureId?: string | null) => void;
@@ -90,6 +100,24 @@ export const useGis = create<GisState>()(
       factoryFilter: DEFAULT_FILTER,
       camera: null,
       siteDesign: DEFAULT_SITE_DESIGN,
+      userSites: [],
+      heightOverrides: {},
+      addUserSite: (site) => set((s) => ({ userSites: [...s.userSites, site], selectedFactoryId: site.id })),
+      removeUserSite: (id) =>
+        set((s) => ({
+          userSites: s.userSites.filter((x) => x.id !== id),
+          heightOverrides: Object.fromEntries(Object.entries(s.heightOverrides).filter(([k]) => !k.startsWith(`${id}-`))),
+          selectedFactoryId: s.selectedFactoryId === id ? null : s.selectedFactoryId,
+          selectedFeatureId: s.selectedFeatureId?.startsWith(`${id}-`) ? null : s.selectedFeatureId,
+        })),
+      setUserSiteHeight: (id, heightM) => set((s) => ({ userSites: s.userSites.map((x) => (x.id === id ? withBuildingHeight(x, heightM) : x)) })),
+      setHeight: (featureId, heightM) =>
+        set((s) => {
+          const next = { ...s.heightOverrides };
+          if (heightM == null) delete next[featureId];
+          else next[featureId] = heightM;
+          return { heightOverrides: next };
+        }),
       toggleLayer: (id) => set((s) => ({ layers: { ...s.layers, [id]: !s.layers[id] } })),
       select: (selectedFeatureId) => set({ selectedFeatureId }),
       toggleMulti: (id) =>
@@ -122,13 +150,17 @@ export const useGis = create<GisState>()(
         factoryFilter: s.factoryFilter,
         camera: s.camera,
         siteDesign: s.siteDesign,
+        userSites: s.userSites,
+        heightOverrides: s.heightOverrides,
       }),
       // Fill options added later from defaults while keeping the user's saved choices.
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<GisState>;
-        // Styles that no longer exist (dark road map, satellite) fall back to the Site Map.
+        // Styles that no longer exist (dark road map, satellite) fall back to the Site Editor.
         const mapStyle = p.mapStyle && !MAP_STYLES.includes(p.mapStyle) ? 'light' : (p.mapStyle ?? current.mapStyle);
-        return { ...current, ...p, mapStyle, layers: { ...DEFAULT_LAYERS, ...(p.layers ?? {}) }, siteDesign: { ...DEFAULT_SITE_DESIGN, ...(p.siteDesign ?? {}) } };
+        // User sites are versioned records: upgrade older shapes, drop unreadable ones.
+        const userSites = Array.isArray(p.userSites) ? p.userSites.map(migrateUserSite).filter((x): x is UserSite => x !== null) : current.userSites;
+        return { ...current, ...p, mapStyle, userSites, layers: { ...DEFAULT_LAYERS, ...(p.layers ?? {}) }, siteDesign: { ...DEFAULT_SITE_DESIGN, ...(p.siteDesign ?? {}) } };
       },
     },
   ),

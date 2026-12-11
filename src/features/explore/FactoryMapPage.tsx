@@ -15,7 +15,6 @@ import {
   Building,
   ChevronDown,
   Compass,
-  Crosshair,
   Eraser,
   Expand,
   Factory as FactoryIcon,
@@ -32,9 +31,10 @@ import {
   Search,
   Square,
   WifiOff,
+  Plus,
   X,
 } from 'lucide-react';
-import { distanceM, validatePolygon, type LonLat } from '@/domain/geometry/polygon';
+import { distanceM, ringAreaM2, validatePolygon, type LonLat } from '@/domain/geometry/polygon';
 import { summarisePortfolio } from '@/domain/portfolio/summary';
 import { FACTORIES, factoryBounds, factoryForFeature, filterFactories, isFilterActive, SOLAR_LABEL, STATE_LABEL, type Factory } from '@/domain/enterprise/factories';
 import { useGis, type DrawnSite, type LayerId } from '@/stores/gis';
@@ -54,6 +54,9 @@ import { SunControl } from './map/SunControl';
 import { daylightMinutes, instantFromMyt, mytNow, sunPosition, type MytTime } from './map/sun';
 import { FactorySummary } from './panels/FactorySummary';
 import { SitePanel } from './panels/SitePanel';
+import { AddFactoryPanel, type AddFactoryDraft } from './panels/AddFactoryPanel';
+import { createUserSite, ringInside } from '@/domain/sites/userSite';
+import { userFactory, userSiteFeatures } from './data/userSites';
 
 /** Analytical layers backed by the synthetic, labelled map features. */
 export const LAYER_META: { id: LayerId; label: string; color: string; note?: string; disabled?: boolean }[] = [
@@ -88,16 +91,40 @@ export default function FactoryMapPage() {
   const t = useT();
   const navigate = useNavigate();
   const gis = useGis();
-  const factories = FACTORIES;
-  const all = MAP_FEATURES;
+  // Enterprise factories: the demo records plus those the user added in the Site Editor.
+  const factories = useMemo(() => [...FACTORIES, ...gis.userSites.map(userFactory)], [gis.userSites]);
+  // Adding a factory: the details and finished boundary; corners in progress live in `draft`.
+  const [adding, setAdding] = useState<AddFactoryDraft | null>(null);
+  const [addError, setAddError] = useState<string | null>(null);
+  const [removeId, setRemoveId] = useState<string | null>(null);
+  /** Map features with user sites added, Site Editor height changes applied, and the boundary being drawn. */
+  const all = useMemo(() => {
+    const list: MapFeature[] = [...MAP_FEATURES, ...gis.userSites.flatMap(userSiteFeatures)].map((f) =>
+      f.id in gis.heightOverrides ? { ...f, heightM: gis.heightOverrides[f.id] } : f,
+    );
+    if (adding?.boundary) {
+      list.push({
+        id: 'DRAFT-SITE',
+        layer: 'development-plots',
+        name: 'New site boundary',
+        geometryStatus: 'ESTIMATED',
+        ring: adding.boundary,
+        anchor: adding.boundary[0],
+        areaM2: Math.round(ringAreaM2(adding.boundary)),
+        heightM: null,
+        sourceLabel: 'Being drawn',
+        planningStatus: 'Draft',
+        props: {},
+      });
+    }
+    return list;
+  }, [gis.userSites, gis.heightOverrides, adding?.boundary]);
 
   const [forceOffline, setForceOffline] = useState(false);
   const offline = forceOffline;
-  const [drawing, setDrawing] = useState(false);
   const [draft, setDraft] = useState<LonLat[]>([]);
   const [measuring, setMeasuring] = useState(false);
   const [measure, setMeasure] = useState<LonLat[]>([]);
-  const [drawError, setDrawError] = useState<string | null>(null);
   const [createFrom, setCreateFrom] = useState<DrawnSite | null>(null);
   const [panelOpen, setPanelOpen] = useState(true);
   const [mapTab, setMapTab] = useState<'factories' | 'layers'>('factories');
@@ -146,9 +173,10 @@ export default function FactoryMapPage() {
   };
 
   /** Select a factory and frame its buildings and plot so they fill the free map area. */
-  const focusFactory = (fac: Factory, featureId?: string | null) => {
+  const focusFactory = (fac: Factory, featureId?: string | null, features?: MapFeature[]) => {
     gis.selectFactory(fac.id, featureId ?? fac.featureIds[0] ?? null);
-    const pts = fac.featureIds.flatMap((id) => byId.get(id)?.ring ?? []);
+    const lookup = (id: string) => features?.find((x) => x.id === id) ?? byId.get(id);
+    const pts = fac.featureIds.flatMap((id) => lookup(id)?.ring ?? []);
     if (!pts.length) return setFly({ center: fac.anchor, zoom: 18, nonce: Date.now() });
     const lons = pts.map((p) => p[0]);
     const lats = pts.map((p) => p[1]);
@@ -192,20 +220,6 @@ export default function FactoryMapPage() {
     [factories, matching, selectedFactory],
   );
 
-  const finishDrawing = () => {
-    const ring = [...draft];
-    const v = validatePolygon(ring);
-    if (!v.valid) {
-      setDrawError(v.message);
-      return;
-    }
-    const n = gis.drawnSites.length + 1;
-    gis.addDrawnSite({ id: `DRAWN-${String(n).padStart(2, '0')}`, ring: [...ring, ring[0]], areaM2: Math.round(v.areaM2), label: `Drawn site ${n}` });
-    setDraft([]);
-    setDrawing(false);
-    setDrawError(null);
-  };
-
   const multi = useMemo(() => {
     const picks = gis.multiSelectIds.map((id) => byId.get(id) ?? gis.drawnSites.find((x) => x.id === id)).filter(Boolean) as (MapFeature | DrawnSite)[];
     return summarisePortfolio(
@@ -213,18 +227,81 @@ export default function FactoryMapPage() {
     );
   }, [gis.multiSelectIds, byId, gis.drawnSites]);
 
-  const rightPanel = !!(selectedFactory || selected || selectedDrawn || gis.multiSelectMode);
-  const toggleDrawing = () => {
+  const rightPanel = !!(adding || selectedFactory || selected || selectedDrawn || gis.multiSelectMode);
+
+  /** Start adding a factory: switch to the Site Editor and open the add flow. */
+  const startAdding = () => {
+    const n = Math.max(FACTORIES.length, ...gis.userSites.map((x) => Number(x.code.replace(/\D/g, '')) || 0)) + 1;
     setMeasuring(false);
     setMeasure([]);
-    setDrawing((v) => !v);
     setDraft([]);
-    setDrawError(null);
+    setAddError(null);
+    gis.clearSelection();
+    if (gis.multiSelectMode) gis.setMultiSelectMode(false);
+    if (gis.mapStyle !== 'light') gis.setMapStyle('light');
+    setAdding({ step: 'details', code: `Factory ${String(n).padStart(2, '0')}`, name: '', type: 'PLANNED', boundary: null, heightM: 12 });
   };
-  const toggleMeasuring = () => {
-    setDrawing(false);
+  const cancelAdding = () => {
+    setAdding(null);
     setDraft([]);
-    setDrawError(null);
+    setAddError(null);
+  };
+  const finishBoundary = () => {
+    if (!adding) return;
+    const v = validatePolygon(draft);
+    if (!v.valid) return setAddError(v.message);
+    setAdding({ ...adding, step: 'building', boundary: [...draft, draft[0]] });
+    setDraft([]);
+    setAddError(null);
+  };
+  const saveAdding = (withBuilding: boolean) => {
+    if (!adding?.boundary) return;
+    let building: LonLat[] | null = null;
+    if (withBuilding) {
+      const v = validatePolygon(draft);
+      if (!v.valid) return setAddError(v.message);
+      building = [...draft, draft[0]];
+      if (!ringInside(building, adding.boundary)) return setAddError('The building must sit inside the site boundary.');
+      if (!(adding.heightM >= 3 && adding.heightM <= 200)) return setAddError('Enter a building height between 3 and 200 m.');
+    }
+    const site = createUserSite({
+      id: `USR-${Date.now().toString(36).toUpperCase()}`,
+      code: adding.code,
+      name: adding.name,
+      type: adding.type,
+      boundary: adding.boundary,
+      building,
+      heightM: adding.heightM,
+    });
+    gis.addUserSite(site);
+    cancelAdding();
+    focusFactory(userFactory(site), null, userSiteFeatures(site));
+  };
+
+  /** Building of the selected factory whose height the Site Editor shadow check may change. */
+  const heightFeature = (() => {
+    if (!selectedFactory || !liveMap) return null;
+    if (selectedFactory.state !== 'PLANNED' && selectedFactory.provenance !== 'USER_DRAFT') return null;
+    const f = selectedFactory.featureIds.map((id) => byId.get(id)).find((x) => x && (x.layer === 'existing-buildings' || x.layer === 'proposed-developments'));
+    return f && f.heightM != null ? f : null;
+  })();
+  /** Height control: user sites save to their record; demo buildings change as a scenario only. */
+  const heightCheck = (() => {
+    if (!heightFeature || !selectedFactory) return null;
+    const site = gis.userSites.find((x) => x.id === selectedFactory.id);
+    if (site?.building) {
+      const value = site.building.heightM;
+      return { value, base: value, onChange: (m: number) => gis.setUserSiteHeight(site.id, m), onReset: () => undefined };
+    }
+    const id = heightFeature.id;
+    return {
+      value: heightFeature.heightM ?? 0,
+      base: MAP_FEATURES.find((x) => x.id === id)?.heightM ?? 0,
+      onChange: (m: number) => gis.setHeight(id, m),
+      onReset: () => gis.setHeight(id, null),
+    };
+  })();
+  const toggleMeasuring = () => {
     setMeasure([]);
     setMeasuring((v) => !v);
   };
@@ -256,10 +333,10 @@ export default function FactoryMapPage() {
               camera={camera}
               draft={draft}
               measure={measure}
-              pointerMode={drawing ? 'draw' : measuring ? 'measure' : 'select'}
+              pointerMode={adding && adding.step !== 'details' ? 'draw' : measuring ? 'measure' : 'select'}
               onFeatureClick={onFeatureClick}
-              onMapClick={(p) => (drawing ? setDraft((r) => [...r, p]) : setMeasure((r) => [...r, p]))}
-              onMapDoubleClick={finishDrawing}
+              onMapClick={(p) => (adding ? setDraft((r) => [...r, p]) : setMeasure((r) => [...r, p]))}
+              onMapDoubleClick={() => (adding?.step === 'boundary' ? finishBoundary() : adding?.step === 'building' ? saveAdding(true) : undefined)}
               onCamera={gis.setCamera}
               onPitchChange={setTilted}
               onMarkerClick={(id) => {
@@ -392,10 +469,13 @@ export default function FactoryMapPage() {
                           >
                             <FactoryIcon size={15} className={cn('mt-0.5 shrink-0', on ? 'text-accent-strong' : 'text-subtle')} />
                             <span className="min-w-0 flex-1">
-                              <span className="block text-[13px] text-ink">{fac.code}</span>
+                              <span className="block truncate text-[13px] text-ink">
+                                {fac.code}
+                                {fac.provenance === 'USER_DRAFT' && fac.name !== fac.code && <span className="text-muted"> · {fac.name}</span>}
+                              </span>
                               <span className="block truncate text-[11.5px] text-muted">
                                 {STATE_LABEL[fac.state]} · {SOLAR_LABEL[fac.solar]}
-                                {fac.provenance === 'SYNTHETIC_DEMO' ? ' · demo record' : ''}
+                                {fac.provenance === 'SYNTHETIC_DEMO' ? ' · demo record' : fac.provenance === 'USER_DRAFT' ? ' · added by you' : ''}
                               </span>
                             </span>
                           </button>
@@ -404,6 +484,14 @@ export default function FactoryMapPage() {
                     })}
                   </ul>
                 )}
+                <button
+                  type="button"
+                  onClick={startAdding}
+                  disabled={offline}
+                  className="mt-1.5 flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-border text-[12.5px] font-medium text-accent-strong hover:border-accent hover:bg-accent-soft disabled:opacity-40"
+                >
+                  <Plus size={14} /> Add factory
+                </button>
                 {isFilterActive(filter) && matching.length > 0 && (
                   <button type="button" className="mt-1 px-1.5 text-[12px] font-medium text-accent-strong underline" onClick={gis.resetFactoryFilter}>
                     Clear filters
@@ -483,35 +571,11 @@ export default function FactoryMapPage() {
               icon={<LocateFixed size={16} />}
             />
             <ToolButton label="All factories" onClick={fitAll} icon={<Scan size={16} />} />
-            <ToolButton label={drawing ? 'Cancel drawing' : 'Draw site boundary'} active={drawing} onClick={toggleDrawing} icon={<PencilLine size={16} />} />
+            {/* The pencil is the Add factory flow: draw the site, then the building. */}
+            <ToolButton label={adding ? 'Cancel adding factory' : 'Add factory: draw its site'} active={!!adding} onClick={adding ? cancelAdding : startAdding} icon={<PencilLine size={16} />} />
             <ToolButton label="Clear selection" onClick={() => gis.clearSelection()} icon={<Eraser size={16} />} />
             <ToolButton label="Fullscreen" onClick={toggleFullscreen} icon={<Expand size={16} />} />
           </div>
-
-          {/* Drawing helper */}
-          {drawing && (
-            <div className="absolute left-1/2 top-16 z-10 w-[min(440px,calc(100%-24px))] -translate-x-1/2 rounded-xl bg-surface p-3 text-[13px] shadow-pop" role="status">
-              <div className="flex items-center gap-2 font-medium text-ink">
-                <Crosshair size={15} className="text-accent-strong" /> Click to add points · double-click or Finish to close
-              </div>
-              <div className="mt-1 text-xs text-muted">
-                {draft.length} point{draft.length === 1 ? '' : 's'} placed
-              </div>
-              {drawError && (
-                <p role="alert" className="mt-2 rounded-lg bg-danger-soft px-2 py-1.5 text-xs text-danger">
-                  {drawError}
-                </p>
-              )}
-              <div className="mt-2 flex gap-2">
-                <Button size="sm" variant="primary" disabled={draft.length < 3} onClick={finishDrawing}>
-                  Finish
-                </Button>
-                <Button size="sm" variant="ghost" disabled={!draft.length} onClick={() => setDraft((r) => r.slice(0, -1))}>
-                  Undo point
-                </Button>
-              </div>
-            </div>
-          )}
 
           {/* Measure helper */}
           {measuring && (
@@ -539,7 +603,27 @@ export default function FactoryMapPage() {
           {/* Right panel */}
           {rightPanel && (
             <div className="solar-map-inspector absolute bottom-0 right-0 top-0 z-10 max-w-[calc(100%-24px)] max-md:inset-x-3 max-md:bottom-28 max-md:top-auto max-md:h-[40%] max-md:w-auto">
-              {gis.multiSelectMode ? (
+              {adding ? (
+                <AddFactoryPanel
+                  draft={adding}
+                  points={draft}
+                  error={addError}
+                  onChange={(patch) => setAdding({ ...adding, ...patch })}
+                  onNext={() => {
+                    setAddError(null);
+                    setAdding({ ...adding, step: 'boundary' });
+                  }}
+                  onUndo={() => setDraft((r) => r.slice(0, -1))}
+                  onFinishBoundary={finishBoundary}
+                  onSave={saveAdding}
+                  onBack={() => {
+                    setDraft([]);
+                    setAddError(null);
+                    setAdding(adding.step === 'building' ? { ...adding, step: 'boundary', boundary: null } : { ...adding, step: 'details' });
+                  }}
+                  onCancel={cancelAdding}
+                />
+              ) : gis.multiSelectMode ? (
                 <section aria-label="Portfolio selection" className="rounded-[var(--radius-card)] bg-surface p-4 shadow-pop">
                   <div className="flex items-center gap-2">
                     <MousePointerClick size={16} className="text-accent-strong" />
@@ -570,6 +654,8 @@ export default function FactoryMapPage() {
                   onClose={() => gis.clearSelection()}
                   design={selectedDesign}
                   onZoomRoof={selectedDesign && (threeD || liveMap) ? () => focusFactory(selectedFactory) : undefined}
+                  height={heightCheck}
+                  onRemove={selectedFactory.provenance === 'USER_DRAFT' ? () => setRemoveId(selectedFactory.id) : undefined}
                 />
               ) : (
                 <SitePanel feature={selected} drawn={selectedDrawn} onClose={() => gis.select(null)} onCreateFromDrawn={setCreateFrom} onRemoveDrawn={gis.removeDrawnSite} />
@@ -643,6 +729,30 @@ export default function FactoryMapPage() {
             )}
           </div>
         </div>
+
+        {/* Confirm removing a factory the user added */}
+        <Dialog
+          open={!!removeId}
+          onClose={() => setRemoveId(null)}
+          title={`Remove ${factories.find((f) => f.id === removeId)?.code ?? 'factory'}?`}
+          description="Its boundary, building and height are deleted from this browser. This cannot be undone."
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setRemoveId(null)}>
+                Keep
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  if (removeId) gis.removeUserSite(removeId);
+                  setRemoveId(null);
+                }}
+              >
+                Remove
+              </Button>
+            </>
+          }
+        />
 
         {/* Create-from-drawn dialog */}
         <CreateProjectDialog
