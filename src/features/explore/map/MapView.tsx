@@ -103,10 +103,11 @@ function featureCollection(features: MapFeature[], drawn: DrawnSite[], emphasis:
         properties: { id: f.id, layer: f.layer, height: f.heightM ?? 0, emph: emphasis[f.id] ?? 1, own: f.id in emphasis ? 1 : 0, area: f.areaM2 ?? Number.MAX_SAFE_INTEGER },
         geometry: { type: 'Polygon' as const, coordinates: [f.ring] },
       })),
-      // Measurements for planned sites: two edge lengths each for the plot and the
-      // enterprise's planned building, and the plot area at its centre.
+      // Measurements on a site plan: two edge lengths for every plot and for each of the
+      // enterprise's buildings (existing or planned), the building height under the
+      // factory name, and the plot area below that.
       ...features
-        .filter((f) => f.layer === 'development-plots' || (f.layer === 'proposed-developments' && f.id in emphasis))
+        .filter((f) => f.layer === 'development-plots' || ((f.layer === 'proposed-developments' || f.layer === 'existing-buildings') && f.id in emphasis))
         .flatMap((f) => {
           const ring = openRing(f.ring);
           const plot = f.layer === 'development-plots';
@@ -118,7 +119,18 @@ function featureCollection(features: MapFeature[], drawn: DrawnSite[], emphasis:
               geometry: { type: 'Point' as const, coordinates: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] },
             };
           });
-          if (!plot || !f.areaM2) return edges;
+          if (!plot) {
+            if (!f.heightM) return edges;
+            return [
+              ...edges,
+              {
+                type: 'Feature' as const,
+                properties: { id: f.id, layer: 'dim', kind: 'height', text: `Height ${Number(f.heightM.toFixed(1))} m`, emph: emphasis[f.id] ?? 1 },
+                geometry: { type: 'Point' as const, coordinates: centroid(ring) },
+              },
+            ];
+          }
+          if (!f.areaM2) return edges;
           return [
             ...edges,
             {
@@ -518,7 +530,7 @@ export function MapView(props: MapViewProps) {
         'text-field': ['get', 'text'],
         'text-font': font,
         'text-size': ['match', ['get', 'kind'], 'area', 12, 11],
-        'text-offset': ['match', ['get', 'kind'], 'area', ['literal', [0, 2.2]], ['literal', [0, 0]]],
+        'text-offset': ['match', ['get', 'kind'], 'area', ['literal', [0, 5.2]], 'height', ['literal', [0, 3]], ['literal', [0, 0]]],
         'icon-image': TEXTURES.pill,
         'icon-text-fit': 'both',
         'icon-text-fit-padding': [3, 7, 3, 7],
