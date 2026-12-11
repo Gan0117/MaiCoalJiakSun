@@ -211,6 +211,17 @@ function overlayPadding(container: HTMLElement) {
   };
 }
 
+/** Share of the free map area a chosen factory fills, so its surroundings stay in view. */
+const FOCUS_SITE_SHARE = 0.8;
+
+/** Shrinks the free area left by `padding` to `share` of its size, keeping it centred. */
+function withMargin(padding: ReturnType<typeof overlayPadding>, container: HTMLElement, share: number) {
+  const { width, height } = container.getBoundingClientRect();
+  const dx = (Math.max(0, width - padding.left - padding.right) * (1 - share)) / 2;
+  const dy = (Math.max(0, height - padding.top - padding.bottom) * (1 - share)) / 2;
+  return { top: padding.top + dy, bottom: padding.bottom + dy, left: padding.left + dx, right: padding.right + dx };
+}
+
 export function MapView(props: MapViewProps) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
@@ -716,7 +727,7 @@ export function MapView(props: MapViewProps) {
     const f = props.fly;
     if (!map || !f) return;
     const padding = overlayPadding(map.getContainer());
-    if (f.bounds && f.focus) map.fitBounds(f.bounds, { padding, maxZoom: FOCUS_MAX_ZOOM, pitch: map.getPitch(), bearing: map.getBearing(), duration: 1400 });
+    if (f.bounds && f.focus) map.fitBounds(f.bounds, { padding: withMargin(padding, map.getContainer(), FOCUS_SITE_SHARE), maxZoom: FOCUS_MAX_ZOOM, pitch: map.getPitch(), bearing: map.getBearing(), duration: 1400 });
     else if (f.bounds) map.fitBounds(f.bounds, { padding, maxZoom: 16, duration: 1200 });
     else if (f.center) map.flyTo({ center: f.center, zoom: f.zoom ?? 16.5, padding, duration: 1400 });
   }, [props.fly]);
