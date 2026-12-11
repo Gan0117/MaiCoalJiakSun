@@ -2,6 +2,7 @@
  * Wall textures for extruded buildings, drawn on a canvas at start-up so
  * the map needs no image files. Each tile is one storey (about 3.5 m) of
  * façade: a window band over a floor slab, or ribbed cladding for factories.
+ * Planned buildings get a white model finish and plots a site-plan hatch.
  */
 import type { Map as MLMap } from 'maplibre-gl';
 
@@ -67,13 +68,38 @@ const cladding: Draw = (g) => {
   g.fillRect(0, 0, S, 3);
 };
 
-export const TEXTURES = { facade: 'bld-facade', glass: 'bld-glass', cladding: 'bld-cladding' } as const;
+/** Planned buildings: white study model with a faint floor and column grid. */
+const model: Draw = (g) => {
+  g.fillStyle = '#fbfaf7';
+  g.fillRect(0, 0, S, S);
+  g.fillStyle = '#ebe7df';
+  g.fillRect(0, 60, S, 4);
+  g.fillRect(0, 0, 2, S);
+  g.fillRect(32, 0, 1, S);
+};
+
+/** Development plots: thin diagonal site-plan hatch on a transparent ground. */
+const hatch: Draw = (g) => {
+  g.clearRect(0, 0, S, S);
+  g.strokeStyle = 'rgba(181,118,42,0.28)';
+  g.lineWidth = 1.5;
+  g.beginPath();
+  for (let o = -S; o <= S; o += 32) {
+    g.moveTo(o, S);
+    g.lineTo(o + S, 0);
+  }
+  g.stroke();
+};
+
+export const TEXTURES = { facade: 'bld-facade', glass: 'bld-glass', cladding: 'bld-cladding', model: 'bld-model', hatch: 'plot-hatch' } as const;
 
 export function addBuildingTextures(map: MLMap) {
   const all: [string, Draw][] = [
     [TEXTURES.facade, facade],
     [TEXTURES.glass, glass],
     [TEXTURES.cladding, cladding],
+    [TEXTURES.model, model],
+    [TEXTURES.hatch, hatch],
   ];
   for (const [name, draw] of all) {
     const data = tile(draw);

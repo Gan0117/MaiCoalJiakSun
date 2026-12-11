@@ -208,9 +208,6 @@ svg.lucide { stroke-width: 1.5; }
 .solar-factory-marker[data-emphasis='selected'] { background: #1f5c49; color: #fff; }
 .solar-factory-marker[data-emphasis='selected'][data-planned='true'] { background: #854f0b; }
 .solar-factory-marker[data-emphasis='dimmed'] { opacity: 0.75; font-weight: 400; }
-.solar-map-canvas .maplibregl-ctrl-bottom-right { right: 12px; bottom: 50px; }
-.solar-map:has(.solar-map-inspector) .solar-map-canvas .maplibregl-ctrl-bottom-right { right: calc(var(--workspace-inspector) + 12px); }
-.solar-map-canvas .maplibregl-ctrl-attrib { font-size: 10px; }
 
 /* Sun and shadows bar: Malaysia time, scrubbable, with sunrise to sunset marked on the track. */
 .solar-sun-control { display: flex; flex: none; align-items: center; gap: 6px; height: 32px; padding: 0 8px 0 2px; background: #fff; box-shadow: 0 1px 4px #0002; font-size: 12px; color: #444; }

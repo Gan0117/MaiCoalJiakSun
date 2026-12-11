@@ -67,7 +67,7 @@ export interface MapViewProps {
   onUnavailable: () => void;
 }
 
-const CLICKABLE = ['co-extrude', 'co-roofs', 'co-ghost', 'co-plot-fill', 'co-drawn-fill'];
+const CLICKABLE = ['co-extrude', 'co-roofs', 'co-ghost', 'co-ghost-roofs', 'co-plot-fill', 'co-drawn-fill'];
 const SHADOW_MIN_ZOOM = 13;
 const MAX_OSM_CASTERS = 6000;
 const FALLBACK_HEIGHT_M = 6;
@@ -91,9 +91,19 @@ function featureCollection(features: MapFeature[], drawn: DrawnSite[], emphasis:
       ...features.map((f) => ({
         type: 'Feature' as const,
         id: f.id,
-        properties: { id: f.id, layer: f.layer, height: f.heightM ?? 0, emph: emphasis[f.id] ?? 1, own: f.siteId ? 1 : 0, area: f.areaM2 ?? Number.MAX_SAFE_INTEGER },
+        properties: { id: f.id, layer: f.layer, height: f.heightM ?? 0, emph: emphasis[f.id] ?? 1, own: f.id in emphasis ? 1 : 0, area: f.areaM2 ?? Number.MAX_SAFE_INTEGER },
         geometry: { type: 'Polygon' as const, coordinates: [f.ring] },
       })),
+      // Survey markers at the corners of development plots.
+      ...features
+        .filter((f) => f.layer === 'development-plots')
+        .flatMap((f) =>
+          f.ring.slice(0, -1).map((c) => ({
+            type: 'Feature' as const,
+            properties: { id: f.id, layer: 'plot-corner', emph: emphasis[f.id] ?? 1 },
+            geometry: { type: 'Point' as const, coordinates: c },
+          })),
+        ),
       ...drawn.map((d) => ({
         type: 'Feature' as const,
         id: d.id,
@@ -149,7 +159,8 @@ export function MapView(props: MapViewProps) {
         pitch: cam?.pitch ?? 0,
         bearing: cam?.bearing ?? 0,
         maxPitch: 70,
-        attributionControl: { compact: true },
+        // Data credits are shown in the map source menu instead of on the canvas.
+        attributionControl: false,
         canvasContextAttributes: { antialias: true },
       });
     } catch {
@@ -225,6 +236,7 @@ export function MapView(props: MapViewProps) {
   }, []);
 
   function addLayers(map: MLMap) {
+    addBuildingTextures(map);
     const style = map.getStyle();
     const layers = style.layers ?? [];
     // The basemap's own flat buildings are replaced by the extruded OSM blocks below.
@@ -250,13 +262,18 @@ export function MapView(props: MapViewProps) {
 
     map.addLayer({ id: 'co-zone-fill', type: 'fill', source: 'co', filter: ['in', ['get', 'layer'], ['literal', ['zones', 'solar-resource']]], paint: { 'fill-color': ['match', ['get', 'layer'], 'zones', MAP_COLORS.zone, MAP_COLORS.solar], 'fill-opacity': 0.06 } }, firstSymbol);
     map.addLayer({ id: 'co-zone-line', type: 'line', source: 'co', filter: ['in', ['get', 'layer'], ['literal', ['zones', 'solar-resource']]], paint: { 'line-color': ['match', ['get', 'layer'], 'zones', MAP_COLORS.zone, MAP_COLORS.solar], 'line-width': 1, 'line-dasharray': [3, 2] } }, firstSymbol);
-    map.addLayer({ id: 'co-plot-fill', type: 'fill', source: 'co', filter: ['==', ['get', 'layer'], 'development-plots'], paint: { 'fill-color': MAP_COLORS.plot, 'fill-opacity': ['case', ['<', ['get', 'emph'], 0], 0, ['==', ['get', 'emph'], 2], 0.16, 0.1] } }, firstSymbol);
-    map.addLayer({ id: 'co-plot-line', type: 'line', source: 'co', filter: ['==', ['get', 'layer'], 'development-plots'], paint: { 'line-color': MAP_COLORS.plot, 'line-width': ['case', ['==', ['get', 'emph'], 2], 2.5, 1.5], 'line-opacity': ['case', ['<', ['get', 'emph'], 0], 0, 1], 'line-dasharray': [3, 2] } }, firstSymbol);
+    // Development plots read like a site plan: fine hatch, solid boundary, survey corner markers.
+    const plot: maplibregl.FilterSpecification = ['==', ['get', 'layer'], 'development-plots'];
+    const plotOpacity: maplibregl.ExpressionSpecification = ['case', ['<', ['get', 'emph'], 0], 0, ['==', ['get', 'emph'], 0], 0.45, 1];
+    map.addLayer({ id: 'co-plot-tint', type: 'fill', source: 'co', filter: plot, paint: { 'fill-color': MAP_COLORS.plotTint, 'fill-opacity': ['case', ['<', ['get', 'emph'], 0], 0, ['==', ['get', 'emph'], 2], 0.9, 0.6] } }, firstSymbol);
+    map.addLayer({ id: 'co-plot-fill', type: 'fill', source: 'co', filter: plot, paint: { 'fill-pattern': TEXTURES.hatch, 'fill-opacity': plotOpacity } }, firstSymbol);
+    map.addLayer({ id: 'co-plot-line', type: 'line', source: 'co', filter: plot, layout: { 'line-join': 'miter' }, paint: { 'line-color': MAP_COLORS.plot, 'line-width': ['case', ['==', ['get', 'emph'], 2], 2, 1.25], 'line-opacity': plotOpacity } }, firstSymbol);
+    map.addLayer({ id: 'co-plot-corners', type: 'circle', source: 'co', filter: ['==', ['get', 'layer'], 'plot-corner'], paint: { 'circle-radius': 3.5, 'circle-color': '#ffffff', 'circle-stroke-color': MAP_COLORS.plot, 'circle-stroke-width': 1.5, 'circle-opacity': plotOpacity, 'circle-stroke-opacity': plotOpacity, 'circle-pitch-alignment': 'map' } }, firstSymbol);
     map.addLayer({ id: 'co-halo', type: 'line', source: 'co', filter: ['==', ['get', 'id'], ''], paint: { 'line-color': MAP_COLORS.existing, 'line-width': 9, 'line-opacity': 0.35, 'line-blur': 1 } }, firstSymbol);
 
     // Buildings are drawn twice: textured walls (windows, floors, cladding),
     // then a thin plain cap over the top so roofs stay clean and readable.
-    addBuildingTextures(map);
+    // (Textures are registered at the start of addLayers.)
     const osmHeight: maplibregl.ExpressionSpecification = ['coalesce', ['get', 'render_height'], FALLBACK_HEIGHT_M];
     map.addLayer(
       {
@@ -324,17 +341,37 @@ export function MapView(props: MapViewProps) {
       },
       firstSymbol,
     );
-    // Planned buildings: see-through massing, so they read as assumed, not built.
+    // Planned buildings look like a white architectural model, so they read as
+    // designed, not built. The enterprise's own carries a warm roof; scenario
+    // neighbours stay plain grey.
+    const planned: maplibregl.FilterSpecification = ['all', ['==', ['get', 'layer'], 'proposed-developments'], ['>=', ['get', 'emph'], 0]];
     map.addLayer(
       {
         id: 'co-ghost',
         type: 'fill-extrusion',
         source: 'co',
-        filter: ['all', ['==', ['get', 'layer'], 'proposed-developments'], ['>=', ['get', 'emph'], 0]],
+        filter: planned,
         paint: {
-          'fill-extrusion-color': ['case', own, ['match', ['get', 'emph'], 2, '#5fb79a', '#9fd6c3'], '#c9ccc6'],
+          'fill-extrusion-pattern': TEXTURES.model,
           'fill-extrusion-height': ['get', 'height'],
-          'fill-extrusion-opacity': 0.5,
+          'fill-extrusion-opacity': 0.92,
+          'fill-extrusion-vertical-gradient': true,
+        },
+      },
+      firstSymbol,
+    );
+    map.addLayer(
+      {
+        id: 'co-ghost-roofs',
+        type: 'fill-extrusion',
+        source: 'co',
+        filter: planned,
+        paint: {
+          'fill-extrusion-color': ['case', own, ['match', ['get', 'emph'], 2, MAP_COLORS.plannedRoofSelected, MAP_COLORS.plannedRoof], '#e6e6e2'],
+          'fill-extrusion-height': ['+', ['get', 'height'], 0.4],
+          'fill-extrusion-base': ['max', ['-', ['get', 'height'], ROOF_CAP_M], 0],
+          'fill-extrusion-opacity': 0.92,
+          'fill-extrusion-vertical-gradient': false,
         },
       },
       firstSymbol,
@@ -422,8 +459,8 @@ export function MapView(props: MapViewProps) {
     const vis = (on: boolean) => (on ? 'visible' : 'none');
     for (const id of ['osm-buildings', 'osm-roofs']) map.setLayoutProperty(id, 'visibility', vis(p.layers['osm-buildings']));
     for (const id of ['co-extrude', 'co-roofs']) map.setLayoutProperty(id, 'visibility', vis(p.layers['existing-buildings']));
-    map.setLayoutProperty('co-ghost', 'visibility', vis(p.layers['proposed-developments']));
-    for (const id of ['co-plot-fill', 'co-plot-line']) map.setLayoutProperty(id, 'visibility', vis(p.layers['development-plots']));
+    for (const id of ['co-ghost', 'co-ghost-roofs']) map.setLayoutProperty(id, 'visibility', vis(p.layers['proposed-developments']));
+    for (const id of ['co-plot-tint', 'co-plot-fill', 'co-plot-line', 'co-plot-corners']) map.setLayoutProperty(id, 'visibility', vis(p.layers['development-plots']));
     const zoneLayers: string[] = [p.layers.zones && 'zones', p.layers['solar-resource'] && 'solar-resource'].filter(Boolean) as string[];
     for (const id of ['co-zone-fill', 'co-zone-line']) map.setFilter(id, ['in', ['get', 'layer'], ['literal', zoneLayers]]);
     map.setFilter('co-halo', ['in', ['get', 'id'], ['literal', p.selectedIds]]);

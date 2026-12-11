@@ -52,7 +52,10 @@ export function basemap(id: MapStyleId): BasemapOption {
 export const MAP_COLORS = {
   existing: '#45977e',
   selected: '#1f5c49',
-  plot: '#ba7517',
+  plot: '#b5762a',
+  plotTint: '#f7efe2',
+  plannedRoof: '#f3e8d3',
+  plannedRoofSelected: '#ecd6ad',
   proposed: '#45977e',
   zone: '#7f77dd',
   solar: '#ef9f27',
