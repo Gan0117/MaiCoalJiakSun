@@ -186,6 +186,10 @@ svg.lucide { stroke-width: 1.5; }
   .solar-map:has(.solar-map-inspector) .solar-map-nav { right: 12px; bottom: calc(40% + 12px); }
   .solar-map:has(.solar-map-inspector) .solar-map-bottom-controls { bottom: calc(40% + 12px); }
   .solar-map:has(.solar-map-inspector) .solar-map-status { bottom: calc(40% + 52px); }
+  /* The map buttons stack in two rows here and leave room for the zoom buttons. */
+  .solar-map-bottom-controls { flex-wrap: nowrap; max-width: calc(100% - var(--workspace-inset) - 84px); }
+  /* With the factory summary open at the bottom, end the side panel above the map buttons. */
+  .solar-map:has(.solar-map-inspector) .solar-map-panel { max-height: calc(60% - 116px); }
 }
 @media (max-width: 900px) { .solar-map-bottom-controls { flex-direction: column-reverse; align-items: flex-start; } }
 
@@ -538,6 +542,9 @@ svg.lucide { stroke-width: 1.5; }
 .solar-legend i[data-tone='warn'] { background: #f0a020; }
 .solar-legend i[data-tone='bad'] { background: #e5484d; }
 @media (max-width: 639px) {
+  /* On a phone the results panel takes the full width instead of leaving a sliver of the 3D view. */
+  .solar-inspector.solar-results-panel { width: 100%; border-left: 0; }
+  .solar-studio-viewport:has(+ .solar-results-panel) { display: none; }
   .solar-dock-stack { left: 12px; right: 12px; bottom: 64px; align-items: stretch; }
   .solar-dock-stack > .solar-dock-pill { align-self: flex-end; }
   .solar-dock, .solar-float-sel { width: auto; }
