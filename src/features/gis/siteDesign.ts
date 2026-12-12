@@ -9,7 +9,7 @@
  * diffuse-light or LIDAR model, so it is labelled "modelled", never measured.
  */
 import type { SceneModel } from './buildingModel';
-import { panelCell, type ArrayLayout, type Rect } from '@/features/studio/layout';
+import { panelRect, type PanelLayout, type Rect } from '@/features/studio/layout';
 import type { SiteResource } from '@/services/contracts/ServiceAdapter';
 
 /** Assumed heights (m), shared with the Studio scene. */
@@ -153,16 +153,9 @@ export function solarAccessGrid(m: SceneModel, latDeg: number, cellM = 1): Acces
   };
 }
 
-/** Panel footprints (module size centred in each pitch cell). */
-export function panelRects(m: SceneModel, l: ArrayLayout): Rect[] {
-  const out: Rect[] = [];
-  for (let i = 0; i < l.panelCount; i++) {
-    const [x0, z0, x1, z1] = panelCell(m, l, i);
-    const cx = (x0 + x1) / 2;
-    const cz = (z0 + z1) / 2;
-    out.push([cx - m.panelW / 2, cz - m.panelL / 2, cx + m.panelW / 2, cz + m.panelL / 2]);
-  }
-  return out;
+/** Panel footprints. */
+export function panelRects(m: SceneModel, l: PanelLayout): Rect[] {
+  return l.panels.map((p) => panelRect(m, p));
 }
 
 /** Mean solar access under the panels (0..1), for the design KPI strip. */

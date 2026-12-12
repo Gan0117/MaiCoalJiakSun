@@ -10,12 +10,13 @@ import { useProjects } from '@/stores/projects';
 import { clearScenarioDraft, readScenarioDraft, saveScenarioDraft } from '@/stores/p02Drafts';
 import { evaluateSharedScenario, hashScenarioInputs } from '@/stores/p02Evaluation';
 import { currentResetGeneration, registerReset } from '@/stores/reset';
-import { canonicalLayout, checkLayout, sameLayout, panelCentre, capacityKwp, rows, type ArrayLayout } from './layout';
+import { asPanelLayout, blockingReason, canonicalLayout, nextPanelId, panelBlocks, panelGaps, panelSize, sameLayout, snapCentre, snapDelta, capacityKwp, type PanelLayout, type PlacedPanel } from './layout';
+import { adviceText, bestSpots, checkLayout, DEFAULT_LATITUDE, HEAVY_SHADE_BELOW, panelAccess, reasonText, SHADED_BELOW } from './placement';
 import { applyAssumptions, explainChange, readAssumptions, ASSUMPTIONS, type AssumptionKey, type AssumptionValues, type ChangeExplanation } from './assumptions';
 
 /** One undoable draft state (FR-053): layout, assumption overrides and ownership what-if. */
 export interface DraftEdit {
-  layout: ArrayLayout | null;
+  layout: PanelLayout | null;
   overrides: AssumptionValues;
   tenure: TenureMode;
 }
@@ -73,14 +74,53 @@ interface StudioState {
   model: SceneModel | null;
   moduleW: number;
   pathway: StudioPathway | null;
-  layout: ArrayLayout | null;
+  layout: PanelLayout | null;
+  /** Site latitude for the sun-access check. */
+  latitude: number;
   revision: number;
   evaluation: EvalState;
-  selected: 'array' | null;
+  /** Selected panel ids. */
+  selection: string[];
   /** Layout being dragged (preview only, not committed). */
-  dragPreview: ArrayLayout | null;
+  dragPreview: PanelLayout | null;
   /** Last rejected edit, for user feedback. */
   rejection: string | null;
+  /** Non-blocking advice about the last edit (shade, walkway). */
+  advisory: string | null;
+  /** Place mode: clicks on the roof add a panel. */
+  placeMode: boolean;
+  placeRot: 0 | 90;
+  /** Snap to the installer grid (rails and row spacing of the canonical layout). */
+  gridSnap: boolean;
+  /** What a click or drop adds: one module, or a mounting table of cols × rows modules. */
+  placeGroup: PanelGroup;
+  /** Modules following the pointer in place mode or while dragging in from the tray. */
+  ghost: Ghost | null;
+  setPlaceMode: (on: boolean) => void;
+  setPlaceGroup: (g: PanelGroup) => void;
+  /** Select every panel in the same table (touching block) as this one. */
+  selectBlockOf: (id: string) => void;
+  setPlaceRot: (r: 0 | 90) => void;
+  setGridSnap: (on: boolean) => void;
+  /** Show where a panel would go at this roof point (or hide with null). */
+  hoverPlace: (x: number | null, z?: number) => void;
+  /** Add the current group (module or table) centred at this roof point (snapped). */
+  placePanel: (x: number, z: number) => boolean;
+  setSelection: (ids: string[]) => void;
+  toggleSelected: (id: string) => void;
+  /** Preview moving the given panels by a raw delta. */
+  previewMove: (ids: string[], dx: number, dz: number) => void;
+  /** Commit the current preview. */
+  commitPreview: () => boolean;
+  nudgeSelected: (dx: number, dz: number) => boolean;
+  removeSelected: () => void;
+  rotateSelected: () => boolean;
+  selectShaded: () => void;
+  /** Fill free, sunny grid spots up to `total` panels (all that fit when omitted). */
+  fillBest: (total?: number) => boolean;
+  /** Set the panel count: add the sunniest free spots or remove the most shaded panels. */
+  setPanelCount: (n: number) => boolean;
+  clearPanels: () => void;
   tenure: TenureMode;
   /** Ownership and consent as recorded on the project, before any what-if. */
   recorded: { ownership: Ownership; consent: ConsentState } | null;
@@ -100,17 +140,13 @@ interface StudioState {
   resetAssumptions: () => void;
   undo: () => void;
   redo: () => void;
-  addRow: () => boolean;
-  removeRow: () => boolean;
-  rotate: () => boolean;
   /** Load a saved version into the draft (the saved version itself is never changed). */
   restore: (p: StudioPathway | null, edit: DraftEdit, label: string) => void;
-  init: (projectId: string, model: SceneModel, moduleW: number) => void;
+  init: (projectId: string, model: SceneModel, moduleW: number, latitude?: number) => void;
   selectPathway: (p: StudioPathway | null) => void;
-  setDragPreview: (l: ArrayLayout | null) => void;
+  setDragPreview: (l: PanelLayout | null) => void;
   /** Commit a layout edit if valid. Returns false and keeps the last valid layout otherwise. */
-  commitLayout: (l: ArrayLayout, reason?: string, label?: string) => boolean;
-  select: (s: 'array' | null) => void;
+  commitLayout: (l: PanelLayout, reason?: string, label?: string) => boolean;
   resetDraft: () => void;
   evaluate: () => Promise<void>;
 }
@@ -135,17 +171,60 @@ function draftOf(s: Pick<StudioState, 'layout' | 'overrides' | 'tenure'>): Draft
   return { layout: s.layout, overrides: s.overrides, tenure: s.tenure };
 }
 
+export interface PanelGroup { cols: number; rows: number }
+export interface Ghost {
+  x: number; z: number; rot: 0 | 90;
+  cells: { x: number; z: number; blocked: boolean; access: number }[];
+  /** Why the group cannot go here, or null. */
+  reason: string | null;
+  /** Mean sun access over the group's modules. */
+  access: number;
+}
+
+/** Module centres for a group centred near (x, z), laid on the installer grid. */
+function groupCells(m: SceneModel, x: number, z: number, rot: 0 | 90, g: PanelGroup, grid: boolean): { x: number; z: number }[] {
+  const [sx, sz] = panelSize(m, rot);
+  const [gx, gz] = panelGaps(m);
+  const px = sx + gx, pz = sz + gz;
+  const [fx, fz] = snapCentre(m, x - ((g.cols - 1) / 2) * px, z - ((g.rows - 1) / 2) * pz, rot, grid);
+  const out: { x: number; z: number }[] = [];
+  for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) out.push({ x: fx + c * px, z: fz + r * pz });
+  return out;
+}
+
+function describeGroup(m: SceneModel, l: PanelLayout, cells: { x: number; z: number }[], rot: 0 | 90, lat: number): Ghost {
+  let reason: string | null = null;
+  let sum = 0;
+  const out = cells.map((c) => {
+    const p = { ...c, rot };
+    const r = blockingReason(m, p, l.panels);
+    if (r && !reason) reason = reasonText(m, r);
+    const access = r === 'OFF_ROOF' ? 0 : panelAccess(m, p, lat);
+    sum += access;
+    return { ...c, blocked: !!r, access };
+  });
+  const cx = (cells[0].x + cells[cells.length - 1].x) / 2, cz = (cells[0].z + cells[cells.length - 1].z) / 2;
+  return { x: cx, z: cz, rot, cells: out, reason, access: sum / cells.length };
+}
+
 export const useStudio = create<StudioState>((set, get) => ({
   projectId: null,
   model: null,
   moduleW: 500,
   pathway: null,
   layout: null,
+  latitude: DEFAULT_LATITUDE,
   revision: 0,
   evaluation: idleEval,
-  selected: null,
+  selection: [],
   dragPreview: null,
   rejection: null,
+  advisory: null,
+  placeMode: false,
+  placeRot: 0,
+  placeGroup: { cols: 1, rows: 1 },
+  gridSnap: true,
+  ghost: null,
   tenure: 'RECORDED',
   recorded: null,
   overrides: {},
@@ -187,7 +266,7 @@ export const useStudio = create<StudioState>((set, get) => ({
     const s = get();
     const prev = s.past[s.past.length - 1];
     if (!prev) return;
-    set({ past: s.past.slice(0, -1), future: [draftOf(s), ...s.future], ...prev, revision: s.revision + 1, dragPreview: null, rejection: null, lastEdit: 'Undo' });
+    set({ past: s.past.slice(0, -1), future: [draftOf(s), ...s.future], ...prev, revision: s.revision + 1, dragPreview: null, rejection: null, advisory: null, selection: [], lastEdit: 'Undo' });
     void get().evaluate();
   },
 
@@ -195,31 +274,145 @@ export const useStudio = create<StudioState>((set, get) => ({
     const s = get();
     const next = s.future[0];
     if (!next) return;
-    set({ future: s.future.slice(1), past: [...s.past, draftOf(s)], ...next, revision: s.revision + 1, dragPreview: null, rejection: null, lastEdit: 'Redo' });
+    set({ future: s.future.slice(1), past: [...s.past, draftOf(s)], ...next, revision: s.revision + 1, dragPreview: null, rejection: null, advisory: null, selection: [], lastEdit: 'Redo' });
     void get().evaluate();
   },
 
-  addRow: () => {
-    const l = get().layout;
-    if (!l) return false;
-    return get().commitLayout({ ...l, panelCount: rows(l) * l.columns + l.columns }, 'Another row does not fit inside the usable roof from this position.', 'Added a row of panels');
+  setPlaceMode: (placeMode) => set({ placeMode, ghost: null, rejection: null }),
+  setPlaceRot: (placeRot) => set({ placeRot }),
+  setGridSnap: (gridSnap) => set({ gridSnap }),
+
+  setPlaceGroup: (placeGroup) => set({ placeGroup, ghost: null }),
+
+  selectBlockOf: (id) => {
+    const { model, layout } = get();
+    if (!model || !layout) return;
+    const { blockOf } = panelBlocks(model, layout.panels);
+    const i = layout.panels.findIndex((p) => p.id === id);
+    if (i < 0) return;
+    set({ selection: layout.panels.filter((_, k) => blockOf[k] === blockOf[i]).map((p) => p.id) });
   },
 
-  removeRow: () => {
-    const l = get().layout;
-    if (!l || rows(l) <= 1) return false;
-    const full = rows(l) * l.columns;
-    const count = l.panelCount < full ? full - l.columns : l.panelCount - l.columns;
-    return get().commitLayout({ ...l, panelCount: count }, undefined, 'Removed a row of panels');
+  hoverPlace: (x, z) => {
+    const { model, layout, placeRot, placeGroup, gridSnap, latitude } = get();
+    if (!model || x === null || z === undefined || !layout) { if (get().ghost) set({ ghost: null }); return; }
+    const cells = groupCells(model, x, z, placeRot, placeGroup, gridSnap);
+    const g = get().ghost;
+    if (g && g.cells.length === cells.length && Math.abs(g.cells[0].x - cells[0].x) < 1e-6 && Math.abs(g.cells[0].z - cells[0].z) < 1e-6 && g.rot === placeRot) return;
+    set({ ghost: describeGroup(model, layout, cells, placeRot, latitude) });
   },
 
-  rotate: () => {
-    const l = get().layout;
-    if (!l) return false;
-    // Rotating the block 90 degrees transposes the grid: the row count becomes the column count.
-    const columns = Math.max(1, rows(l));
-    if (columns === l.columns) return false;
-    return get().commitLayout({ ...l, columns }, 'The rotated block does not fit inside the usable roof from this position.', `Rotated the array block 90° (${l.columns} to ${columns} columns)`);
+  placePanel: (x, z) => {
+    const { model, layout, placeRot, placeGroup, gridSnap, latitude } = get();
+    if (!model || !layout) return false;
+    const cells = groupCells(model, x, z, placeRot, placeGroup, gridSnap);
+    const gh = describeGroup(model, layout, cells, placeRot, latitude);
+    const n = cells.length;
+    const what = n === 1 ? 'Panel' : `${placeGroup.cols} × ${placeGroup.rows} table`;
+    if (gh.reason) {
+      const blocked = gh.cells.filter((c) => c.blocked).length;
+      set({ rejection: `${what} not placed. ${n > 1 ? `${blocked} of ${n} modules: ` : ''}${gh.reason}`, advisory: null });
+      return false;
+    }
+    let id = Number(nextPanelId(layout).slice(3));
+    const added: PlacedPanel[] = cells.map((c) => ({ id: `PV-${id++}`, x: c.x, z: c.z, rot: placeRot }));
+    const ok = get().commitLayout({ panels: [...layout.panels, ...added] }, undefined,
+      n === 1 ? `Placed panel ${added[0].id}` : `Placed a ${placeGroup.cols} × ${placeGroup.rows} table (${n} modules)`);
+    if (ok) {
+      const shaded = gh.cells.filter((c) => c.access < SHADED_BELOW).length;
+      set({ selection: added.map((p) => p.id), advisory: shaded
+        ? (n === 1 ? adviceText(gh.access < HEAVY_SHADE_BELOW ? 'HEAVY_SHADE' : 'SHADED', gh.access) : `${shaded} of ${n} modules are partly shaded (sun access ${Math.round(gh.access * 100)}% on average). Move the table away from the parapet or plant if you can.`)
+        : get().advisory });
+    }
+    return ok;
+  },
+
+  setSelection: (selection) => set({ selection }),
+  toggleSelected: (id) => set((s) => ({ selection: s.selection.includes(id) ? s.selection.filter((x) => x !== id) : [...s.selection, id] })),
+
+  previewMove: (ids, dx, dz) => {
+    const { model, layout, gridSnap } = get();
+    if (!model || !layout) return;
+    const [mx, mz] = snapDelta(model, dx, dz, gridSnap);
+    const moving = new Set(ids);
+    set({ dragPreview: { panels: layout.panels.map((p) => (moving.has(p.id) ? { ...p, x: p.x + mx, z: p.z + mz } : p)) } });
+  },
+
+  commitPreview: () => {
+    const { dragPreview, selection } = get();
+    if (!dragPreview) return false;
+    const n = selection.length;
+    return get().commitLayout(dragPreview, n > 1 ? `${n} panels not moved.` : 'Panel not moved.', n > 1 ? `Moved ${n} panels` : `Moved panel ${selection[0] ?? ''}`.trim());
+  },
+
+  nudgeSelected: (dx, dz) => {
+    const { model, layout, selection } = get();
+    if (!model || !layout || !selection.length) return false;
+    const moving = new Set(selection);
+    return get().commitLayout({ panels: layout.panels.map((p) => (moving.has(p.id) ? { ...p, x: p.x + dx, z: p.z + dz } : p)) }, 'Not moved.', `Nudged ${selection.length} panel${selection.length === 1 ? '' : 's'}`);
+  },
+
+  removeSelected: () => {
+    const { layout, selection } = get();
+    if (!layout || !selection.length) return;
+    const gone = new Set(selection);
+    get().commitLayout({ panels: layout.panels.filter((p) => !gone.has(p.id)) }, undefined, `Removed ${selection.length} panel${selection.length === 1 ? '' : 's'}`);
+    set({ selection: [] });
+  },
+
+  rotateSelected: () => {
+    const { model, layout, selection, gridSnap } = get();
+    if (!model || !layout || !selection.length) return false;
+    const turning = new Set(selection);
+    // Turn each panel about its centre, then line it up with the grid for its new orientation.
+    const panels = layout.panels.map((p) => {
+      if (!turning.has(p.id)) return p;
+      const rot = p.rot === 0 ? 90 : 0;
+      const [x, z] = snapCentre(model, p.x, p.z, rot, gridSnap);
+      return { ...p, x, z, rot } as PlacedPanel;
+    });
+    return get().commitLayout({ panels }, 'Not rotated.', `Rotated ${selection.length} panel${selection.length === 1 ? '' : 's'} to ${panels.find((p) => turning.has(p.id))!.rot === 90 ? 'landscape' : 'portrait'}`);
+  },
+
+  selectShaded: () => {
+    const { model, layout, latitude } = get();
+    if (!model || !layout) return;
+    const check = checkLayout(model, layout, latitude);
+    set({ selection: layout.panels.filter((_, i) => check.shadedPanels.has(i)).map((p) => p.id) });
+  },
+
+  fillBest: (total) => {
+    const { model, layout, latitude } = get();
+    if (!model || !layout) return false;
+    const want = total === undefined ? Infinity : total - layout.panels.length;
+    if (want <= 0) return false;
+    const spots = bestSpots(model, layout, want === Infinity ? 100_000 : want, latitude);
+    if (!spots.length) { set({ rejection: 'No free sunny spot is left on the usable roof.', advisory: null }); return false; }
+    let next = layout;
+    for (const s of spots) next = { panels: [...next.panels, { ...s, id: nextPanelId(next) }] };
+    const short = want !== Infinity && spots.length < want;
+    const ok = get().commitLayout(next, undefined, `Added ${spots.length} panel${spots.length === 1 ? '' : 's'} on the sunniest free spots`);
+    if (ok && short) set({ advisory: `Only ${spots.length} more panel${spots.length === 1 ? '' : 's'} fit on unshaded, free roof (walkways kept every 40 m).` });
+    return ok;
+  },
+
+  setPanelCount: (n) => {
+    const { model, layout, latitude } = get();
+    if (!model || !layout) return false;
+    const have = layout.panels.length;
+    if (n === have) return true;
+    if (n > have) return get().fillBest(n);
+    // Remove the most shaded first, then the last placed.
+    const ranked = layout.panels.map((p, i) => ({ p, i, a: panelAccess(model, p, latitude) })).sort((x, y) => x.a - y.a || y.i - x.i);
+    const gone = new Set(ranked.slice(0, have - n).map((r) => r.p.id));
+    return get().commitLayout({ panels: layout.panels.filter((p) => !gone.has(p.id)) }, undefined, `Panels ${have} to ${n} (most shaded removed first)`);
+  },
+
+  clearPanels: () => {
+    const { layout } = get();
+    if (!layout?.panels.length) return;
+    get().commitLayout({ panels: [] }, undefined, 'Removed all panels');
+    set({ selection: [] });
   },
 
   restore: (p, edit, label) => {
@@ -228,14 +421,14 @@ export const useStudio = create<StudioState>((set, get) => ({
     const undoTo = samePath ? [...prior.past, draftOf(prior)].slice(-HISTORY_LIMIT) : [];
     get().selectPathway(p);
     // Undo can return to the pre-restore draft when the pathway is unchanged.
-    set((s) => ({ past: undoTo, future: [], ...structuredClone(edit), revision: s.revision + 1, lastEdit: label }));
+    set((s) => ({ past: undoTo, future: [], ...structuredClone(edit), layout: s.model ? asPanelLayout(s.model, edit.layout) : null, selection: [], revision: s.revision + 1, lastEdit: label }));
     void get().evaluate();
   },
 
-  init: (projectId, model, moduleW) => {
+  init: (projectId, model, moduleW, latitude = DEFAULT_LATITUDE) => {
     if (get().projectId === projectId && get().model) { get().selectPathway(get().pathway); return; }
     baseKey = '';
-    set({ projectId, model, moduleW, pathway: null, layout: null, revision: 1, evaluation: idleEval, selected: null, dragPreview: null, rejection: null, tenure: 'RECORDED', recorded: null, overrides: {}, past: [], future: [], lastEdit: 'Opened the original factory', lastResult: null, explanation: null });
+    set({ projectId, model, moduleW, latitude, pathway: null, layout: null, revision: 1, evaluation: idleEval, selection: [], dragPreview: null, rejection: null, advisory: null, placeMode: false, ghost: null, tenure: 'RECORDED', recorded: null, overrides: {}, past: [], future: [], lastEdit: 'Opened the original factory', lastResult: null, explanation: null });
     void get().evaluate();
   },
 
@@ -247,10 +440,13 @@ export const useStudio = create<StudioState>((set, get) => ({
     const saved = get().projectId && p ? readScenarioDraft(get().projectId!, p.id)?.input : undefined;
     const count = saved?.financeInput.energy.generation.capacityKwp;
     const panels = typeof count === 'number' ? Math.round(count * 1000 / get().moduleW) : p?.canonicalPanels;
-    const layout = p && (p.kind === 'ROOFTOP_OWNED' || p.kind === 'ROOFTOP_PPA') ? canonicalLayout(model, panels) : null;
-    const first = saved?.layoutDraft?.panels[0];
-    if (layout && first) { layout.originX = first.x - model.pitchX / 2; layout.originZ = first.z - model.pitchZ / 2; }
-    set((s) => ({ pathway: p, layout, revision: s.revision + 1, selected: layout ? 'array' : null, dragPreview: null, rejection: null, past: [], future: [],
+    const rooftop = !!p && (p.kind === 'ROOFTOP_OWNED' || p.kind === 'ROOFTOP_PPA');
+    const savedPanels = saved?.layoutDraft?.panels;
+    // A saved draft keeps every panel where the user put it.
+    const layout: PanelLayout | null = !rooftop ? null : savedPanels?.length
+      ? { panels: savedPanels.map((q, i) => ({ id: q.id.replace(/^PV-STUDIO-/, 'PV-') || `PV-${i + 1}`, x: q.x, z: q.z, rot: Math.abs(Math.round((q.rotationDeg ?? 0) / 90)) % 2 === 1 ? 90 : 0 })) }
+      : canonicalLayout(model, panels);
+    set((s) => ({ pathway: p, layout, revision: s.revision + 1, selection: [], dragPreview: null, rejection: null, advisory: null, ghost: null, placeMode: false, past: [], future: [],
       lastEdit: p ? `Selected pathway ${p.id}` : 'Returned to the original baseline' }));
     void get().evaluate();
   },
@@ -258,25 +454,28 @@ export const useStudio = create<StudioState>((set, get) => ({
   setDragPreview: (l) => set({ dragPreview: l }),
 
   commitLayout: (l, reason, label) => {
-    const { model, layout } = get();
+    const { model, layout, latitude } = get();
     if (!model) return false;
-    const check = checkLayout(model, l);
+    const check = checkLayout(model, l, latitude);
     if (!check.valid) {
-      set({ dragPreview: null, rejection: reason ?? 'Placement rejected: part of the array is outside the usable roof or over an obstacle. The last valid layout was kept.' });
+      const first = check.status.find((x) => x.blocking)?.blocking;
+      set({ dragPreview: null, advisory: null, rejection: `${reason ?? 'Not placed.'} ${first ? reasonText(model, first) : ''} The last valid layout was kept.`.trim() });
       return false;
     }
     if (layout && sameLayout(layout, l)) {
       set({ dragPreview: null });
       return true;
     }
-    const desc = label ?? (layout && layout.panelCount !== l.panelCount ? `Panels ${layout.panelCount} to ${l.panelCount}`
-      : layout ? `Moved the array to ${l.originX.toFixed(1)} m E, ${l.originZ.toFixed(1)} m S` : 'Layout changed');
-    set((s) => ({ layout: l, revision: s.revision + 1, dragPreview: null, rejection: null, past: [...s.past, draftOf(s)].slice(-HISTORY_LIMIT), future: [], lastEdit: desc }));
+    const n0 = layout?.panels.length ?? 0, n1 = l.panels.length;
+    const desc = label ?? (n0 !== n1 ? `Panels ${n0} to ${n1}` : 'Moved panels');
+    const shaded = check.counts.SHADED + check.counts.HEAVY_SHADE;
+    const advisory = shaded ? `${shaded} panel${shaded === 1 ? ' is' : 's are'} shaded by the parapet or rooftop plant and will produce less. Use “Select shaded” to review them.`
+      : check.oversizeBlocks.length ? adviceText('NEEDS_WALKWAY') : null;
+    const ids = new Set(l.panels.map((p) => p.id));
+    set((s) => ({ layout: l, revision: s.revision + 1, dragPreview: null, rejection: null, advisory, selection: s.selection.filter((id) => ids.has(id)), past: [...s.past, draftOf(s)].slice(-HISTORY_LIMIT), future: [], lastEdit: desc }));
     void get().evaluate();
     return true;
   },
-
-  select: (selected) => set({ selected }),
 
   resetDraft: () => {
     const { pathway, projectId } = get();
@@ -323,17 +522,16 @@ export const useStudio = create<StudioState>((set, get) => ({
       const edited = !isGoldenDraft(s) || !!shared || assessmentEdited || hasOverrides;
       const computed = edited || tenure !== 'RECORDED';
       if (edited && input && s.layout) {
-        const capacity = capacityKwp(s.layout.panelCount, s.moduleW);
+        const capacity = capacityKwp(s.layout.panels.length, s.moduleW);
         const old = input.financeInput.energy.generation.capacityKwp ?? 0;
         const ratio = old > 0 ? (input.financeInput.energy.inverterCapacityKwac ?? old * 0.9) / old : 0.9;
         input.financeInput.energy.generation.capacityKwp = capacity;
         input.financeInput.energy.inverterCapacityKwac = capacity * ratio;
         input.policyInput.acCapacityKw = capacity * ratio;
         if (old !== capacity) input.financeInput.systemCapexRm = undefined;
-        input.layoutDraft = { geometryId: s.model.geometryId, moduleW: s.moduleW, panels: Array.from({ length: s.layout.panelCount }, (_, index) => {
-          const [x, y, z] = panelCentre(s.model!, s.layout!, index);
-          return { id: `PV-STUDIO-${index + 1}`, x, y, z };
-        }) };
+        input.layoutDraft = { geometryId: s.model.geometryId, moduleW: s.moduleW, panels: s.layout.panels.map((p) => ({
+          id: `PV-STUDIO-${p.id.replace(/^PV-/, '')}`, x: p.x, y: s.model!.roofY + 0.15, z: p.z, rotationDeg: p.rot,
+        })) };
       }
       if (edited && input) {
         const record = saveScenarioDraft(s.projectId, scenarioId, input, revision);
@@ -367,5 +565,5 @@ export const useStudio = create<StudioState>((set, get) => ({
 
 
 registerReset('studio', () =>
-  useStudio.setState({ projectId: null, model: null, pathway: null, layout: null, revision: 0, evaluation: idleEval, selected: null, dragPreview: null, rejection: null, tenure: 'RECORDED', recorded: null, overrides: {}, assumptionBase: {}, past: [], future: [], lastEdit: 'Opened the original factory', lastResult: null, explanation: null }),
+  useStudio.setState({ projectId: null, model: null, pathway: null, layout: null, revision: 0, evaluation: idleEval, selection: [], dragPreview: null, rejection: null, advisory: null, placeMode: false, ghost: null, tenure: 'RECORDED', recorded: null, overrides: {}, assumptionBase: {}, past: [], future: [], lastEdit: 'Opened the original factory', lastResult: null, explanation: null }),
 );
