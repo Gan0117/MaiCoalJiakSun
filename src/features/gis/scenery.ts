@@ -15,7 +15,7 @@
 import type { LonLat } from '@/domain/geometry/polygon';
 import type { Rect } from '@/features/studio/layout';
 
-export type PropKind = 'rainTree' | 'canopyTree' | 'palm' | 'shrub' | 'truck' | 'car' | 'cityCar' | 'trafficSignal' | 'bWarehouse' | 'bTerrace' | 'bShophouse' | 'bHouse' | 'utilitySkid';
+export type PropKind = 'rainTree' | 'canopyTree' | 'palm' | 'shrub' | 'truck' | 'car' | 'cityCar' | 'trafficSignal' | 'bWarehouse' | 'bTerrace' | 'bShophouse' | 'bHouse' | 'utilitySkid' | 'bFactory' | 'bSolarWarehouse' | 'bDormitory' | 'sewagePlant' | 'substation';
 
 export interface Placement {
   kind: PropKind;

@@ -12,7 +12,7 @@ import type { CustomLayerInterface, Map as MLMap, MapGeoJSONFeature } from 'mapl
 import type { LonLat } from '@/domain/geometry/polygon';
 import { pointInRings, roadLamps, roadVehicles, scatterVegetation, streetTrees, vegetationKind, vergeGroves, type VegetationArea } from './scenery';
 import { disposeObject, instancedProps, loadProps, propKey } from './sceneryProps';
-import { buildingIndex, buildingPlacements, BUILDINGS_URL, decodeBuildings, inCoverage, type Building, type BuildingData } from './buildings';
+import { buildingIndex, buildingPlacements, landmarkPlacements, BUILDINGS_URL, decodeBuildings, inCoverage, type Building, type BuildingData } from './buildings';
 import { neighbourhoodDetails, vegetationShadows } from './sceneDetails';
 import { roadFurnitureDetails } from './industrialDetails';
 import { signalPlacements, streetJunctions, streetNetwork, type ContextRoad } from './trafficContext';
@@ -263,6 +263,7 @@ export class EnvLayer implements CustomLayerInterface {
       };
       // Every real footprint in range: full detail close, low-poly beyond.
       for (const p of buildingPlacements(bld.list, origin, { radiusM: radius * 1.2, max: 40_000, avoid: inYard })) placements.push(d2(p) > NEAR_M * NEAR_M ? { ...p, lod: true } : d2(p) < HI_M * HI_M ? { ...p, hi: true } : p);
+      placements.push(...landmarkPlacements(origin, radius * 1.2));
     }
     const lonLat = (x: number, z: number): LonLat => [origin[0] + x / (111_320 * Math.cos(origin[1] * Math.PI / 180)), origin[1] - z / 110_574];
     const junctions = streetJunctions(roads, origin).filter((j) => !inFactoryYard(lonLat(j.x, j.z)));
