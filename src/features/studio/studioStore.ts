@@ -10,8 +10,8 @@ import { useProjects } from '@/stores/projects';
 import { clearScenarioDraft, readScenarioDraft, saveScenarioDraft } from '@/stores/p02Drafts';
 import { evaluateSharedScenario, hashScenarioInputs } from '@/stores/p02Evaluation';
 import { currentResetGeneration, registerReset } from '@/stores/reset';
-import { asPanelLayout, blockingReason, canonicalLayout, nextPanelId, panelBlocks, panelGaps, panelSize, sameLayout, snapCentre, snapDelta, capacityKwp, type PanelLayout, type PlacedPanel } from './layout';
-import { adviceText, bestSpots, checkLayout, DEFAULT_LATITUDE, HEAVY_SHADE_BELOW, panelAccess, reasonText, SHADED_BELOW } from './placement';
+import { asPanelLayout, blockingReason, canonicalLayout, groupRot, MAX_BLOCK_M, nextPanelId, panelBlocks, panelGaps, panelRect, panelSize, sameLayout, snapCentre, snapDelta, capacityKwp, type PanelLayout, type PlacedPanel } from './layout';
+import { adviceText, bestSpots, checkLayout, DEFAULT_LATITUDE, HEAVY_SHADE_BELOW, panelAccess, reasonText, SHADED_BELOW, walkwayGrid } from './placement';
 import { applyAssumptions, explainChange, readAssumptions, ASSUMPTIONS, type AssumptionKey, type AssumptionValues, type ChangeExplanation } from './assumptions';
 
 /** One undoable draft state (FR-053): layout, assumption overrides and ownership what-if. */
@@ -121,6 +121,10 @@ interface StudioState {
   /** Set the panel count: add the sunniest free spots or remove the most shaded panels. */
   setPanelCount: (n: number) => boolean;
   clearPanels: () => void;
+  /** Open walkway columns / rows in blocks longer than MAX_BLOCK_M (removes the modules in the way). */
+  addWalkways: () => boolean;
+  /** Put a saved design on the roof (undoable); clears the selection, whose ids would point at other panels. */
+  openLayout: (l: PanelLayout, name: string) => boolean;
   tenure: TenureMode;
   /** Ownership and consent as recorded on the project, before any what-if. */
   recorded: { ownership: Ownership; consent: ConsentState } | null;
@@ -152,6 +156,13 @@ interface StudioState {
 }
 
 let evaluationSequence = 0;
+let lastPreviewKey = '';
+
+/** Re-check the ghost against the new layout, so it never shows a stale verdict after an edit. */
+function refreshGhost(get: () => StudioState) {
+  const g = get().ghost;
+  if (g) get().hoverPlace(g.at.x, g.at.z);
+}
 /** Which project/scenario the captured assumption defaults belong to. */
 let baseKey = '';
 
@@ -174,6 +185,9 @@ function draftOf(s: Pick<StudioState, 'layout' | 'overrides' | 'tenure'>): Draft
 export interface PanelGroup { cols: number; rows: number }
 export interface Ghost {
   x: number; z: number; rot: 0 | 90;
+  /** Pointer position the ghost was computed for, and the layout it was checked against. */
+  at: { x: number; z: number };
+  forLayout: PanelLayout;
   cells: { x: number; z: number; blocked: boolean; access: number }[];
   /** Why the group cannot go here, or null. */
   reason: string | null;
@@ -192,7 +206,7 @@ function groupCells(m: SceneModel, x: number, z: number, rot: 0 | 90, g: PanelGr
   return out;
 }
 
-function describeGroup(m: SceneModel, l: PanelLayout, cells: { x: number; z: number }[], rot: 0 | 90, lat: number): Ghost {
+function describeGroup(m: SceneModel, l: PanelLayout, cells: { x: number; z: number }[], rot: 0 | 90, lat: number, at: { x: number; z: number }): Ghost {
   let reason: string | null = null;
   let sum = 0;
   const out = cells.map((c) => {
@@ -204,7 +218,7 @@ function describeGroup(m: SceneModel, l: PanelLayout, cells: { x: number; z: num
     return { ...c, blocked: !!r, access };
   });
   const cx = (cells[0].x + cells[cells.length - 1].x) / 2, cz = (cells[0].z + cells[cells.length - 1].z) / 2;
-  return { x: cx, z: cz, rot, cells: out, reason, access: sum / cells.length };
+  return { x: cx, z: cz, rot, at, forLayout: l, cells: out, reason, access: sum / cells.length };
 }
 
 export const useStudio = create<StudioState>((set, get) => ({
@@ -267,6 +281,7 @@ export const useStudio = create<StudioState>((set, get) => ({
     const prev = s.past[s.past.length - 1];
     if (!prev) return;
     set({ past: s.past.slice(0, -1), future: [draftOf(s), ...s.future], ...prev, revision: s.revision + 1, dragPreview: null, rejection: null, advisory: null, selection: [], lastEdit: 'Undo' });
+    refreshGhost(get);
     void get().evaluate();
   },
 
@@ -275,6 +290,7 @@ export const useStudio = create<StudioState>((set, get) => ({
     const next = s.future[0];
     if (!next) return;
     set({ future: s.future.slice(1), past: [...s.past, draftOf(s)], ...next, revision: s.revision + 1, dragPreview: null, rejection: null, advisory: null, selection: [], lastEdit: 'Redo' });
+    refreshGhost(get);
     void get().evaluate();
   },
 
@@ -298,15 +314,15 @@ export const useStudio = create<StudioState>((set, get) => ({
     if (!model || x === null || z === undefined || !layout) { if (get().ghost) set({ ghost: null }); return; }
     const cells = groupCells(model, x, z, placeRot, placeGroup, gridSnap);
     const g = get().ghost;
-    if (g && g.cells.length === cells.length && Math.abs(g.cells[0].x - cells[0].x) < 1e-6 && Math.abs(g.cells[0].z - cells[0].z) < 1e-6 && g.rot === placeRot) return;
-    set({ ghost: describeGroup(model, layout, cells, placeRot, latitude) });
+    if (g && g.forLayout === layout && g.cells.length === cells.length && Math.abs(g.cells[0].x - cells[0].x) < 1e-6 && Math.abs(g.cells[0].z - cells[0].z) < 1e-6 && g.rot === placeRot) return;
+    set({ ghost: describeGroup(model, layout, cells, placeRot, latitude, { x, z }) });
   },
 
   placePanel: (x, z) => {
     const { model, layout, placeRot, placeGroup, gridSnap, latitude } = get();
     if (!model || !layout) return false;
     const cells = groupCells(model, x, z, placeRot, placeGroup, gridSnap);
-    const gh = describeGroup(model, layout, cells, placeRot, latitude);
+    const gh = describeGroup(model, layout, cells, placeRot, latitude, { x, z });
     const n = cells.length;
     const what = n === 1 ? 'Panel' : `${placeGroup.cols} × ${placeGroup.rows} table`;
     if (gh.reason) {
@@ -333,8 +349,12 @@ export const useStudio = create<StudioState>((set, get) => ({
   previewMove: (ids, dx, dz) => {
     const { model, layout, gridSnap } = get();
     if (!model || !layout) return;
-    const [mx, mz] = snapDelta(model, dx, dz, gridSnap);
     const moving = new Set(ids);
+    const [mx, mz] = snapDelta(model, dx, dz, gridSnap, groupRot(layout.panels.filter((p) => moving.has(p.id))));
+    // Skip identical previews: with snapping most pointer moves do not change the snapped position.
+    const key = `${ids.length}:${ids[0]}:${mx.toFixed(3)}:${mz.toFixed(3)}`;
+    if (get().dragPreview && key === lastPreviewKey) return;
+    lastPreviewKey = key;
     set({ dragPreview: { panels: layout.panels.map((p) => (moving.has(p.id) ? { ...p, x: p.x + mx, z: p.z + mz } : p)) } });
   },
 
@@ -364,13 +384,19 @@ export const useStudio = create<StudioState>((set, get) => ({
     const { model, layout, selection, gridSnap } = get();
     if (!model || !layout || !selection.length) return false;
     const turning = new Set(selection);
-    // Turn each panel about its centre, then line it up with the grid for its new orientation.
-    const panels = layout.panels.map((p) => {
-      if (!turning.has(p.id)) return p;
-      const rot = p.rot === 0 ? 90 : 0;
-      const [x, z] = snapCentre(model, p.x, p.z, rot, gridSnap);
-      return { ...p, x, z, rot } as PlacedPanel;
-    });
+    // Turn the selection as one rigid table, 90° about the centre of its bounds: a row of
+    // portrait modules becomes a column of landscape ones, with the same gaps. Turning
+    // twice returns every module to where it was.
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const p of layout.panels) if (turning.has(p.id)) {
+      const r = panelRect(model, p);
+      x0 = Math.min(x0, r[0]); z0 = Math.min(z0, r[1]); x1 = Math.max(x1, r[2]); z1 = Math.max(z1, r[3]);
+    }
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    void gridSnap;
+    const panels = layout.panels.map((p) => (turning.has(p.id)
+      ? { ...p, x: cx - (p.z - cz), z: cz + (p.x - cx), rot: p.rot === 0 ? 90 : 0 } as PlacedPanel
+      : p));
     return get().commitLayout({ panels }, 'Not rotated.', `Rotated ${selection.length} panel${selection.length === 1 ? '' : 's'} to ${panels.find((p) => turning.has(p.id))!.rot === 90 ? 'landscape' : 'portrait'}`);
   },
 
@@ -388,8 +414,8 @@ export const useStudio = create<StudioState>((set, get) => ({
     if (want <= 0) return false;
     const spots = bestSpots(model, layout, want === Infinity ? 100_000 : want, latitude);
     if (!spots.length) { set({ rejection: 'No free sunny spot is left on the usable roof.', advisory: null }); return false; }
-    let next = layout;
-    for (const s of spots) next = { panels: [...next.panels, { ...s, id: nextPanelId(next) }] };
+    let id = Number(nextPanelId(layout).slice(3));
+    const next: PanelLayout = { panels: [...layout.panels, ...spots.map((s) => ({ ...s, id: `PV-${id++}` }))] };
     const short = want !== Infinity && spots.length < want;
     const ok = get().commitLayout(next, undefined, `Added ${spots.length} panel${spots.length === 1 ? '' : 's'} on the sunniest free spots`);
     if (ok && short) set({ advisory: `Only ${spots.length} more panel${spots.length === 1 ? '' : 's'} fit on unshaded, free roof (walkways kept every 40 m).` });
@@ -413,6 +439,49 @@ export const useStudio = create<StudioState>((set, get) => ({
     if (!layout?.panels.length) return;
     get().commitLayout({ panels: [] }, undefined, 'Removed all panels');
     set({ selection: [] });
+  },
+
+  addWalkways: () => {
+    const { model, layout } = get();
+    if (!model || !layout) return false;
+    const { everyCol, everyRow } = walkwayGrid(model);
+    const [rx0, rz0] = model.roofRect;
+    let panels = layout.panels;
+    // Cut each oversize block along the walkway column / row that auto-fill keeps free,
+    // so a later auto-fill does not fill the walkway again.
+    for (let guard = 0; guard < 24; guard++) {
+      const { blockOf, bounds } = panelBlocks(model, panels);
+      const k = bounds.findIndex((b) => b[2] - b[0] > MAX_BLOCK_M || b[3] - b[1] > MAX_BLOCK_M);
+      if (k < 0) break;
+      const b = bounds[k];
+      const wide = b[2] - b[0] > MAX_BLOCK_M;
+      const pitch = wide ? model.pitchX : model.pitchZ, every = wide ? everyCol : everyRow, origin = wide ? rx0 : rz0;
+      const lo = wide ? b[0] : b[1], hi = wide ? b[2] : b[3], mid = (lo + hi) / 2;
+      let best: number | null = null;
+      for (let i = every - 1; origin + i * pitch < hi; i += every) {
+        const a = origin + i * pitch, c = a + pitch;
+        if (c > lo && a < hi && (best === null || Math.abs(a + pitch / 2 - mid) < Math.abs(best + pitch / 2 - mid))) best = a;
+      }
+      if (best === null) break;
+      const a = best + 0.01, c = best + pitch - 0.01;
+      const before = panels.length;
+      panels = panels.filter((p, i) => {
+        if (blockOf[i] !== k) return true;
+        const r = panelRect(model, p);
+        return wide ? !(r[0] < c && r[2] > a) : !(r[1] < c && r[3] > a);
+      });
+      if (panels.length === before) break;
+    }
+    const removed = layout.panels.length - panels.length;
+    if (!removed) { set({ advisory: 'No walkway could be opened automatically. Move or remove a column of panels to split the block.', rejection: null }); return false; }
+    const ok = get().commitLayout({ panels }, undefined, `Opened walkways (${removed} modules removed)`);
+    if (ok) set({ selection: [], advisory: `Opened walkways by removing ${removed} module${removed === 1 ? '' : 's'}. Auto-fill adds panels elsewhere and keeps the walkways free.` });
+    return ok;
+  },
+
+  openLayout: (l, name) => {
+    set({ selection: [] });
+    return get().commitLayout(l, `Could not open "${name}".`, `Opened design "${name}"`);
   },
 
   restore: (p, edit, label) => {
@@ -446,7 +515,9 @@ export const useStudio = create<StudioState>((set, get) => ({
     const layout: PanelLayout | null = !rooftop ? null : savedPanels?.length
       ? { panels: savedPanels.map((q, i) => ({ id: q.id.replace(/^PV-STUDIO-/, 'PV-') || `PV-${i + 1}`, x: q.x, z: q.z, rot: Math.abs(Math.round((q.rotationDeg ?? 0) / 90)) % 2 === 1 ? 90 : 0 })) }
       : canonicalLayout(model, panels);
-    set((s) => ({ pathway: p, layout, revision: s.revision + 1, selection: [], dragPreview: null, rejection: null, advisory: null, ghost: null, placeMode: false, past: [], future: [],
+    // Overrides and the tenure what-if belong to one pathway's draft: its saved draft already
+    // carries the overridden values, so they must not follow the user to another pathway.
+    set((s) => ({ pathway: p, layout, overrides: {}, tenure: 'RECORDED', revision: s.revision + 1, selection: [], dragPreview: null, rejection: null, advisory: null, ghost: null, placeMode: false, past: [], future: [],
       lastEdit: p ? `Selected pathway ${p.id}` : 'Returned to the original baseline' }));
     void get().evaluate();
   },
@@ -473,6 +544,7 @@ export const useStudio = create<StudioState>((set, get) => ({
       : check.oversizeBlocks.length ? adviceText('NEEDS_WALKWAY') : null;
     const ids = new Set(l.panels.map((p) => p.id));
     set((s) => ({ layout: l, revision: s.revision + 1, dragPreview: null, rejection: null, advisory, selection: s.selection.filter((id) => ids.has(id)), past: [...s.past, draftOf(s)].slice(-HISTORY_LIMIT), future: [], lastEdit: desc }));
+    refreshGhost(get);
     void get().evaluate();
     return true;
   },

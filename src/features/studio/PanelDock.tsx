@@ -3,12 +3,12 @@
  * a dock (bottom-right) with the panel groups to add, a selection bar
  * (bottom-centre) when panels are picked, and a short first-use guide.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronDown, CircleHelp, MousePointerClick, Plus, RectangleHorizontal, RectangleVertical, RotateCw, Save, Sparkles, Trash2, X } from 'lucide-react';
 import type { SceneModel } from '@/features/gis/buildingModel';
 import { useFormat } from '@/i18n';
 import { capacityKwp, panelGaps, panelSize, sameLayout } from './layout';
-import { checkLayout } from './placement';
+import { checkLayout, panelAccess, SHADED_BELOW } from './placement';
 import { PANEL_DRAG_TYPE } from './pick';
 import { useDesigns } from './designs';
 import { useStudio } from './studioStore';
@@ -23,20 +23,21 @@ export const PANEL_GROUPS = [
 
 const GUIDE_KEY = 'enerpath-studio-guide-seen';
 
-export function PanelDock({ model, projectId, freeSpots }: { model: SceneModel; projectId: string; freeSpots: number }) {
+export function PanelDock({ model, projectId, freeSpots, capex, specYield }: { model: SceneModel; projectId: string; freeSpots: number; capex: number | null; specYield: number | null }) {
   const f = useFormat();
   const st = useStudio();
   const designs = useDesigns((s) => s.designs);
-  const [open, setOpen] = useState(true);
+  // Phones start folded so the roof stays visible; one tap opens the tools.
+  const [open, setOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 640);
   const [guide, setGuide] = useState(() => { try { return localStorage.getItem(GUIDE_KEY) !== '1'; } catch { return true; } });
   const [saved, setSaved] = useState<string | null>(null);
   useEffect(() => { if (!saved) return; const t = setTimeout(() => setSaved(null), 2600); return () => clearTimeout(t); }, [saved]);
   const layout = st.layout;
+  const mine = useMemo(() => designs.filter((d) => d.projectId === projectId), [designs, projectId]);
+  const onRoof = useMemo(() => (layout ? mine.find((d) => sameLayout(d.layout, layout)) : undefined), [mine, layout]);
   if (!layout) return null;
 
   const closeGuide = () => { setGuide(false); try { localStorage.setItem(GUIDE_KEY, '1'); } catch { /* private mode */ } };
-  const mine = designs.filter((d) => d.projectId === projectId);
-  const onRoof = mine.find((d) => sameLayout(d.layout, layout));
   const saveDesign = () => {
     if (onRoof) { setSaved(`Already saved as "${onRoof.name}"`); return; }
     const c = checkLayout(model, layout, st.latitude);
@@ -55,8 +56,8 @@ export function PanelDock({ model, projectId, freeSpots }: { model: SceneModel; 
             <button type="button" aria-label="Close guide" onClick={closeGuide}><X size={15} /></button>
           </div>
           <ol>
-            <li><span>1</span><div><b>Pick panels</b> in the box at the bottom-right: one module or a whole table.</div></li>
-            <li><span>2</span><div><b>Click the roof</b> to put them down, or drag the card onto the roof.
+            <li><span>1</span><div><b>Pick panels</b> in <i>Add solar panels</i> at the bottom-right: one module or a whole table.</div></li>
+            <li><span>2</span><div><b>Click or tap the roof</b> to put them down, or drag the card onto the roof.
               <div className="solar-legend"><i data-tone="ok" /> good <i data-tone="warn" /> shaded <i data-tone="bad" /> not allowed</div></div></li>
             <li><span>3</span><div><b>Click panels</b> to select, drag to move. Double-click selects a whole table.</div></li>
             <li><span>4</span><div><b>Save design</b> to keep this layout, then try another and compare.</div></li>
@@ -69,7 +70,7 @@ export function PanelDock({ model, projectId, freeSpots }: { model: SceneModel; 
       {/* Selection: what you can do with the picked panels */}
       {st.selection.length > 0 && !st.placeMode && (
         <div className="solar-float-sel" role="toolbar" aria-label="Selected panels">
-          <div className="solar-float-sel-text"><b>{st.selection.length} module{st.selection.length === 1 ? '' : 's'} selected</b> · {f.number(capacityKwp(st.selection.length, st.moduleW), 1)} kW<span>Drag on the roof to move · arrow keys nudge</span></div>
+          <SelectionDetails model={model} capex={capex} specYield={specYield} />
           <div className="solar-float-sel-btns">
           <button type="button" onClick={() => st.rotateSelected()} title="Rotate (R)"><RotateCw size={15} /> Rotate</button>
           <button type="button" onClick={() => st.removeSelected()} title="Remove (Delete)" data-tone="bad"><Trash2 size={15} /> Remove</button>
@@ -134,5 +135,29 @@ export function PanelDock({ model, projectId, freeSpots }: { model: SceneModel; 
       )}
       </div>
     </>
+  );
+}
+
+/** Technical and financial details of the selected modules (FR-050): ID, position, sun access, cost and yield. */
+function SelectionDetails({ model, capex, specYield }: { model: SceneModel; capex: number | null; specYield: number | null }) {
+  const f = useFormat();
+  const st = useStudio();
+  const picked = (st.layout?.panels ?? []).filter((p) => st.selection.includes(p.id));
+  if (!picked.length) return null;
+  const kwp = capacityKwp(picked.length, st.moduleW);
+  const access = picked.reduce((a, p) => a + panelAccess(model, p, st.latitude), 0) / picked.length;
+  const one = picked.length === 1 ? picked[0] : null;
+  const [x0, z0] = model.roofRect;
+  return (
+    <div className="solar-float-sel-text">
+      <b>{one ? `${one.id} · ${st.moduleW} W module` : `${picked.length} modules selected · ${f.number(kwp, 1)} kWp`}</b>
+      <dl className="solar-sel-facts">
+        {one && <><dt>Position</dt><dd>{(one.x - x0).toFixed(1)} m from west, {(one.z - z0).toFixed(1)} m from north edge · {one.rot === 0 ? 'portrait' : 'landscape'}</dd></>}
+        <dt>Sun access</dt><dd data-tone={access < SHADED_BELOW ? 'warn' : 'ok'}>{Math.round(access * 100)}%{access < SHADED_BELOW ? ' · partly shaded' : ''}</dd>
+        <dt>Cost</dt><dd>{capex ? f.rm(kwp * capex, 0) : 'Unknown'}</dd>
+        <dt>Yield, year 1</dt><dd>{specYield ? `≈ ${f.kwh(kwp * specYield * access)}` : 'Unknown'}</dd>
+      </dl>
+      <span>Drag on the roof to move · arrow keys nudge</span>
+    </div>
   );
 }
