@@ -1,139 +1,233 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowRight, Building2, Check, Clock3, FileText, FlaskConical, Landmark, LockKeyhole,
+  Network, ShieldCheck, Users,
+} from 'lucide-react';
 import { Page } from '@/components/layout/Page';
 import { useSession } from '@/stores/session';
 import {
-  CONTRIBUTION_FIELDS, MIN_GROUP_SIZE, projectContribution,
-  type ContributionField, type RegionalContribution,
+  CONTRIBUTION_FIELDS, projectContribution, type ContributionField, type RegionalContribution,
 } from './consent';
+import { privacyCopy } from './privacyCopy';
 import { usePrivacy } from './privacyStore';
+import './privacy.css';
 
 // Safe subset of the canonical EnerPathAI synthetic consent example.
 const demoContribution: RegionalContribution = {
   zoneId: 'ZONE-KULAI', period: '2026-12-DEMO', stage: 'IMPLEMENTED', capacityKwp: 100, barrierCategory: [],
 };
 
-const labels = {
-  en: {
-    title: 'Privacy and consent', demo: 'Synthetic demo · consent is saved in this browser.',
-    privateTitle: 'Private enterprise data',
-    privateBody: 'Company names, bills, account numbers, exact site locations, financials and contracts stay in the enterprise workspace.',
-    regional: 'Regional contribution', off: 'Private · contribution off', on: 'Contribution enabled',
-    purpose: 'Recipient: IRDA demo dashboard. Purpose: aggregate regional planning.',
-    suppression: `The regional release threshold is ${MIN_GROUP_SIZE} contributing organisations. This preview shows your demo contribution before aggregation.`,
-    preview: 'Preview contribution', select: 'Choose categories to contribute', grant: 'Confirm demo consent',
-    revoke: 'Revoke consent', cancel: 'Cancel',
-    consequence: 'Revocation stops future contributions. Previously downloaded exports remain with their recipients.',
-    history: 'Consent history', empty: 'No consent changes yet.',
-    granted: 'Consent granted', revoked: 'Consent revoked', actor: 'Demo business owner',
-    fields: { zoneId: 'Zone', period: 'Reporting period', stage: 'Adoption stage', capacityKwp: 'Capacity (rounded)', barrierCategory: 'Barrier categories' },
-    stage: 'Implemented (demo)', none: 'None recorded',
-  },
-  ms: {
-    title: 'Privasi dan persetujuan', demo: 'Demo sintetik · persetujuan disimpan dalam pelayar ini.',
-    privateTitle: 'Data perniagaan persendirian',
-    privateBody: 'Nama syarikat, bil, nombor akaun, lokasi tepat tapak, data kewangan dan kontrak kekal dalam ruang kerja perniagaan.',
-    regional: 'Sumbangan serantau', off: 'Persendirian · sumbangan dimatikan', on: 'Sumbangan diaktifkan',
-    purpose: 'Penerima: papan pemuka demo IRDA. Tujuan: perancangan serantau menggunakan data agregat.',
-    suppression: `Data serantau hanya dipaparkan apabila sekurang-kurangnya ${MIN_GROUP_SIZE} organisasi menyumbang. Pratonton ini menunjukkan sumbangan demo anda sebelum pengagregatan.`,
-    preview: 'Pratonton sumbangan', select: 'Pilih kategori untuk disumbangkan', grant: 'Sahkan persetujuan demo',
-    revoke: 'Tarik balik persetujuan', cancel: 'Batal',
-    consequence: 'Penarikan balik menghentikan sumbangan seterusnya. Eksport yang telah dimuat turun kekal bersama penerima.',
-    history: 'Sejarah persetujuan', empty: 'Belum ada perubahan persetujuan.',
-    granted: 'Persetujuan diberikan', revoked: 'Persetujuan ditarik balik', actor: 'Pemilik perniagaan demo',
-    fields: { zoneId: 'Zon', period: 'Tempoh pelaporan', stage: 'Peringkat penggunaan', capacityKwp: 'Kapasiti (dibundarkan)', barrierCategory: 'Kategori halangan' },
-    stage: 'Dilaksanakan (demo)', none: 'Tiada rekod',
-  },
-};
-
-const primaryButton = 'rounded-md bg-ink px-4 py-2.5 font-bold text-white hover:opacity-85 disabled:opacity-50';
-const secondaryButton = 'rounded-md border border-border-strong bg-surface px-4 py-2.5 font-bold hover:bg-surface-sunken';
+const choiceOrder: readonly ContributionField[] = ['period', ...CONTRIBUTION_FIELDS.filter((field) => field !== 'period')];
+const privateIcons = [Building2, FileText, Landmark];
 
 export default function PrivacyPage() {
   const lang = useSession((state) => state.lang);
-  const t = labels[lang];
+  const t = privacyCopy[lang];
   const { receipt, history, grant, revoke } = usePrivacy();
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<ContributionField[]>([]);
+  const focusOnChange = useRef(false);
+  const actionHeading = useRef<HTMLHeadingElement>(null);
+  const choiceField = useRef<HTMLInputElement>(null);
+  const canShare = selected.includes('period');
+  const sharing = receipt?.fields.includes('period') ?? false;
+  const statusTitle = sharing ? t.on : receipt ? t.incomplete : t.off;
+  const statusDetail = sharing ? t.onDetail : receipt ? t.incompleteDetail : t.offDetail;
   const preview = projectContribution(demoContribution, receipt?.fields ?? (editing ? selected : undefined));
-  const values: Partial<Record<ContributionField, string>> = preview ? {
-    zoneId: preview.zoneId,
-    period: preview.period,
-    stage: preview.stage && t.stage,
-    capacityKwp: preview.capacityKwp === undefined ? undefined : `${preview.capacityKwp} kWp`,
-    barrierCategory: preview.barrierCategory && t.none,
-  } : {};
-  const date = new Intl.DateTimeFormat(lang === 'ms' ? 'ms-MY' : 'en-MY', {
+  const locale = lang === 'ms' ? 'ms-MY' : 'en-MY';
+  const timestamp = new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kuala_Lumpur',
   });
+  const demoPeriod = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date('2026-12-01T00:00:00Z'));
+  const values: Partial<Record<ContributionField, string>> = preview ? {
+    zoneId: preview.zoneId && t.zone,
+    period: preview.period && demoPeriod,
+    stage: preview.stage && t.stage,
+    capacityKwp: preview.capacityKwp === undefined ? undefined : `${new Intl.NumberFormat(locale).format(preview.capacityKwp)} kWp`,
+    barrierCategory: preview.barrierCategory && t.none,
+  } : {};
+
+  useEffect(() => {
+    if (!focusOnChange.current) return;
+    focusOnChange.current = false;
+    (editing ? choiceField.current : actionHeading.current)?.focus();
+  }, [editing, receipt]);
 
   return (
-    <Page title={t.title}>
-      <div className="max-w-3xl space-y-5">
-        <header>
-          <p className="text-sm text-ink">{t.demo}</p>
-          <p className="mt-1 text-3xl font-bold tracking-tight" aria-hidden="true">{t.title}</p>
-        </header>
-        <section className="rounded-lg border border-border p-5">
-          <h2 className="text-base font-bold">{t.privateTitle}</h2>
-          <p className="mt-2 leading-relaxed">{t.privateBody}</p>
-        </section>
-        <section className="space-y-3 rounded-lg border border-border p-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 className="text-base font-bold">{t.regional}</h2>
-            <span role="status" className="rounded-md bg-surface-sunken px-2 py-1 text-xs font-bold">{receipt ? t.on : t.off}</span>
+    <Page title={t.title} layout="full" className="privacy-workspace">
+      <div className="privacy-layout">
+        <header className="privacy-heading">
+          <div>
+            <p className="privacy-page-title" aria-hidden="true">{t.title}</p>
+            <p className="privacy-intro">{t.intro}</p>
           </div>
-          <p>{t.purpose}</p>
-          {(editing || receipt) && <p className="text-sm">{t.suppression}</p>}
-          {editing && (
-            <fieldset className="space-y-1 rounded-lg border border-border p-3">
-              <legend className="px-1 font-bold">{t.select}</legend>
-              {CONTRIBUTION_FIELDS.map((field) => (
-                <label key={field} className="flex min-h-9 items-center gap-2">
-                  <input type="checkbox" checked={selected.includes(field)} onChange={(event) => {
-                    setSelected(event.target.checked ? [...selected, field] : selected.filter((value) => value !== field));
-                  }} />
-                  {t.fields[field]}
-                </label>
-              ))}
-            </fieldset>
-          )}
-          {preview && (
-            <dl className="space-y-2 rounded-lg bg-surface-sunken p-3">
-              {CONTRIBUTION_FIELDS.filter((field) => values[field] !== undefined).map((field) => (
-                <div key={field} className="flex flex-wrap justify-between gap-x-3">
-                  <dt>{t.fields[field]}</dt><dd className="font-bold">{values[field]}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          {receipt ? (
-            <>
-              <p className="text-sm">{t.consequence}</p>
-              <button className={secondaryButton} onClick={revoke}>{t.revoke}</button>
-            </>
-          ) : editing ? (
-            <div className="flex flex-wrap gap-2">
-              <button className={primaryButton} disabled={!selected.length} onClick={() => { grant(selected); setEditing(false); }}>{t.grant}</button>
-              <button className={secondaryButton} onClick={() => setEditing(false)}>{t.cancel}</button>
+          <span className="privacy-demo"><FlaskConical size={15} aria-hidden="true" />{t.demo}</span>
+        </header>
+
+        <section className="privacy-hero" aria-labelledby="privacy-status-title">
+          <div className="privacy-hero-copy">
+            <p className="privacy-status-label"><span aria-hidden="true" />{t.status}</p>
+            <div role="status">
+              <h2 id="privacy-status-title">{statusTitle}</h2>
+              <p>{statusDetail}</p>
             </div>
-          ) : (
-            <button className={primaryButton} onClick={() => { setSelected([]); setEditing(true); }}>{t.preview}</button>
-          )}
+          </div>
+          <div className="privacy-orbit" aria-hidden="true">
+            <div className="privacy-lock"><ShieldCheck size={51} /></div>
+            <div className="privacy-orbit-node privacy-orbit-document"><FileText size={20} /></div>
+            <div className="privacy-orbit-node privacy-orbit-group"><Network size={21} /></div>
+          </div>
         </section>
-        <section className="rounded-lg border border-border p-5">
-          <h2 className="text-base font-bold">{t.history}</h2>
-          {!history.length ? <p className="mt-2">{t.empty}</p> : (
-            <ul className="mt-2 divide-y divide-border">
-              {history.map(({ id, action, at, receipt: recorded }) => (
-                <li key={id} className="space-y-1 py-2">
-                  <p><strong>{t[action]}</strong> · <time dateTime={at}>{date.format(new Date(at))}</time></p>
-                  <p className="text-sm">{t.actor} · {recorded.version}</p>
-                  <p className="text-sm">{recorded.fields.map((field) => t.fields[field]).join(', ')}</p>
-                </li>
-              ))}
+
+        <div className="privacy-columns">
+          <div className="privacy-main">
+            <section className="privacy-card privacy-contribution" aria-labelledby="privacy-contribution-title">
+              <header className="privacy-card-heading">
+                <span className="privacy-icon"><Network size={22} aria-hidden="true" /></span>
+                <div>
+                  <h2 id="privacy-contribution-title" tabIndex={-1} ref={actionHeading}>{t.regional}</h2>
+                  <p>{t.regionalIntro}</p>
+                </div>
+              </header>
+
+              <dl className="privacy-facts">
+                <div><dt>{t.recipient}</dt><dd>{t.planner}</dd></div>
+                <div><dt>{t.view}</dt><dd>{t.totals}</dd></div>
+              </dl>
+
+              {editing && (
+                <form className="privacy-form" onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!canShare) return;
+                  focusOnChange.current = true;
+                  grant(selected);
+                  setEditing(false);
+                }}>
+                  <fieldset>
+                    <legend>{t.select}</legend>
+                    <p id="privacy-choice-instructions" className="privacy-help">{t.selectDetail}</p>
+                    <div className="privacy-options">
+                      {choiceOrder.map((field) => {
+                        const [label, detail] = t.fields[field];
+                        const checked = selected.includes(field);
+                        return (
+                          <label key={field} className="privacy-option" data-checked={checked}>
+                            <input
+                              ref={field === 'period' ? choiceField : undefined}
+                              type="checkbox"
+                              required={field === 'period'}
+                              aria-describedby={field === 'period' ? 'privacy-choice-instructions' : undefined}
+                              checked={checked}
+                              onChange={(event) => {
+                                setSelected(event.target.checked ? [...selected, field] : selected.filter((value) => value !== field));
+                              }}
+                            />
+                            <span><strong>{label}</strong><small>{detail}</small></span>
+                            {field === 'period' && <span className="privacy-required">{t.required}</span>}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+
+                  <section className="privacy-preview" aria-labelledby="privacy-preview-title">
+                    <h3 id="privacy-preview-title">{t.preview}</h3>
+                    <p className="privacy-help">{t.previewDetail}</p>
+                    {preview ? (
+                      <dl>
+                        {choiceOrder.filter((field) => values[field] !== undefined).map((field) => (
+                          <div key={field}><dt>{t.fields[field][0]}</dt><dd>{values[field]}</dd></div>
+                        ))}
+                      </dl>
+                    ) : <p className="privacy-preview-empty">{t.emptyPreview}</p>}
+                  </section>
+
+                  <div className="privacy-actions">
+                    <button className="privacy-button privacy-primary" type="submit" disabled={!canShare}>
+                      <Check size={17} aria-hidden="true" />{t.consent}
+                    </button>
+                    <button className="privacy-button privacy-secondary" type="button" onClick={() => {
+                      focusOnChange.current = true;
+                      setEditing(false);
+                    }}>{t.cancel}</button>
+                  </div>
+                </form>
+              )}
+
+              {receipt && (
+                <div className="privacy-active-scope">
+                  <h3>{t.activeScope}</h3>
+                  <ul className="privacy-tags">
+                    {choiceOrder.filter((field) => receipt.fields.includes(field)).map((field) => (
+                      <li key={field}><Check size={14} aria-hidden="true" />{t.fields[field][0]}</li>
+                    ))}
+                  </ul>
+                  <p className="privacy-help">{t.consequence}</p>
+                  <button className="privacy-button privacy-secondary" type="button" onClick={() => {
+                    focusOnChange.current = true;
+                    revoke();
+                  }}>{t.revoke}</button>
+                </div>
+              )}
+
+              {!receipt && !editing && (
+                <div className="privacy-start">
+                  <button className="privacy-button privacy-primary" type="button" onClick={() => {
+                    focusOnChange.current = true;
+                    setSelected([]);
+                    setEditing(true);
+                  }}>{t.previewButton}<ArrowRight size={17} aria-hidden="true" /></button>
+                  <p className="privacy-help">{t.local}</p>
+                </div>
+              )}
+            </section>
+
+            <section className="privacy-card privacy-history" aria-labelledby="privacy-history-title">
+              <header className="privacy-card-heading">
+                <span className="privacy-icon privacy-icon-neutral"><Clock3 size={21} aria-hidden="true" /></span>
+                <div>
+                  <h2 id="privacy-history-title">{t.history}</h2>
+                  <p>{t.historyIntro}</p>
+                </div>
+              </header>
+              {!history.length ? <p className="privacy-history-empty">{t.emptyHistory}</p> : (
+                <ol className="privacy-events">
+                  {history.map(({ id, action, at, receipt: recorded }) => (
+                    <li key={id}>
+                      <span className="privacy-event-dot" aria-hidden="true" />
+                      <div>
+                        <div className="privacy-event-heading">
+                          <strong>{t[action]}</strong>
+                          <time dateTime={at}>{timestamp.format(new Date(at))}</time>
+                        </div>
+                        <p>{t.actor} · {recorded.version}</p>
+                        <p>{recorded.fields.map((field) => t.fields[field][0]).join(', ')}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          </div>
+
+          <aside className="privacy-card privacy-protections" aria-labelledby="privacy-protections-title">
+            <header className="privacy-card-heading">
+              <span className="privacy-icon privacy-icon-neutral"><LockKeyhole size={21} aria-hidden="true" /></span>
+              <h2 id="privacy-protections-title">{t.privateTitle}</h2>
+            </header>
+            <ul className="privacy-private-list">
+              {t.privateItems.map(([label, detail], index) => {
+                const Icon = privateIcons[index];
+                return <li key={label}><Icon size={19} aria-hidden="true" /><span><strong>{label}</strong><small>{detail}</small></span></li>;
+              })}
             </ul>
-          )}
-        </section>
+            <div className="privacy-threshold">
+              <Users size={19} aria-hidden="true" />
+              <div><h3>{t.protection}</h3><p>{t.protectionDetail}</p></div>
+            </div>
+          </aside>
+        </div>
       </div>
     </Page>
   );
