@@ -6,6 +6,8 @@ import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 're
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import NotFoundPage from '@/features/not-found/NotFoundPage';
+import { FactoryStudioRoute, StudioSlot } from '@/features/enterprise/FactoryStudio';
+import ProjectContext from '@/features/project/ProjectContext';
 import { HOME_PATH, NAV_ITEMS } from './navigation';
 
 const PAGES: Record<string, LazyExoticComponent<ComponentType>> = {
@@ -42,6 +44,12 @@ export const routes: RouteObject[] = [
           ),
         };
       }),
+      { path: '/app/factories/:factoryId/studio', element: <div className="solar-workspace h-full"><Suspense fallback={null}><FactoryStudioRoute /></Suspense></div> },
+      {
+        path: '/app/projects/:projectId',
+        element: <ProjectContext />,
+        children: [{ path: 'studio', element: <div className="solar-workspace h-full"><Suspense fallback={null}><StudioSlot /></Suspense></div> }],
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

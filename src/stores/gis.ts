@@ -7,8 +7,9 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { LonLat } from '@/domain/geometry/polygon';
 import { DEFAULT_FILTER, type FactoryFilter } from '@/domain/enterprise/factories';
 import { migrateUserSite, withBuildingHeight, type UserSite } from '@/domain/sites/userSite';
+import { registerReset, safeStorage, STORAGE_PREFIX } from './reset';
 
-export type LayerId = 'existing-buildings' | 'development-plots' | 'proposed-developments' | 'zones' | 'solar-resource' | 'land-use' | 'flood' | 'osm-buildings';
+export type LayerId = 'existing-buildings' | 'development-plots' | 'proposed-developments' | 'zones' | 'solar-resource' | 'land-use' | 'flood' | 'regional-aggregate' | 'osm-buildings';
 
 export const DEFAULT_LAYERS: Record<LayerId, boolean> = {
   'existing-buildings': true,
@@ -18,11 +19,13 @@ export const DEFAULT_LAYERS: Record<LayerId, boolean> = {
   'solar-resource': false,
   'land-use': false,
   flood: false,
+  'regional-aggregate': false,
   'osm-buildings': true,
 };
 
 /** Basemap presentation; independent from analytical layers. */
-export type MapStyleId = '3d' | 'light' | 'satellite';
+/** 'dark-roads' is only used by the Studio's site view; the factory map offers the other three. */
+export type MapStyleId = '3d' | 'dark-roads' | 'light' | 'satellite';
 const MAP_STYLES: MapStyleId[] = ['3d', 'light', 'satellite'];
 
 /** 3D environment overlays; read by the 3D map. */
@@ -56,6 +59,7 @@ interface GisState {
   multiSelectIds: string[];
   multiSelectMode: boolean;
   drawnSites: DrawnSite[];
+  view3d: boolean;
   mapStyle: MapStyleId;
   /** Factory emphasised on the map (null = all factories). */
   selectedFactoryId: string | null;
@@ -87,23 +91,29 @@ interface GisState {
   clearSelection: () => void;
   addDrawnSite: (s: DrawnSite) => void;
   removeDrawnSite: (id: string) => void;
+  setView3d: (v: boolean) => void;
 }
+
+const initial = {
+  layers: DEFAULT_LAYERS,
+  selectedFeatureId: null,
+  multiSelectIds: [] as string[],
+  multiSelectMode: false,
+  drawnSites: [] as DrawnSite[],
+  view3d: true,
+  mapStyle: '3d' as MapStyleId,
+  selectedFactoryId: null,
+  factoryFilter: DEFAULT_FILTER,
+  camera: null,
+  siteDesign: DEFAULT_SITE_DESIGN,
+  userSites: [] as UserSite[],
+  heightOverrides: {} as Record<string, number>,
+};
 
 export const useGis = create<GisState>()(
   persist(
     (set) => ({
-      layers: DEFAULT_LAYERS,
-      selectedFeatureId: null,
-      multiSelectIds: [],
-      multiSelectMode: false,
-      drawnSites: [],
-      mapStyle: '3d',
-      selectedFactoryId: null,
-      factoryFilter: DEFAULT_FILTER,
-      camera: null,
-      siteDesign: DEFAULT_SITE_DESIGN,
-      userSites: [],
-      heightOverrides: {},
+      ...initial,
       addUserSite: (site) => set((s) => ({ userSites: [...s.userSites, site], selectedFactoryId: site.id })),
       updateUserSite: (site) => set((s) => ({ userSites: s.userSites.map((x) => (x.id === site.id ? site : x)), selectedFactoryId: site.id })),
       removeUserSite: (id) =>
@@ -133,7 +143,8 @@ export const useGis = create<GisState>()(
       removeDrawnSite: (id) =>
         set((s) => ({ drawnSites: s.drawnSites.filter((d) => d.id !== id), selectedFeatureId: s.selectedFeatureId === id ? null : s.selectedFeatureId })),
       // Style is presentation only: it never touches layers, selection or filters.
-      setMapStyle: (mapStyle) => set({ mapStyle }),
+      setView3d: (view3d) => set({ view3d }),
+      setMapStyle: (mapStyle) => set({ mapStyle, view3d: mapStyle === '3d' }),
       selectFactory: (selectedFactoryId, featureId) =>
         set((s) => ({ selectedFactoryId, selectedFeatureId: selectedFactoryId ? (featureId ?? s.selectedFeatureId) : null })),
       setFactoryFilter: (f) => set((s) => ({ factoryFilter: { ...s.factoryFilter, ...f } })),
@@ -142,10 +153,11 @@ export const useGis = create<GisState>()(
       setCamera: (camera) => set({ camera }),
     }),
     {
-      name: 'maicoaljiaksun:gis',
-      storage: createJSONStorage(() => localStorage),
+      name: `${STORAGE_PREFIX}gis`,
+      storage: createJSONStorage(() => safeStorage),
       partialize: (s) => ({
         layers: s.layers,
+        view3d: s.view3d,
         drawnSites: s.drawnSites,
         mapStyle: s.mapStyle,
         selectedFactoryId: s.selectedFactoryId,
@@ -168,3 +180,5 @@ export const useGis = create<GisState>()(
     },
   ),
 );
+
+registerReset('gis', () => useGis.setState({ ...initial }));

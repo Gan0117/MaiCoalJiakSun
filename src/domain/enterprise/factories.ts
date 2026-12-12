@@ -1,9 +1,12 @@
 /**
- * Enterprise workspace model: one account owns one enterprise that contains
- * several factories. Factories wrap the canonical demo project IDs:
+ * Enterprise workspace model (P03 phase: single enterprise, multi-factory).
+ *
+ * One account owns one enterprise workspace that contains several factories.
+ * Factories wrap the existing canonical project IDs so no history, scenario
+ * or fixture is rewritten:
  *
  *   FAC-01 → PROJ-A (existing factory, editable Studio). PROJ-C is FAC-01's
- *            simulated installed history, not a third physical factory.
+ *            simulated installed history, NOT a third physical factory.
  *   FAC-02 → PROJ-B (planned factory on a simulated plot).
  *   FAC-03 → synthetic demo record only (no project, no model, no history),
  *            added so filters have something to filter. Never a real facility.
@@ -12,6 +15,7 @@
  */
 import { BRAND } from '@/app/brand';
 import type { LonLat } from '@/domain/geometry/polygon';
+import type { Role } from '@/contracts/domain';
 
 export const ENTERPRISE = {
   id: 'ORG-DEMO',
@@ -32,7 +36,7 @@ export interface Factory {
   solar: SolarStatus;
   /** Lifecycle stage label shown to the user. */
   lifecycle: string;
-  /** Canonical project carrying this factory's assessment and scenarios. */
+  /** Canonical project carrying this factory's assessment / scenarios. */
   projectId: string | null;
   siteId: string | null;
   /** Projects holding additional history for this factory (e.g. simulated monitoring). */
@@ -51,7 +55,7 @@ export interface Factory {
 /** Schematic location for the extra demo record; deliberately not an address. */
 export const DEMO_FACTORY_03_ANCHOR: LonLat = [103.655, 1.612];
 
-export const FACTORIES: Factory[] = [
+export const CANONICAL_FACTORIES: Factory[] = [
   {
     id: 'FAC-01',
     code: 'Factory 01',
@@ -84,8 +88,7 @@ export const FACTORIES: Factory[] = [
     anchor: [103.444806, 1.675083],
     locationLabel: 'EBP9 / IBTEC Sedenak area (community-reported approximate location, simulated plot)',
     studio: 'PREVIEW',
-    studioNote:
-      'Planned building shown as an AI-generated Hi3D visual shell (80 × 60 × 12 m, from draft GEOM-B). Interactive layout editing, capacity and evaluation are not available for this factory yet.',
+    studioNote: 'Planned building shown as an AI-generated Hi3D visual shell (80 × 60 × 12 m, from draft GEOM-B). Interactive layout editing, capacity and evaluation are not available for this factory yet.',
     provenance: 'CANONICAL_DEMO',
     provenanceNote: 'Canonical synthetic fixture (SITE-B). Plot and building geometry are simulated.',
   },
@@ -103,12 +106,26 @@ export const FACTORIES: Factory[] = [
     anchor: DEMO_FACTORY_03_ANCHOR,
     locationLabel: 'Schematic demo location. Not an address, not a surveyed coordinate.',
     studio: 'PREVIEW',
-    studioNote:
-      'Illustrative Hi3D visual shell for a synthetic demo record (schematic 50 × 40 × 9 m). The rooftop panels are part of the illustration, not measured assets. No assessment, layout or monitoring data exists.',
+    studioNote: 'Illustrative Hi3D visual shell for a synthetic demo record (schematic 50 × 40 × 9 m). The rooftop panels are part of the illustration, not measured assets. No assessment, layout or monitoring data exists.',
     provenance: 'SYNTHETIC_DEMO',
     provenanceNote: 'Synthetic record added to demonstrate filtering. Not a real or Beyonics facility.',
   },
 ];
+
+/** All enterprise factories (the factory map's list). */
+export const FACTORIES = CANONICAL_FACTORIES;
+
+const BUSINESS_ROLES: Role[] = ['BUSINESS', 'APPROVER', 'DEVELOPER'];
+
+/**
+ * Factories visible to this account: always the three enterprise factories.
+ * Sites drawn on the map stay map sketches and never join this list.
+ * Other roles (regional, stakeholders) get nothing private.
+ */
+export function factoriesForAccount(role: Role): Factory[] {
+  if (!BUSINESS_ROLES.includes(role)) return [];
+  return CANONICAL_FACTORIES;
+}
 
 export interface FactoryFilter {
   query: string;
@@ -139,9 +156,7 @@ export function factoryBounds(list: Factory[], minSpanDeg = 0.01): [LonLat, LonL
   let s = Infinity;
   let e = -Infinity;
   let n = -Infinity;
-  for (const {
-    anchor: [lon, lat],
-  } of list) {
+  for (const { anchor: [lon, lat] } of list) {
     w = Math.min(w, lon);
     e = Math.max(e, lon);
     s = Math.min(s, lat);
@@ -153,6 +168,12 @@ export function factoryBounds(list: Factory[], minSpanDeg = 0.01): [LonLat, LonL
     [w - padX, s - padY],
     [e + padX, n + padY],
   ];
+}
+
+/** Factory that owns a project, including history projects (PROJ-C → FAC-01). */
+export function factoryForProject(list: Factory[], projectId: string | null | undefined): Factory | null {
+  if (!projectId) return null;
+  return list.find((f) => f.projectId === projectId || f.historyProjectIds.includes(projectId)) ?? null;
 }
 
 export function factoryForFeature(list: Factory[], featureId: string | null | undefined): Factory | null {
