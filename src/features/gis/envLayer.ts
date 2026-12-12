@@ -8,7 +8,7 @@
  * The polygons are real OSM data; individual tree positions are generated.
  */
 import * as THREE from 'three';
-import type { CustomLayerInterface, Map as MLMap, MapGeoJSONFeature } from 'maplibre-gl';
+import type { CustomLayerInterface, Map as MLMap, MapGeoJSONFeature, CustomRenderMethodInput } from 'maplibre-gl';
 import type { LonLat } from '@/domain/geometry/polygon';
 import { pointInRings, roadLamps, roadVehicles, scatterVegetation, streetTrees, vegetationKind, vergeGroves, type PropKind, type VegetationArea } from './scenery';
 import { disposeObject, instancedProps, loadProps, propKey } from './sceneryProps';
@@ -206,7 +206,8 @@ export class EnvLayer implements CustomLayerInterface {
     const inNear = (p: LonLat) => p[0] >= near.west && p[0] <= near.east && p[1] >= near.south && p[1] <= near.north;
     let areas: VegetationArea[] = [];
     try {
-      areas = [...areasOf(map.querySourceFeatures('osm3d', { sourceLayer: 'landcover' }), 'landcover'), ...areasOf(map.querySourceFeatures('osm3d', { sourceLayer: 'park' }), 'park')];
+      const query = (sourceLayer: string) => map.querySourceFeatures('osm3d', { sourceLayer }) as unknown as MapGeoJSONFeature[];
+      areas = [...areasOf(query('landcover'), 'landcover'), ...areasOf(query('park'), 'park')];
     } catch {
       return;
     }
@@ -365,7 +366,7 @@ export class EnvLayer implements CustomLayerInterface {
     this.map.triggerRepaint();
   }
 
-  render(_gl: WebGLRenderingContext | WebGL2RenderingContext, matrix: ArrayLike<number>) {
+  render(_gl: WebGLRenderingContext | WebGL2RenderingContext, { defaultProjectionData: { mainMatrix: matrix } }: CustomRenderMethodInput) {
     const r = this.renderer;
     const map = this.map;
     if (!r || !map || !this.enabled || map.getZoom() < SITE_MIN_ZOOM || !this.count) return;

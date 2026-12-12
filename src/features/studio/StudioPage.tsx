@@ -28,6 +28,8 @@ import RoofPlan from './RoofPlan';
 import { useStudio, type PathwayKind, type StudioPathway } from './studioStore';
 import { BlockersTab, FinanceTab, OwnershipControl, PolicyTab, RoadmapTab, type StudioTab } from './StudioTabs';
 import { useCanonicalResults } from './canonicalResults';
+import { useSession } from '@/stores/session';
+import { TOUR_OPEN_ROOFTOP, TOUR_STEPS } from '@/components/layout/GuidedTour';
 import { DeltaBadge, Ring } from './viz';
 import type { ScenarioResult } from '@/contracts/domain';
 import { AssumptionsPanel, ChangeExplanationPanel, VersionsPanel, effectiveAssumptions } from './StudioPanels';
@@ -79,6 +81,40 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const wide = typeof window === 'undefined' || window.matchMedia?.('(min-width: 1024px)').matches !== false;
   const [showPaths, setShowPaths] = useState(wide);
   const [showInspector, setShowInspector] = useState(wide);
+  // On a phone the "Why results changed" pill would share the top of the view
+  // with the pathways panel or the tour card: hide it there while either shows.
+  const [roomy, setRoomy] = useState(() => typeof window === 'undefined' || window.innerWidth >= 520);
+  useEffect(() => {
+    const onResize = () => setRoomy(window.innerWidth >= 520);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  // Guided tour: open the side panel the current step points at. On narrow
+  // screens the panels cover the view, so show only the one that is needed.
+  const tourActive = useSession((s) => s.tourActive);
+  const tourStep = useSession((s) => s.tourStep);
+  useEffect(() => {
+    if (!tourActive) return;
+    const target = [TOUR_STEPS[tourStep]?.target ?? []].flat().join(' ');
+    const left = /studio-(pathways|checks|designs)/.test(target);
+    const right = target.includes('studio-results');
+    if (left) setShowPaths(true);
+    if (right) { setShowTimeline(false); setStagePv(null); setShowInspector(true); }
+    if (!wide) {
+      if (!left) setShowPaths(false);
+      if (!right) setShowInspector(false);
+    }
+    // Steps about the 3D view: the pathways panel floats over the view, so fold it away.
+    if (/studio-(view|dock|selection)/.test(target)) setShowPaths(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tourActive, tourStep]);
+  // Guided tour "Do it for me": select the first rooftop pathway and show After.
+  const tourOpenRooftop = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    const run = () => tourOpenRooftop.current();
+    window.addEventListener(TOUR_OPEN_ROOFTOP, run);
+    return () => window.removeEventListener(TOUR_OPEN_ROOFTOP, run);
+  }, []);
   const [cam, setCam] = useState<CameraView>('iso');
   const [nonce, setNonce] = useState(0);
   const [showUsable, setShowUsable] = useState(true);
@@ -164,6 +200,13 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
     [paths.data, geo.data],
   );
   const canonical = useCanonicalResults(project.id, pathways.map((p) => p.id));
+  tourOpenRooftop.current = () => {
+    const rooftop = pathways.find((p) => p.kind === 'ROOFTOP_OWNED' || p.kind === 'ROOFTOP_PPA');
+    const isRooftop = st.pathway?.kind === 'ROOFTOP_OWNED' || st.pathway?.kind === 'ROOFTOP_PPA';
+    if (rooftop && !isRooftop) st.selectPathway(rooftop);
+    setShowBefore(false);
+    setStagePv(null);
+  };
 
   // Finance shortcuts open the matching pathway through the existing Studio action.
   // The immutable source revision/snapshot stays in route state; Studio keeps its
@@ -250,7 +293,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
         )}
         <span className="mx-0.5 h-5 w-px bg-border" />
         <Seg active={showBefore} onClick={() => setShowBefore(true)} disabled={!st.pathway} icon={<Factory size={14} />} label="Before" showLabel />
-        <Seg active={!showBefore} onClick={() => setShowBefore(false)} icon={<SunMedium size={14} />} label="After" showLabel />
+        <Seg active={!showBefore} onClick={() => setShowBefore(false)} icon={<SunMedium size={14} />} label="After" showLabel tour="studio-after" />
         <span className="flex-1" />
         <button type="button" className="solar-icon-button" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={st.undo} disabled={st.past.length === 0}><Undo2 size={16} /></button>
         <button type="button" className="solar-icon-button" aria-label="Redo" title="Redo (Ctrl+Y)" onClick={st.redo} disabled={st.future.length === 0}><Redo2 size={16} /></button>
@@ -314,8 +357,8 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
             <div className="flex items-center justify-between">
               <span className="solar-tool-emblem" aria-hidden="true">{pathTab === 'site' ? <House size={23} /> : <Grid3X3 size={23} />}</span>
               <div className="solar-panel-tabs" role="tablist" aria-label="Studio tools">
-                <button type="button" role="tab" aria-selected={pathTab === 'site'} onClick={() => setPathTab('site')}>Site</button>
-                <button type="button" role="tab" aria-selected={pathTab === 'system'} onClick={() => setPathTab('system')}>System</button>
+                <button type="button" role="tab" data-tour="tab-site" aria-selected={pathTab === 'site'} onClick={() => setPathTab('site')}>Site</button>
+                <button type="button" role="tab" data-tour="tab-system" aria-selected={pathTab === 'system'} onClick={() => setPathTab('system')}>System</button>
               </div>
               <button type="button" aria-label="Hide pathways panel" onClick={() => setShowPaths(false)} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-surface-sunken">
                 <PanelLeftClose size={15} />
@@ -341,6 +384,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                 body={p.label}
                 tag={p.kind === 'ROOFTOP_PPA' ? 'Rooftop PV · provider-owned (PPA)' : p.kind === 'PROCUREMENT' ? 'Contract only · no panels' : 'Rooftop PV · owned'}
                 onClick={() => st.selectPathway(p)}
+                tour={p.id === pathways.find((x) => x.kind === 'ROOFTOP_OWNED' || x.kind === 'ROOFTOP_PPA')?.id ? 'studio-pathway-rooftop' : undefined}
                 result={canonical.data?.[p.id] ?? null}
                 loading={canonical.status === 'loading'}
               />
@@ -361,7 +405,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
 
                 <p className="solar-side-tip"><MousePointerClick size={14} aria-hidden="true" /> Add and move panels with the tools on the view (bottom-right).</p>
 
-                <Step title="Is the layout OK?">
+                <Step title="Is the layout OK?" tour="studio-checks">
                   <ul className="solar-checks" aria-label="Placement checks">
                     <CheckItem ok={check.valid} label={check.valid ? 'On usable roof, clear of plant and each other' : `${check.invalidPanels.size} module${check.invalidPanels.size === 1 ? '' : 's'} blocked`}>
                       {(['OFF_ROOF', 'OBSTACLE', 'OVERLAP'] as const).filter((k) => check.counts[k]).map((k) => <li key={k}>{check.counts[k]} × {reasonText(model, k)}</li>)}
@@ -378,7 +422,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                   </ul>
                 </Step>
 
-                <Step title="My designs" hint="Click a design to put it back on the roof.">
+                <Step title="My designs" hint="Click a design to put it back on the roof." tour="studio-designs">
                   <DesignsCard projectId={project.id} model={model} />
                 </Step>
 
@@ -414,6 +458,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
         {/* Viewport: 3D by default; Split and Roof Plan are optional */}
         <section
           aria-label="Site views"
+          data-tour="studio-view"
           className="solar-studio-viewport relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface"
           onDragOver={(e) => {
             if (!e.dataTransfer.types.includes(PANEL_DRAG_TYPE)) return;
@@ -431,7 +476,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
             if (p) st.placePanel(p.x, p.z);
           }}
         >
-          {st.pathway && st.explanation && (insightOpen ? (
+          {st.pathway && st.explanation && (insightOpen && !tourActive ? (
             <aside className="solar-insight" aria-label="Why results changed">
               <header>
                 <button type="button" className="solar-insight-title" aria-expanded={!insightCollapsed} onClick={() => setInsightCollapsed((v) => !v)}>
@@ -447,7 +492,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                 </div>
               )}
             </aside>
-          ) : !st.placeMode && (
+          ) : !st.placeMode && (roomy || (!showPaths && !tourActive)) && (
             <button type="button" className="solar-insight-pill" onClick={() => setInsightOpen(true)}>
               <Info size={14} aria-hidden="true" /> Why results changed
             </button>
@@ -475,7 +520,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
           )}
           {!hideProposed && st.layout && <PanelDock model={model} projectId={project.id} freeSpots={freeSpots} capex={capex} specYield={specYield} />}
           {st.placeMode && (
-            <div className="solar-place-hint" role="status">
+            <div className="solar-place-hint" role="status" data-tour="studio-place-hint">
               <MousePointerClick size={14} aria-hidden="true" /> Click the roof to place {st.placeGroup.cols * st.placeGroup.rows === 1 ? 'a module' : `a ${st.placeGroup.cols} × ${st.placeGroup.rows} table`} <span className="solar-legend"><i data-tone="ok" /> good <i data-tone="warn" /> shaded <i data-tone="bad" /> not allowed</span> · Esc to stop
             </div>
           )}
@@ -508,8 +553,8 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
           <aside id="studio-inspector" data-tour="studio-results" aria-label="Results" className="solar-inspector solar-results-panel shrink-0 overflow-y-auto bg-surface">
             <div className="solar-results-tabs">
               <div role="tablist" aria-label="Results sections">
-                <button type="button" role="tab" aria-selected={inspectorTab === 'production'} onClick={() => setInspectorTab('production')}><Zap size={16} aria-hidden="true" />Production</button>
-                <button type="button" role="tab" aria-selected={inspectorTab === 'savings'} onClick={() => setInspectorTab('savings')}><ReceiptText size={16} aria-hidden="true" />Bill savings</button>
+                <button type="button" role="tab" data-tour="tab-production" aria-selected={inspectorTab === 'production'} onClick={() => setInspectorTab('production')}><Zap size={16} aria-hidden="true" />Production</button>
+                <button type="button" role="tab" data-tour="tab-savings" aria-selected={inspectorTab === 'savings'} onClick={() => setInspectorTab('savings')}><ReceiptText size={16} aria-hidden="true" />Bill savings</button>
               </div>
               <Menu
                 label="More results sections"
@@ -813,14 +858,14 @@ const SCREEN_PILL: Record<string, { label: string; cls: string }> = {
   INELIGIBLE: { label: 'Ineligible', cls: 'bg-danger-soft text-danger' },
 };
 
-function PathCard({ active, icon, title, body, tag, onClick, result, loading, baseline }: { active: boolean; icon: React.ReactNode; title: string; body: string; tag?: string; onClick: () => void; result?: ScenarioResult | null; loading?: boolean; baseline?: boolean }) {
+function PathCard({ active, icon, title, body, tag, onClick, result, loading, baseline, tour }: { active: boolean; icon: React.ReactNode; title: string; body: string; tag?: string; onClick: () => void; result?: ScenarioResult | null; loading?: boolean; baseline?: boolean; tour?: string }) {
   const f = useFormat();
   const contractual = !!result?.contractualClaimPct?.value && !result.renewableSharePct.value;
   const share = result ? (contractual ? result.contractualClaimPct!.value : result.renewableSharePct.value) : null;
   const pill = result && !baseline ? SCREEN_PILL[result.screening] : undefined;
   const showViz = !!result || !!loading;
   return (
-    <button type="button" aria-pressed={active} title={[body, tag].filter(Boolean).join(" · ")} onClick={onClick} className={cn('solar-path-row w-full px-4 py-3 text-left transition-colors', showViz && 'has-viz', active ? 'bg-surface-sunken' : 'hover:bg-surface-sunken')}>
+    <button type="button" aria-pressed={active} data-tour={tour} title={[body, tag].filter(Boolean).join(" · ")} onClick={onClick} className={cn('solar-path-row w-full px-4 py-3 text-left transition-colors', showViz && 'has-viz', active ? 'bg-surface-sunken' : 'hover:bg-surface-sunken')}>
       <div className="flex items-center gap-2 text-[13px] font-semibold text-ink">
         {icon}
         <span className="min-w-0 flex-1 truncate">{title}</span>
@@ -850,9 +895,9 @@ function PathCard({ active, icon, title, body, tag, onClick, result, loading, ba
   );
 }
 
-function Seg({ active, onClick, icon, label, disabled, showLabel }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string; disabled?: boolean; showLabel?: boolean }) {
+function Seg({ active, onClick, icon, label, disabled, showLabel, tour }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string; disabled?: boolean; showLabel?: boolean; tour?: string }) {
   return (
-    <button type="button" aria-label={label} title={label} aria-pressed={active} disabled={disabled} onClick={onClick} className={cn('solar-icon-button', showLabel && 'has-label', 'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] disabled:opacity-40', active ? 'bg-ink text-white' : 'text-muted hover:bg-surface-sunken')}>
+    <button type="button" data-tour={tour} aria-label={label} title={label} aria-pressed={active} disabled={disabled} onClick={onClick} className={cn('solar-icon-button', showLabel && 'has-label', 'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] disabled:opacity-40', active ? 'bg-ink text-white' : 'text-muted hover:bg-surface-sunken')}>
       {icon}
       <span className={showLabel ? undefined : 'sr-only'}>{label}</span>
     </button>
@@ -877,9 +922,9 @@ function Toggle({ on, onClick, label, icon }: { on: boolean; onClick: () => void
   );
 }
 
-function Step({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+function Step({ title, hint, children, tour }: { title: string; hint?: string; children: ReactNode; tour?: string }) {
   return (
-    <div className="solar-step">
+    <div className="solar-step" data-tour={tour}>
       <div className="solar-step-head"><b>{title}</b></div>
       {hint && <p className="solar-step-hint">{hint}</p>}
       {children}

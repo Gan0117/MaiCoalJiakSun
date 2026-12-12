@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import maplibregl, { type CustomLayerInterface, type Map as MLMap } from 'maplibre-gl';
+import maplibregl, { type CustomLayerInterface, type Map as MLMap, type CustomRenderMethodInput } from 'maplibre-gl';
 import { toLocalMetres, type LonLat } from '@/domain/geometry/polygon';
 import type { Rect } from '@/features/studio/layout';
 import { accessColor, PARAPET_HEIGHT_M, PLANT_HEIGHT_M, type AccessGrid, type DimensionLine } from './siteDesign';
@@ -438,7 +438,7 @@ export class SiteLayer implements CustomLayerInterface {
       .catch(() => this.onModelError?.(e.spec.id));
   }
 
-  render(_gl: WebGLRenderingContext | WebGL2RenderingContext, matrix: ArrayLike<number>) {
+  render(_gl: WebGLRenderingContext | WebGL2RenderingContext, { defaultProjectionData: { mainMatrix: matrix } }: CustomRenderMethodInput) {
     const r = this.renderer;
     const map = this.map;
     if (!r || !map || map.getZoom() < SITE_MIN_ZOOM) return;

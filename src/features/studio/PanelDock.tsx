@@ -10,6 +10,7 @@ import { useFormat } from '@/i18n';
 import { capacityKwp, panelGaps, panelSize, sameLayout } from './layout';
 import { checkLayout, panelAccess, SHADED_BELOW } from './placement';
 import { PANEL_DRAG_TYPE } from './pick';
+import { useSession } from '@/stores/session';
 import { useDesigns } from './designs';
 import { useStudio } from './studioStore';
 
@@ -31,6 +32,14 @@ export function PanelDock({ model, projectId, freeSpots, capex, specYield }: { m
   const [open, setOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 640);
   const [guide, setGuide] = useState(() => { try { return localStorage.getItem(GUIDE_KEY) !== '1'; } catch { return true; } });
   const [saved, setSaved] = useState<string | null>(null);
+  // The guided tour explains these tools itself: never show both guides at once,
+  // and don't repeat the first-use popup after the tour has walked through them.
+  const tourActive = useSession((s) => s.tourActive);
+  useEffect(() => {
+    if (!tourActive) return;
+    setGuide(false);
+    try { localStorage.setItem(GUIDE_KEY, '1'); } catch { /* private mode */ }
+  }, [tourActive]);
   useEffect(() => { if (!saved) return; const t = setTimeout(() => setSaved(null), 2600); return () => clearTimeout(t); }, [saved]);
   const layout = st.layout;
   const mine = useMemo(() => designs.filter((d) => d.projectId === projectId), [designs, projectId]);
@@ -49,7 +58,7 @@ export function PanelDock({ model, projectId, freeSpots, capex, specYield }: { m
 
   return (
     <>
-      {guide && (
+      {guide && !tourActive && (
         <div className="solar-guide" role="dialog" aria-label="How to design the roof">
           <div className="solar-guide-head">
             <b>Design your solar roof</b>
@@ -69,7 +78,7 @@ export function PanelDock({ model, projectId, freeSpots, capex, specYield }: { m
       <div className="solar-dock-stack">
       {/* Selection: what you can do with the picked panels */}
       {st.selection.length > 0 && !st.placeMode && (
-        <div className="solar-float-sel" role="toolbar" aria-label="Selected panels">
+        <div className="solar-float-sel" role="toolbar" aria-label="Selected panels" data-tour="studio-selection">
           <SelectionDetails model={model} capex={capex} specYield={specYield} />
           <div className="solar-float-sel-btns">
           <button type="button" onClick={() => st.rotateSelected()} title="Rotate (R)"><RotateCw size={15} /> Rotate</button>
@@ -80,7 +89,7 @@ export function PanelDock({ model, projectId, freeSpots, capex, specYield }: { m
       )}
 
       {open ? (
-        <div className="solar-dock" aria-label="Add solar panels">
+        <div className="solar-dock" aria-label="Add solar panels" data-tour="studio-dock">
           <div className="solar-dock-head">
             <b>{st.placeMode ? 'Now click the roof' : 'Add solar panels'}</b>
             <button type="button" aria-label="Show the guide" title="How it works" onClick={() => setGuide(true)}><CircleHelp size={15} /></button>
@@ -131,7 +140,7 @@ export function PanelDock({ model, projectId, freeSpots, capex, specYield }: { m
           {!saved && st.placeMode && <p className="solar-dock-note"><MousePointerClick size={13} /> Click again on the card or press Esc to stop.</p>}
         </div>
       ) : (
-        <button type="button" className="solar-dock-pill" onClick={() => setOpen(true)}><Plus size={15} /> Add panels</button>
+        <button type="button" className="solar-dock-pill" data-tour="studio-dock-pill" onClick={() => setOpen(true)}><Plus size={15} /> Add panels</button>
       )}
       </div>
     </>
