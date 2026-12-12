@@ -1,8 +1,619 @@
+/**
+ * Energy Monitor Page (§6.10, FR-081–086, FR-094, FR-095):
+ * - Root container includes `data-tour="monitor"` for GuidedTour.tsx.
+ * - Works on both `/app/monitor` and `/app/projects/:projectId/monitor`.
+ * - Role guard against `REGIONAL` (aggregate-only analyst).
+ * - Uninstalled projects (e.g. PROJ-A) display an honest "System not yet installed"
+ *   card with a prominent "Open installed system (PROJ-C)" button.
+ * - Installed/simulated-installed project (`PROJ-C`) shows immutable baseline
+ *   SNAP-C-001, adapter & sync status bar, separate Baseline vs Weather-Adjusted
+ *   vs Actual charts & tables, Diagnosis Inbox, Asset & Lifecycle Timeline,
+ *   Observation Import Modal, and Alert Settings Dialog.
+ */
+import { useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  Activity,
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  ClipboardList,
+  Lock,
+  RefreshCw,
+  SlidersHorizontal,
+  Upload,
+  WifiOff,
+} from 'lucide-react';
+import { DEFAULT_MONITORING_SETTINGS } from '@/domain/monitoring/calculations';
+import { useP04Monitoring } from '@/stores/p04Monitoring';
+import { useProjects } from '@/stores/projects';
+import { useSession } from '@/stores/session';
 import { Page } from '@/components/layout/Page';
-import { useT } from '@/i18n';
+import { ProjectContextHeader } from '@/components/p04/ProjectContextHeader';
+import { ChartWithTable } from '@/components/p04/ChartWithTable';
+import { SimulationBanner } from '@/components/evidence/SimulationBanner';
+import { EvidenceBadge } from '@/components/evidence/EvidenceBadge';
+import { UnauthorisedState } from '@/components/feedback/States';
+import { Badge } from '@/components/ui/Badge';
+import { Button, ButtonLink } from '@/components/ui/Button';
+import { Tabs } from '@/components/ui/Tabs';
+import { ObservationImportModal } from './ObservationImportModal';
+import { AssetAndEventTimeline } from './AssetAndEventTimeline';
+import { AlertSettingsDialog } from './AlertSettingsDialog';
 
-/** Energy Monitor: production and usage monitoring. Build the page content inside <Page>. */
+type MonitorTab = 'overview' | 'inbox' | 'assets';
+
+const NUM = new Intl.NumberFormat('en-MY', { maximumFractionDigits: 2 });
+
+function fmtKwh(v: number | null | undefined): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return 'N/A';
+  return NUM.format(v);
+}
+
+function fmtPct(v: number | null | undefined): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return 'N/A';
+  return `${v > 0 ? '+' : ''}${v.toFixed(2)}%`;
+}
+
 export default function EnergyMonitorPage() {
-  const t = useT();
-  return <Page title={t('nav.monitor')} />;
+  const navigate = useNavigate();
+  const { projectId: routeProjectId } = useParams<{ projectId?: string }>();
+  const role = useSession((s) => s.role);
+  const activeProjectId = useProjects((s) => s.activeProjectId);
+
+  const baseline = useP04Monitoring((s) => s.baselineSnapshot);
+  const observations = useP04Monitoring((s) => s.observations);
+  const triggerSummary = useP04Monitoring((s) => s.triggerSummary);
+  const diagnosisEvents = useP04Monitoring((s) => s.diagnosisEvents);
+  const revisionReviews = useP04Monitoring((s) => s.revisionReviews);
+  const adapterStatus = useP04Monitoring((s) => s.adapterStatus);
+  const policyStaleNotice = useP04Monitoring((s) => s.policyStaleNotice);
+  const settings = useP04Monitoring((s) => s.settingsByProject['PROJ-C'] ?? DEFAULT_MONITORING_SETTINGS);
+  const simulateAdapterFailure = useP04Monitoring((s) => s.simulateAdapterFailure);
+  const retryAdapterSync = useP04Monitoring((s) => s.retryAdapterSync);
+  const excludeObservation = useP04Monitoring((s) => s.excludeObservation);
+
+  const [tab, setTab] = useState<MonitorTab>('overview');
+  const [importOpen, setImportOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [excludingId, setExcludingId] = useState<string | null>(null);
+  const [excludeReason, setExcludeReason] = useState('');
+
+  // Resolve projectId: route param > activeProjectId > PROJ-C
+  const resolvedProjectId = routeProjectId ?? activeProjectId ?? 'PROJ-C';
+  const isInstalledProject = resolvedProjectId === 'PROJ-C';
+
+  // Role guard against REGIONAL
+  if (role === 'REGIONAL') {
+    return (
+      <Page title="Energy Monitor">
+        <div data-tour="monitor">
+          <UnauthorisedState
+            action={
+              <ButtonLink to="/app/reports" variant="primary">
+                Open Regional Aggregate Reports
+              </ButtonLink>
+            }
+          />
+        </div>
+      </Page>
+    );
+  }
+
+  // Honest uninstalled state for PROJ-A, PROJ-B, or user-created drafts
+  if (!isInstalledProject) {
+    return (
+      <Page title="Energy Monitor">
+        <div data-tour="monitor" className="space-y-5">
+          <ProjectContextHeader
+            projectId={resolvedProjectId}
+            projectName={resolvedProjectId === 'PROJ-A' ? 'Factory 01 — Kulai' : resolvedProjectId === 'PROJ-B' ? 'Future Industrial Plot — Senai' : `Project ${resolvedProjectId}`}
+            scenarioId={resolvedProjectId === 'PROJ-A' ? 'P-LOAN' : 'DRAFT'}
+            scenarioRevision={1}
+            scenarioStatus="DRAFT"
+            role={role}
+          />
+
+          <SimulationBanner kind="conditional">
+            <strong>Post-installation monitoring requires a commissioned system:</strong> {resolvedProjectId} is currently in pre-installation planning/adoption and has no commissioned PV array or operational generation baseline yet.
+          </SimulationBanner>
+
+          <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="max-w-2xl space-y-2">
+                <Badge tone="warning">System not yet installed</Badge>
+                <h2 className="text-lg font-semibold text-ink">
+                  {resolvedProjectId} has no installed solar assets to monitor yet
+                </h2>
+                <p className="text-sm text-muted">
+                  Continuous prediction-vs-actual monitoring, weather-adjusted residual diagnosis, and expansion reviews activate only after commissioning evidence locks an approved baseline snapshot.
+                </p>
+                <p className="text-xs text-muted">
+                  To explore how MaiCoalJiakSun compares an immutable baseline against weather-adjusted expectations and actual generation, open the simulated installed reference project (<strong>PROJ-C</strong>, 200 kWp commissioned 2027-01-01).
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="primary"
+                  icon={<ArrowRight size={15} />}
+                  onClick={() => navigate('/app/projects/PROJ-C/monitor')}
+                >
+                  Open installed system (PROJ-C)
+                </Button>
+                <ButtonLink to={`/app/projects/${resolvedProjectId}/adoption`} variant="secondary">
+                  View Adoption Roadmap
+                </ButtonLink>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Page>
+    );
+  }
+
+  const activeObs = useMemo(
+    () =>
+      observations
+        .slice()
+        .sort((a, b) => a.periodStart.localeCompare(b.periodStart)),
+    [observations],
+  );
+
+  const triggerByObsId = useMemo(
+    () => new Map(triggerSummary.items.map((item) => [item.observationId, item])),
+    [triggerSummary.items],
+  );
+
+  const chartCategories = activeObs.map((o) => `${o.id} (${o.periodStart.slice(0, 7)})`);
+  const generationSeries = [
+    {
+      id: 'baseline',
+      label: 'Original Baseline',
+      color: '#64748b',
+      values: activeObs.map((o) => o.baselineKwh),
+    },
+    {
+      id: 'weather-adjusted',
+      label: 'Weather-Adjusted Expectation',
+      color: '#0284c7',
+      values: activeObs.map((o) => o.weatherAdjustedKwh),
+    },
+    {
+      id: 'actual',
+      label: 'Actual Generation',
+      color: '#16a34a',
+      values: activeObs.map((o) => o.actualKwh),
+    },
+  ];
+
+  const weatherDemandSeries = [
+    {
+      id: 'weather-factor-pct',
+      label: 'Weather-Adjusted / Baseline (%)',
+      color: '#0f766e',
+      values: activeObs.map((o) =>
+        o.baselineKwh && o.weatherAdjustedKwh ? Math.round((o.weatherAdjustedKwh / o.baselineKwh) * 1000) / 10 : null,
+      ),
+    },
+    {
+      id: 'coverage-pct',
+      label: 'Data Coverage (%)',
+      color: '#d97706',
+      values: activeObs.map((o) => o.coveragePct),
+      dashed: true,
+    },
+  ];
+
+  const isAdapterDown = adapterStatus.status === 'UNAVAILABLE' || adapterStatus.status === 'STALE';
+
+  return (
+    <Page title="Energy Monitor">
+      <div data-tour="monitor" className="space-y-5">
+        <ProjectContextHeader
+          projectId="PROJ-C"
+          projectName="Installed Reference Site — Johor (Simulated)"
+          scenarioId={baseline.scenarioId}
+          scenarioRevision={baseline.revision}
+          scenarioStatus="INSTALLED_SIMULATED"
+          role={role}
+          staleNotice={policyStaleNotice?.message}
+          dataAsOf="2027-07-01 (simulated)"
+        />
+
+        {/* Prominent SimulationBanner */}
+        <SimulationBanner
+          kind="demo"
+          action={
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <Button size="sm" variant="secondary" icon={<Upload size={14} />} onClick={() => setImportOpen(true)}>
+                Import observations
+              </Button>
+              <Button size="sm" variant="secondary" icon={<SlidersHorizontal size={14} />} onClick={() => setSettingsOpen(true)}>
+                Alert settings (v{settings.version})
+              </Button>
+            </div>
+          }
+        >
+          <strong>SIMULATED_INSTALLED · Synthetic Monthly Demo Data:</strong> PROJ-C uses simulated future operational history (Mar–Jun 2027) and is <strong>not live monitoring</strong>. No real inverter, utility SCADA, or live weather API is connected.
+        </SimulationBanner>
+
+        {/* Locked Immutable Baseline Card + Adapter & Sync Status Bar */}
+        <div className="grid gap-4 lg:grid-cols-3">
+          {/* Immutable Baseline SNAP-C-001 (FR-082) */}
+          <div className="rounded-xl border border-border bg-surface p-4 lg:col-span-2">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone="dark" icon={<Lock size={11} />}>
+                    Locked Immutable Baseline
+                  </Badge>
+                  <Badge tone="sim">{baseline.id}</Badge>
+                  <EvidenceBadge
+                    evidence={{
+                      quality: 'ASSUMED',
+                      origin: 'DEMO',
+                      sourceLabel: 'Immutable approved baseline snapshot (SNAP-C-001) — never overwritten by observations or revisions.',
+                      date: baseline.commissioningDate,
+                      limitations: ['Specific yield assumed at 1,350 kWh/kWp/yr; recalibration requires offline validation.'],
+                    }}
+                  />
+                </div>
+                <h2 className="mt-2 text-base font-semibold text-ink">{baseline.name}</h2>
+              </div>
+              <span className="text-xs text-muted">Commissioned: <strong className="text-ink">{baseline.commissioningDate}</strong></span>
+            </div>
+
+            <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-lg border border-border bg-surface-sunken/60 p-2.5">
+                <dt className="text-[11px] text-muted">Installed DC / AC</dt>
+                <dd className="mt-0.5 text-sm font-semibold tabular-nums text-ink">
+                  {baseline.installedCapacityKwp} kWp / {baseline.acCapacityKw} kWac
+                </dd>
+              </div>
+              <div className="rounded-lg border border-border bg-surface-sunken/60 p-2.5">
+                <dt className="text-[11px] text-muted">Expected Generation</dt>
+                <dd className="mt-0.5 text-sm font-semibold tabular-nums text-ink">
+                  {fmtKwh(baseline.annualExpectedGenerationKwh)} kWh/yr
+                </dd>
+              </div>
+              <div className="rounded-lg border border-border bg-surface-sunken/60 p-2.5">
+                <dt className="text-[11px] text-muted">Baseline Demand</dt>
+                <dd className="mt-0.5 text-sm font-semibold tabular-nums text-ink">
+                  {fmtKwh(baseline.annualDemandKwh)} kWh/yr
+                </dd>
+              </div>
+              <div className="rounded-lg border border-border bg-surface-sunken/60 p-2.5">
+                <dt className="text-[11px] text-muted">Persistent Alert</dt>
+                <dd className="mt-0.5">
+                  {triggerSummary.persistentAlertActive ? (
+                    <Badge tone="danger" icon={<AlertTriangle size={11} />}>
+                      Active ({triggerSummary.persistentObservationIds.length})
+                    </Badge>
+                  ) : (
+                    <Badge tone="success" icon={<CheckCircle2 size={11} />}>
+                      None active
+                    </Badge>
+                  )}
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          {/* Adapter & Sync Status Bar (FR-095) */}
+          <div className="flex flex-col justify-between rounded-xl border border-border bg-surface p-4">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
+                  {isAdapterDown ? <WifiOff size={14} className="text-danger" /> : <Activity size={14} className="text-accent-strong" />}
+                  Telemetry Adapter Status
+                </span>
+                <Badge tone={isAdapterDown ? 'danger' : 'sim'}>
+                  {adapterStatus.status.replace(/_/g, ' ')}
+                </Badge>
+              </div>
+              <p className="mt-1.5 text-xs font-medium text-ink">{adapterStatus.adapterName}</p>
+              <p className="mt-1 text-[11px] text-muted">
+                Last sync: <span className="font-medium text-ink">{adapterStatus.lastSyncAt ?? 'Never'}</span>
+              </p>
+              <p className="mt-1.5 text-[11px] text-muted">{adapterStatus.note}</p>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              {isAdapterDown ? (
+                <Button size="sm" variant="primary" icon={<RefreshCw size={13} />} onClick={retryAdapterSync}>
+                  Retry sync
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<WifiOff size={13} />}
+                  onClick={() =>
+                    simulateAdapterFailure('Simulated inverter CSV gateway timeout / stale weather feed')
+                  }
+                >
+                  Simulate adapter failure / stale state
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Navigation Tabs */}
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          label="Energy Monitor sections"
+          tabs={[
+            { value: 'overview', label: 'Performance & Deviations', count: activeObs.length },
+            { value: 'inbox', label: 'Diagnosis & Revision Inbox', count: diagnosisEvents.length + revisionReviews.length },
+            { value: 'assets', label: 'Assets & Lifecycle Timeline' },
+          ]}
+        />
+
+        {/* TAB 1: Performance & Deviations */}
+        {tab === 'overview' && (
+          <div className="space-y-6">
+            {/* Separate Baseline vs Weather-Adjusted vs Actual Chart (FR-083, FR-084) */}
+            <ChartWithTable
+              title="Original Baseline vs Weather-Adjusted Expectation vs Actual Generation"
+              subtitle="Reported separately so weather variation is never conflated with equipment fault or model drift (FR-083, FR-084)."
+              unit="kWh"
+              categories={chartCategories}
+              series={generationSeries}
+              kind="bar"
+            />
+
+            {/* Canonical Deviation & Trigger Table */}
+            <div className="rounded-xl border border-border bg-surface p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-ink">Monthly Observation &amp; Residual Breakdown</h3>
+                  <p className="text-xs text-muted">
+                    Coverage gate: &ge; {settings.coverageThresholdPct}% · Monthly residual alarm: &le; {settings.weatherAdjustedAlarmPct}% for {settings.consecutivePeriodsForPersistentAlert} consecutive periods.
+                  </p>
+                </div>
+                <Badge tone="neutral">Calc: {triggerSummary.calculationVersion}</Badge>
+              </div>
+
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border bg-surface-sunken text-muted">
+                      <th className="px-2.5 py-2 font-medium">Observation</th>
+                      <th className="px-2.5 py-2 text-right font-medium">Baseline (kWh)</th>
+                      <th className="px-2.5 py-2 text-right font-medium">Weather-Adj (kWh)</th>
+                      <th className="px-2.5 py-2 text-right font-medium">Actual (kWh)</th>
+                      <th className="px-2.5 py-2 text-right font-medium">Baseline Dev</th>
+                      <th className="px-2.5 py-2 text-right font-medium">Weather-Adj Dev</th>
+                      <th className="px-2.5 py-2 text-right font-medium">Coverage</th>
+                      <th className="px-2.5 py-2 font-medium">Trigger Action</th>
+                      <th className="px-2.5 py-2 text-right font-medium">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activeObs.map((obs) => {
+                      const trig = triggerByObsId.get(obs.id);
+                      const baseDev = trig ? trig.deviation.baselineDeviationPct : obs.baselineDeviationPct;
+                      const adjDev = trig ? trig.deviation.adjustedDeviationPct : obs.adjustedDeviationPct;
+                      const actionLabel = obs.excluded ? 'EXCLUDED' : trig?.action ?? obs.decision;
+                      const actionTone =
+                        obs.excluded
+                          ? 'neutral'
+                          : actionLabel === 'IMMEDIATE_SAFETY_INSPECTION' || actionLabel === 'INSPECT_DEVICE_AND_VALIDATE_MODEL'
+                            ? 'danger'
+                            : actionLabel === 'REQUEST_MORE_DATA' || actionLabel === 'INSPECT_IF_PERSISTENT'
+                              ? 'warning'
+                              : 'success';
+
+                      return (
+                        <tr key={obs.id} className="border-b border-border/60 last:border-b-0">
+                          <td className="px-2.5 py-2">
+                            <div className="font-semibold text-ink">{obs.id}</div>
+                            <div className="text-[11px] text-muted">{obs.periodStart.slice(0, 7)} · {obs.source}</div>
+                            {obs.excluded && obs.exclusionReason && (
+                              <div className="text-[11px] text-warning">Excluded: {obs.exclusionReason}</div>
+                            )}
+                          </td>
+                          <td className="px-2.5 py-2 text-right tabular-nums">{fmtKwh(obs.baselineKwh)}</td>
+                          <td className="px-2.5 py-2 text-right tabular-nums">{fmtKwh(obs.weatherAdjustedKwh)}</td>
+                          <td className="px-2.5 py-2 text-right tabular-nums">{fmtKwh(obs.actualKwh)}</td>
+                          <td className="px-2.5 py-2 text-right tabular-nums font-medium">{fmtPct(baseDev)}</td>
+                          <td className="px-2.5 py-2 text-right tabular-nums font-semibold">
+                            {adjDev === null ? <span className="text-muted">N/A</span> : fmtPct(adjDev)}
+                          </td>
+                          <td className="px-2.5 py-2 text-right tabular-nums">
+                            <Badge tone={obs.coveragePct < settings.coverageThresholdPct ? 'warning' : 'neutral'}>
+                              {obs.coveragePct}%
+                            </Badge>
+                          </td>
+                          <td className="px-2.5 py-2">
+                            <Badge tone={actionTone}>{actionLabel.replace(/_/g, ' ')}</Badge>
+                          </td>
+                          <td className="px-2.5 py-2 text-right">
+                            <div className="flex justify-end gap-1.5">
+                              {!obs.excluded && (
+                                <Link
+                                  to={`/app/projects/PROJ-C/monitor/review/DIAG-${obs.id}`}
+                                  className="rounded-md border border-border-strong bg-surface px-2 py-1 text-[11px] font-medium text-ink hover:bg-surface-sunken"
+                                >
+                                  Review
+                                </Link>
+                              )}
+                              {!obs.excluded && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setExcludingId(obs.id);
+                                    setExcludeReason('');
+                                  }}
+                                  className="rounded-md px-1.5 py-1 text-[11px] text-muted hover:bg-surface-sunken hover:text-ink"
+                                >
+                                  Exclude
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {excludingId && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning-soft p-2.5 text-xs">
+                  <span className="font-semibold text-ink">Exclude {excludingId} with reason:</span>
+                  <input
+                    type="text"
+                    value={excludeReason}
+                    onChange={(e) => setExcludeReason(e.target.value)}
+                    placeholder="Reason for exclusion..."
+                    className="min-w-[220px] flex-1 rounded-md border border-border-strong bg-surface px-2 py-1 text-xs text-ink"
+                  />
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      if (excludeReason.trim()) {
+                        excludeObservation(excludingId, excludeReason.trim());
+                        setExcludingId(null);
+                        setExcludeReason('');
+                      }
+                    }}
+                  >
+                    Confirm exclude
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setExcludingId(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {/* Weather & Coverage Context Chart */}
+            <ChartWithTable
+              title="Weather Factor & Telemetry Coverage Profile"
+              subtitle="Weather-adjusted expectation as % of original baseline alongside sample coverage % (below 90% withholds deviation)."
+              unit="%"
+              categories={chartCategories}
+              series={weatherDemandSeries}
+              kind="line"
+              height={210}
+            />
+
+            {/* Diagnosis & Revision Inbox Summary */}
+            <DiagnosisInboxSection diagnosisEvents={diagnosisEvents} revisionReviews={revisionReviews} />
+          </div>
+        )}
+
+        {/* TAB 2: Diagnosis & Revision Inbox */}
+        {tab === 'inbox' && (
+          <DiagnosisInboxSection diagnosisEvents={diagnosisEvents} revisionReviews={revisionReviews} />
+        )}
+
+        {/* TAB 3: Assets & Lifecycle Timeline */}
+        {tab === 'assets' && <AssetAndEventTimeline projectId="PROJ-C" />}
+
+        <ObservationImportModal open={importOpen} onClose={() => setImportOpen(false)} />
+        <AlertSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} projectId="PROJ-C" />
+      </div>
+    </Page>
+  );
+}
+
+function DiagnosisInboxSection({
+  diagnosisEvents,
+  revisionReviews,
+}: {
+  diagnosisEvents: ReturnType<typeof useP04Monitoring.getState>['diagnosisEvents'];
+  revisionReviews: ReturnType<typeof useP04Monitoring.getState>['revisionReviews'];
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-surface p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
+            <ClipboardList size={15} className="text-accent-strong" />
+            Diagnosis &amp; Revision Review Inbox
+          </h3>
+          <p className="text-xs text-muted">
+            Open any diagnosis event or the 2028 demand-growth revision (REV-C-002) to inspect evidence-ranked causes, stress tests, non-expansion alternatives, and human review actions.
+          </p>
+        </div>
+        <Badge tone="info">{diagnosisEvents.length + revisionReviews.length} items</Badge>
+      </div>
+
+      <div className="mt-3 space-y-2.5">
+        {/* Revision Reviews (REV-C-002) */}
+        {revisionReviews.map((rev) => (
+          <div
+            key={rev.id}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent-strong/30 bg-accent-soft/30 p-3.5 text-xs"
+          >
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge tone="accent">{rev.id}</Badge>
+                <Badge tone="info">2028 Demand Growth (+25% to 1.5 GWh)</Badge>
+                <Badge tone={rev.status === 'APPROVED_DEMO' ? 'success' : rev.status === 'DECLINED' ? 'danger' : 'warning'}>
+                  {rev.status.replace(/_/g, ' ')}
+                </Badge>
+              </div>
+              <p className="font-semibold text-ink">
+                Proposed +{rev.proposedAdditionalKwp} kWp expansion review (Installed stays {rev.actualInstalledKwp} kWp until commissioning)
+              </p>
+              <p className="text-muted">
+                Incremental CAPEX: RM {NUM.format(rev.incrementalCapexRm)} · Net benefit: RM {NUM.format(rev.incrementalAnnualNetRm)}/yr · Simple payback: {rev.incrementalPaybackYears ? `${rev.incrementalPaybackYears.toFixed(2)} yrs` : 'N/A'} · Parent: {rev.parentSnapshotId}
+              </p>
+            </div>
+            <ButtonLink to={`/app/projects/PROJ-C/monitor/review/${rev.id}`} size="sm" variant="primary" icon={<ArrowRight size={13} />}>
+              Review {rev.id}
+            </ButtonLink>
+          </div>
+        ))}
+
+        {/* Diagnosis Events (DIAG-OBS-*) */}
+        {diagnosisEvents.map((diag) => {
+          const topCause = diag.candidateCauses[0];
+          const tone =
+            diag.persistentTriggerMet
+              ? 'danger'
+              : diag.insufficientEvidence
+                ? 'warning'
+                : diag.status === 'SNOOZED'
+                  ? 'neutral'
+                  : 'info';
+          return (
+            <div
+              key={diag.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3 text-xs"
+            >
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge tone={tone}>{diag.id}</Badge>
+                  <Badge tone="neutral">{diag.periodLabel}</Badge>
+                  <Badge tone="neutral">Status: {diag.status}</Badge>
+                  {diag.persistentTriggerMet && <Badge tone="danger">Persistent trigger met</Badge>}
+                  {diag.insufficientEvidence && <Badge tone="warning">Insufficient coverage ({diag.coveragePct}%)</Badge>}
+                  {diag.calibrationRequested && <Badge tone="sim">Calibration requested</Badge>}
+                </div>
+                <p className="font-medium text-ink">
+                  Baseline dev: {fmtPct(diag.baselineDeviationPct)} · Weather-adjusted residual: <strong>{fmtPct(diag.adjustedDeviationPct)}</strong>
+                  {topCause ? ` · Top hypothesis: ${topCause.label}` : ''}
+                </p>
+                {diag.snoozeReason && (
+                  <p className="text-[11px] text-muted">
+                    Snoozed: {diag.snoozeReason} {diag.snoozedUntil ? `(until ${diag.snoozedUntil})` : ''}
+                  </p>
+                )}
+              </div>
+              <ButtonLink to={`/app/projects/PROJ-C/monitor/review/${diag.id}`} size="sm" variant="secondary" icon={<ArrowRight size={13} />}>
+                Open diagnosis
+              </ButtonLink>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
