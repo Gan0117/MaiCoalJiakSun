@@ -202,6 +202,7 @@ export function FactorySummary({
           </Button>
         ) : (
           <Button
+            data-tour="open-studio"
             variant={factory.studio === 'INTERACTIVE' ? 'primary' : 'secondary'}
             icon={<Box size={15} />}
             disabled={factory.studio === 'UNAVAILABLE'}

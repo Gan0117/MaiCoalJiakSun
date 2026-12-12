@@ -17,7 +17,7 @@ interface Props {
 /** Bottom-left map source picker plus view tools. Only configured sources can be selected. */
 export function BasemapControl({ current, offline, multiSelect, measuring, onChange, onLayers, onMultiSelect, onMeasure }: Props) {
   return (
-    <div className="solar-basemap-control" role="toolbar" aria-label="Map display">
+    <div className="solar-basemap-control" role="toolbar" aria-label="Map display" data-tour="map-source">
       <Menu
         label="Map source"
         align="start"

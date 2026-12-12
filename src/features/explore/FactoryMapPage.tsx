@@ -44,6 +44,8 @@ import { Dialog } from '@/components/ui/Dialog';
 import { SegmentedControl, TextInput } from '@/components/ui/Field';
 import { cn } from '@/components/ui/cn';
 import { useT } from '@/i18n';
+import { useSession } from '@/stores/session';
+import { TOUR_STEPS } from '@/components/layout/GuidedTour';
 import { MAP_DEFAULTS, MAP_FEATURES, type MapFeature } from './data/mapFeatures';
 import { siteDesignFor } from './data/siteDesign';
 import { BasemapControl } from './map/BasemapControl';
@@ -136,7 +138,18 @@ export default function FactoryMapPage() {
   const [createFrom, setCreateFrom] = useState<DrawnSite | null>(null);
   const [panelOpen, setPanelOpen] = useState(true);
   const [mapTab, setMapTab] = useState<'factories' | 'layers'>('factories');
-  const showPanel = panelOpen;
+  const tourActive = useSession((s) => s.tourActive);
+  const showPanel = panelOpen || tourActive;
+  // Guided tour on a phone: the factory summary at the bottom would leave no
+  // room for the tour card, so hide it on the steps that are not about it.
+  const tourStep = useSession((s) => s.tourStep);
+  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
+  useEffect(() => {
+    const onResize = () => setPhone(window.innerWidth < 768);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  const tourHidesSummary = tourActive && phone && ![TOUR_STEPS[tourStep]?.target ?? []].flat().includes('[data-tour="open-studio"]');
 
   const byId = useMemo(() => new Map(all.map((x) => [x.id, x])), [all]);
   const filter = gis.factoryFilter;
@@ -464,10 +477,10 @@ export default function FactoryMapPage() {
                 <PanelLeftClose size={16} />
               </button>
               <div className="solar-panel-tabs" role="tablist" aria-label="Map panel sections">
-                <button type="button" role="tab" aria-selected={mapTab === 'factories'} onClick={() => setMapTab('factories')}>
+                <button type="button" role="tab" data-tour="tab-factories" aria-selected={mapTab === 'factories'} onClick={() => setMapTab('factories')}>
                   Factories
                 </button>
-                <button type="button" role="tab" aria-selected={mapTab === 'layers'} onClick={() => setMapTab('layers')}>
+                <button type="button" role="tab" data-tour="tab-layers" aria-selected={mapTab === 'layers'} onClick={() => setMapTab('layers')}>
                   Map layers
                 </button>
               </div>
@@ -514,7 +527,7 @@ export default function FactoryMapPage() {
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto">
-              <section aria-label="Factories" className={cn('border-b border-border p-2', mapTab !== 'factories' && 'hidden')}>
+              <section aria-label="Factories" data-tour="factory-list" className={cn('border-b border-border p-2', mapTab !== 'factories' && 'hidden')}>
                 <div className="flex items-center justify-between px-1.5 pb-1.5">
                   <span className="text-[12px] text-muted" role="status" aria-live="polite">
                     {matching.length} of {factories.length} factories
@@ -584,7 +597,7 @@ export default function FactoryMapPage() {
               </section>
 
               {/* Analytical layers (independent from style) */}
-              <section aria-label="Map layers" className={cn('solar-layers', mapTab !== 'layers' && 'hidden')}>
+              <section aria-label="Map layers" data-tour="layers" className={cn('solar-layers', mapTab !== 'layers' && 'hidden')}>
                 <ul className="px-2 py-1.5">
                   {LAYER_META.filter((l) => !l.disabled).map((l) => (
                     <li key={l.id}>
@@ -685,7 +698,7 @@ export default function FactoryMapPage() {
           )}
 
           {/* Right panel */}
-          {rightPanel && (
+          {rightPanel && !tourHidesSummary && (
             <div className="solar-map-inspector absolute bottom-0 right-0 top-0 z-10 max-w-[calc(100%-24px)] max-md:inset-x-3 max-md:bottom-28 max-md:top-auto max-md:h-[40%] max-md:w-auto">
               {adding ? (
                 <AddFactoryPanel
