@@ -302,7 +302,8 @@ export class EnvLayer implements CustomLayerInterface {
           // Nearest suitable plot in the factory's first view, on any side of it: first one fronting
           // a road, else one reached by a short driveway, else (no street near the open land) an
           // on-site plot beside the factory. Always laid out parallel to the nearest street.
-          placing: for (const frontage of [16, 45, 250]) for (let k = 0; k < 1200; k++) {
+          // If nothing fits, try again a little closer to homes (each factory still gets every facility).
+          placing: for (const relax of [1, 0.4]) for (const frontage of [16, 45, 250]) for (let k = 0; k < 1200; k++) {
             const ang = k * 2.39996, r = 58 + Math.sqrt(k) * 5.5; // clear of the factory model, which hides what is just behind it
             const x = fx + Math.cos(ang) * r, z = fz + Math.sin(ang) * r;
             if (!inFactoryView(x - fx, fz - z) || inFactoryYard(lonLat(x, z))) continue;
@@ -316,7 +317,7 @@ export class EnvLayer implements CustomLayerInterface {
             if (corners.some(([cx, cz]) => network.at(cx, cz, 1) || inFactoryYard(lonLat(cx, cz)))) continue;
             if (kept.hits(footprint(spot, 1.5))) continue;
             const clear = CLEAR_OF_HOMES_M[kind];
-            if (clear && homeWithin(x, z, clear + Math.hypot(size[0], size[2]) / 2)) continue;
+            if (clear && homeWithin(x, z, clear * relax + Math.hypot(size[0], size[2]) / 2)) continue;
             placements.push({ kind, x, z, rot, scale: 1, size: [...size], hi: true });
             kept.add(footprint(spot, 6)); // a little yard round each one
             if (kind === 'bDormitory') homes.push(placements[placements.length - 1]);
