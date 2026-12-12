@@ -153,6 +153,7 @@ export default function RoofPlan({ model: m, hideProposed = false, showSun = fal
                 strokeWidth={selected.has(p.id) ? 0.14 : 0.06}
                 className={placeMode ? undefined : 'cursor-grab active:cursor-grabbing'}
                 onPointerDown={(e) => onPanelDown(e, p.id)}
+                onDoubleClick={() => useStudio.getState().selectBlockOf(p.id)}
               />
             );
           })}
@@ -163,11 +164,11 @@ export default function RoofPlan({ model: m, hideProposed = false, showSun = fal
         <rect key={k} x={x0 - 0.3} y={z0 - 0.3} width={x1 - x0 + 0.6} height={z1 - z0 + 0.6} fill="none" stroke="#d97706" strokeWidth={0.2} strokeDasharray="1 0.6" pointerEvents="none" />
       ))}
       {/* panel about to be placed */}
-      {ghost && (() => {
-        const [x0, z0, x1, z1] = panelRect(m, ghost);
-        const tone = ghost.reason ? '#e5484d' : ghost.access < SHADED_BELOW ? '#f0a020' : '#2fbf71';
-        return <rect x={x0} y={z0} width={x1 - x0} height={z1 - z0} fill={tone} fillOpacity={0.65} stroke={tone} strokeWidth={0.12} pointerEvents="none" />;
-      })()}
+      {ghost?.cells.map((c, i) => {
+        const [x0, z0, x1, z1] = panelRect(m, { x: c.x, z: c.z, rot: ghost.rot });
+        const tone = c.blocked ? '#e5484d' : c.access < SHADED_BELOW ? '#f0a020' : '#2fbf71';
+        return <rect key={i} x={x0} y={z0} width={x1 - x0} height={z1 - z0} fill={tone} fillOpacity={0.65} stroke={tone} strokeWidth={0.12} pointerEvents="none" />;
+      })}
       {/* dimensions + north arrow */}
       <g fontSize={1.4} fill="#475467">
         <text x={m.width / 2} y={m.depth + 2.6} textAnchor="middle">
@@ -180,7 +181,7 @@ export default function RoofPlan({ model: m, hideProposed = false, showSun = fal
           N ↑
         </text>
         <text x={0} y={m.depth + 6}>
-          {shown ? `${shown.panels.length} separate panels · click to select, Shift to add, drag to move` : 'Original factory: no proposed panels'}
+          {shown ? `${shown.panels.length} modules · click to select, double-click for the whole table, Shift to add, drag to move` : 'Original factory: no proposed panels'}
         </text>
         <text x={0} y={m.depth + 8.5} fill="#98a2b3" fontSize={1.1}>
           Front office annex (south, outside the 64 × 50 m canonical footprint) is not shown.

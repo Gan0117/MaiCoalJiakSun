@@ -226,17 +226,23 @@ function GhostPanel({ m }: { m: SceneModel }) {
   const [sx, sz] = panelSize(m, ghost.rot);
   const bad = !!ghost.reason;
   const shaded = !bad && ghost.access < SHADED_BELOW;
-  const colour = bad ? '#e5484d' : shaded ? '#f0a020' : '#2fbf71';
+  const n = ghost.cells.length;
+  const tip = bad
+    ? ghost.reason
+    : `${n > 1 ? `${n} modules · ` : ''}Sun access ${Math.round(ghost.access * 100)}%${shaded ? ' · partly shaded' : ''}`;
   return (
-    <group position={[ghost.x, m.roofY + 0.3, ghost.z]}>
-      <mesh rotation-x={-TILT}>
-        <boxGeometry args={[sx, 0.06, sz]} />
-        <meshBasicMaterial color={colour} transparent opacity={0.6} depthWrite={false} />
-      </mesh>
-      <Html position={[0, 1.2, 0]} center style={{ pointerEvents: 'none' }}>
-        <div className="solar-ghost-tip" data-tone={bad ? 'bad' : shaded ? 'warn' : 'ok'}>
-          {bad ? ghost.reason : `Sun access ${Math.round(ghost.access * 100)}%${shaded ? ' · partly shaded' : ''}`}
-        </div>
+    <group>
+      {ghost.cells.map((c, i) => {
+        const colour = c.blocked ? '#e5484d' : c.access < SHADED_BELOW ? '#f0a020' : '#2fbf71';
+        return (
+          <mesh key={i} position={[c.x, m.roofY + 0.3, c.z]} rotation-x={-TILT}>
+            <boxGeometry args={[sx, 0.06, sz]} />
+            <meshBasicMaterial color={colour} transparent opacity={0.6} depthWrite={false} />
+          </mesh>
+        );
+      })}
+      <Html position={[ghost.x, m.roofY + 1.5, ghost.z]} center style={{ pointerEvents: 'none' }}>
+        <div className="solar-ghost-tip" data-tone={bad ? 'bad' : shaded ? 'warn' : 'ok'}>{tip}</div>
       </Html>
     </group>
   );
@@ -445,7 +451,7 @@ function PanelLayer({ m }: { m: SceneModel }) {
     <group>
       <PanelMeshes m={m} rows={rowsOf} colour={colour} />
       {layout && layout.panels.length > 0 && (
-        <instancedMesh key={layout.panels.length} ref={hitRef} args={[undefined, undefined, layout.panels.length]} onPointerDown={onDown} onPointerOver={onOver} onPointerOut={onOut}>
+        <instancedMesh key={layout.panels.length} ref={hitRef} args={[undefined, undefined, layout.panels.length]} onPointerDown={onDown} onPointerOver={onOver} onPointerOut={onOut} onDoubleClick={(e) => { if (placeMode || e.instanceId === undefined) return; e.stopPropagation(); const id = layout.panels[e.instanceId]?.id; if (id) useStudio.getState().selectBlockOf(id); }}>
           <boxGeometry args={[1, 1, 1]} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
         </instancedMesh>

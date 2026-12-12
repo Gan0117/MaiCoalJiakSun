@@ -10,7 +10,7 @@ import { useProjects } from '@/stores/projects';
 import { clearScenarioDraft, readScenarioDraft, saveScenarioDraft } from '@/stores/p02Drafts';
 import { evaluateSharedScenario, hashScenarioInputs } from '@/stores/p02Evaluation';
 import { currentResetGeneration, registerReset } from '@/stores/reset';
-import { asPanelLayout, blockingReason, canonicalLayout, nextPanelId, sameLayout, snapCentre, snapDelta, capacityKwp, type PanelLayout, type PlacedPanel } from './layout';
+import { asPanelLayout, blockingReason, canonicalLayout, nextPanelId, panelBlocks, panelGaps, panelSize, sameLayout, snapCentre, snapDelta, capacityKwp, type PanelLayout, type PlacedPanel } from './layout';
 import { adviceText, bestSpots, checkLayout, DEFAULT_LATITUDE, HEAVY_SHADE_BELOW, panelAccess, reasonText, SHADED_BELOW } from './placement';
 import { applyAssumptions, explainChange, readAssumptions, ASSUMPTIONS, type AssumptionKey, type AssumptionValues, type ChangeExplanation } from './assumptions';
 
@@ -92,14 +92,19 @@ interface StudioState {
   placeRot: 0 | 90;
   /** Snap to the installer grid (rails and row spacing of the canonical layout). */
   gridSnap: boolean;
-  /** Panel following the pointer in place mode or while dragging one in from the tray. */
-  ghost: { x: number; z: number; rot: 0 | 90; reason: string | null; access: number } | null;
+  /** What a click or drop adds: one module, or a mounting table of cols × rows modules. */
+  placeGroup: PanelGroup;
+  /** Modules following the pointer in place mode or while dragging in from the tray. */
+  ghost: Ghost | null;
   setPlaceMode: (on: boolean) => void;
+  setPlaceGroup: (g: PanelGroup) => void;
+  /** Select every panel in the same table (touching block) as this one. */
+  selectBlockOf: (id: string) => void;
   setPlaceRot: (r: 0 | 90) => void;
   setGridSnap: (on: boolean) => void;
   /** Show where a panel would go at this roof point (or hide with null). */
   hoverPlace: (x: number | null, z?: number) => void;
-  /** Add one panel at this roof point (snapped). */
+  /** Add the current group (module or table) centred at this roof point (snapped). */
   placePanel: (x: number, z: number) => boolean;
   setSelection: (ids: string[]) => void;
   toggleSelected: (id: string) => void;
@@ -166,6 +171,42 @@ function draftOf(s: Pick<StudioState, 'layout' | 'overrides' | 'tenure'>): Draft
   return { layout: s.layout, overrides: s.overrides, tenure: s.tenure };
 }
 
+export interface PanelGroup { cols: number; rows: number }
+export interface Ghost {
+  x: number; z: number; rot: 0 | 90;
+  cells: { x: number; z: number; blocked: boolean; access: number }[];
+  /** Why the group cannot go here, or null. */
+  reason: string | null;
+  /** Mean sun access over the group's modules. */
+  access: number;
+}
+
+/** Module centres for a group centred near (x, z), laid on the installer grid. */
+function groupCells(m: SceneModel, x: number, z: number, rot: 0 | 90, g: PanelGroup, grid: boolean): { x: number; z: number }[] {
+  const [sx, sz] = panelSize(m, rot);
+  const [gx, gz] = panelGaps(m);
+  const px = sx + gx, pz = sz + gz;
+  const [fx, fz] = snapCentre(m, x - ((g.cols - 1) / 2) * px, z - ((g.rows - 1) / 2) * pz, rot, grid);
+  const out: { x: number; z: number }[] = [];
+  for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) out.push({ x: fx + c * px, z: fz + r * pz });
+  return out;
+}
+
+function describeGroup(m: SceneModel, l: PanelLayout, cells: { x: number; z: number }[], rot: 0 | 90, lat: number): Ghost {
+  let reason: string | null = null;
+  let sum = 0;
+  const out = cells.map((c) => {
+    const p = { ...c, rot };
+    const r = blockingReason(m, p, l.panels);
+    if (r && !reason) reason = reasonText(m, r);
+    const access = r === 'OFF_ROOF' ? 0 : panelAccess(m, p, lat);
+    sum += access;
+    return { ...c, blocked: !!r, access };
+  });
+  const cx = (cells[0].x + cells[cells.length - 1].x) / 2, cz = (cells[0].z + cells[cells.length - 1].z) / 2;
+  return { x: cx, z: cz, rot, cells: out, reason, access: sum / cells.length };
+}
+
 export const useStudio = create<StudioState>((set, get) => ({
   projectId: null,
   model: null,
@@ -181,6 +222,7 @@ export const useStudio = create<StudioState>((set, get) => ({
   advisory: null,
   placeMode: false,
   placeRot: 0,
+  placeGroup: { cols: 1, rows: 1 },
   gridSnap: true,
   ghost: null,
   tenure: 'RECORDED',
@@ -240,28 +282,47 @@ export const useStudio = create<StudioState>((set, get) => ({
   setPlaceRot: (placeRot) => set({ placeRot }),
   setGridSnap: (gridSnap) => set({ gridSnap }),
 
+  setPlaceGroup: (placeGroup) => set({ placeGroup, ghost: null }),
+
+  selectBlockOf: (id) => {
+    const { model, layout } = get();
+    if (!model || !layout) return;
+    const { blockOf } = panelBlocks(model, layout.panels);
+    const i = layout.panels.findIndex((p) => p.id === id);
+    if (i < 0) return;
+    set({ selection: layout.panels.filter((_, k) => blockOf[k] === blockOf[i]).map((p) => p.id) });
+  },
+
   hoverPlace: (x, z) => {
-    const { model, layout, placeRot, gridSnap, latitude } = get();
+    const { model, layout, placeRot, placeGroup, gridSnap, latitude } = get();
     if (!model || x === null || z === undefined || !layout) { if (get().ghost) set({ ghost: null }); return; }
-    const [sx, sz] = snapCentre(model, x, z, placeRot, gridSnap);
+    const cells = groupCells(model, x, z, placeRot, placeGroup, gridSnap);
     const g = get().ghost;
-    if (g && Math.abs(g.x - sx) < 1e-6 && Math.abs(g.z - sz) < 1e-6 && g.rot === placeRot) return;
-    const p = { x: sx, z: sz, rot: placeRot };
-    const r = blockingReason(model, p, layout.panels);
-    set({ ghost: { ...p, reason: r ? reasonText(model, r) : null, access: r === 'OFF_ROOF' ? 0 : panelAccess(model, p, latitude) } });
+    if (g && g.cells.length === cells.length && Math.abs(g.cells[0].x - cells[0].x) < 1e-6 && Math.abs(g.cells[0].z - cells[0].z) < 1e-6 && g.rot === placeRot) return;
+    set({ ghost: describeGroup(model, layout, cells, placeRot, latitude) });
   },
 
   placePanel: (x, z) => {
-    const { model, layout, placeRot, gridSnap, latitude } = get();
+    const { model, layout, placeRot, placeGroup, gridSnap, latitude } = get();
     if (!model || !layout) return false;
-    const [sx, sz] = snapCentre(model, x, z, placeRot, gridSnap);
-    const p: PlacedPanel = { id: nextPanelId(layout), x: sx, z: sz, rot: placeRot };
-    const r = blockingReason(model, p, layout.panels);
-    if (r) { set({ rejection: `Panel not placed. ${reasonText(model, r)}`, advisory: null }); return false; }
-    const ok = get().commitLayout({ panels: [...layout.panels, p] }, undefined, `Placed panel ${p.id} at ${sx.toFixed(1)} m E, ${sz.toFixed(1)} m S`);
+    const cells = groupCells(model, x, z, placeRot, placeGroup, gridSnap);
+    const gh = describeGroup(model, layout, cells, placeRot, latitude);
+    const n = cells.length;
+    const what = n === 1 ? 'Panel' : `${placeGroup.cols} × ${placeGroup.rows} table`;
+    if (gh.reason) {
+      const blocked = gh.cells.filter((c) => c.blocked).length;
+      set({ rejection: `${what} not placed. ${n > 1 ? `${blocked} of ${n} modules: ` : ''}${gh.reason}`, advisory: null });
+      return false;
+    }
+    let id = Number(nextPanelId(layout).slice(3));
+    const added: PlacedPanel[] = cells.map((c) => ({ id: `PV-${id++}`, x: c.x, z: c.z, rot: placeRot }));
+    const ok = get().commitLayout({ panels: [...layout.panels, ...added] }, undefined,
+      n === 1 ? `Placed panel ${added[0].id}` : `Placed a ${placeGroup.cols} × ${placeGroup.rows} table (${n} modules)`);
     if (ok) {
-      const access = panelAccess(model, p, latitude);
-      set({ selection: [p.id], advisory: access < SHADED_BELOW ? adviceText(access < HEAVY_SHADE_BELOW ? 'HEAVY_SHADE' : 'SHADED', access) : get().advisory });
+      const shaded = gh.cells.filter((c) => c.access < SHADED_BELOW).length;
+      set({ selection: added.map((p) => p.id), advisory: shaded
+        ? (n === 1 ? adviceText(gh.access < HEAVY_SHADE_BELOW ? 'HEAVY_SHADE' : 'SHADED', gh.access) : `${shaded} of ${n} modules are partly shaded (sun access ${Math.round(gh.access * 100)}% on average). Move the table away from the parapet or plant if you can.`)
+        : get().advisory });
     }
     return ok;
   },
