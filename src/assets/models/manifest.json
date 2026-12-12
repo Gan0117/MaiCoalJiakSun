@@ -314,6 +314,91 @@
           "triangles": 154
         }
       }
+    },
+    {
+      "id": "b-factory-hi",
+      "file": "/models/scenery/b-factory-hi.glb",
+      "role": "Scenery for the 3D map. Footprint/position come from real data (Overture footprints, Google Maps satellite); the model is a generic building of that kind.",
+      "provenance": {
+        "generator": "Hi3D (hi3d.ai) image-to-3D",
+        "generatedAt": "2026-12-12",
+        "license": "private",
+        "referenceImageTask": "52f155228a694319a52e70086c0989db",
+        "referenceImageModel": "Nano-Banana-Pro text_to_image, 4:3",
+        "modelTask": "5b7a1d62c9b34e77a3db4cf140b5aae7",
+        "modelSettings": "v3.0 quality, model_with_texture, PBR, GLB; simplified, textures 1024 WebP, meshopt",
+        "modelPage": "https://www.hi3d.ai/3d-model/5b7a1d62c9b34e77a3db4cf140b5aae7",
+        "prompt": "Typical i-Park factory unit: grey metal gable roof, two-storey glass office, roller-shutter loading bays",
+        "realWorldLikeness": "Matched to building types seen on Google Maps satellite around i-Park@Indahpura (Dec 2026); not a copy of any specific building or company."
+      }
+    },
+    {
+      "id": "b-solar-warehouse-hi",
+      "file": "/models/scenery/b-solar-warehouse-hi.glb",
+      "role": "Scenery for the 3D map. Footprint/position come from real data (Overture footprints, Google Maps satellite); the model is a generic building of that kind.",
+      "provenance": {
+        "generator": "Hi3D (hi3d.ai) image-to-3D",
+        "generatedAt": "2026-12-12",
+        "license": "private",
+        "referenceImageTask": "9795102a8c664462979bf7ed34f2f19c",
+        "referenceImageModel": "Nano-Banana-Pro text_to_image, 4:3",
+        "modelTask": "c493cb1140b24f899688c41a58500605",
+        "modelSettings": "v3.0 quality, model_with_texture, PBR, GLB; simplified, textures 1024 WebP, meshopt",
+        "modelPage": "https://www.hi3d.ai/3d-model/c493cb1140b24f899688c41a58500605",
+        "prompt": "Large logistics warehouse with rooftop solar PV rows",
+        "realWorldLikeness": "Matched to building types seen on Google Maps satellite around i-Park@Indahpura (Dec 2026); not a copy of any specific building or company."
+      }
+    },
+    {
+      "id": "b-dormitory-hi",
+      "file": "/models/scenery/b-dormitory-hi.glb",
+      "role": "Scenery for the 3D map. Footprint/position come from real data (Overture footprints, Google Maps satellite); the model is a generic building of that kind.",
+      "provenance": {
+        "generator": "Hi3D (hi3d.ai) image-to-3D",
+        "generatedAt": "2026-12-12",
+        "license": "private",
+        "referenceImageTask": "969e56d314cb4c70bc01f486781a27e4",
+        "referenceImageModel": "Nano-Banana-Pro text_to_image, 4:3",
+        "modelTask": "1429b266766a41edbe16d99262f07cd3",
+        "modelSettings": "v3.0 quality, model_with_texture, PBR, GLB; simplified, textures 1024 WebP, meshopt",
+        "modelPage": "https://www.hi3d.ai/3d-model/1429b266766a41edbe16d99262f07cd3",
+        "prompt": "Five-storey worker dormitory, cream/blue walls, open corridors, orange tile hip roof",
+        "realWorldLikeness": "Matched to building types seen on Google Maps satellite around i-Park@Indahpura (Dec 2026); not a copy of any specific building or company."
+      }
+    },
+    {
+      "id": "sewage-plant",
+      "file": "/models/scenery/sewage-plant.glb",
+      "role": "Scenery for the 3D map. Footprint/position come from real data (Overture footprints, Google Maps satellite); the model is a generic building of that kind.",
+      "provenance": {
+        "generator": "Hi3D (hi3d.ai) image-to-3D",
+        "generatedAt": "2026-12-12",
+        "license": "private",
+        "referenceImageTask": "485385ace98d448d9dda31ecf3c77617",
+        "referenceImageModel": "Nano-Banana-Pro text_to_image, 4:3",
+        "modelTask": "60dae9b4a3e04cb9a3fb7aeb5729c567",
+        "modelSettings": "v3.0 quality, model_with_texture, PBR, GLB; simplified, textures 1024 WebP, meshopt",
+        "modelPage": "https://www.hi3d.ai/3d-model/60dae9b4a3e04cb9a3fb7aeb5729c567",
+        "prompt": "Industrial sewage treatment plant with round clarifier tanks",
+        "realWorldLikeness": "Matched to building types seen on Google Maps satellite around i-Park@Indahpura (Dec 2026); not a copy of any specific building or company."
+      }
+    },
+    {
+      "id": "substation",
+      "file": "/models/scenery/substation.glb",
+      "role": "Scenery for the 3D map. Footprint/position come from real data (Overture footprints, Google Maps satellite); the model is a generic building of that kind.",
+      "provenance": {
+        "generator": "Hi3D (hi3d.ai) image-to-3D",
+        "generatedAt": "2026-12-12",
+        "license": "private",
+        "referenceImageTask": "3a0f712cb25f43de958481e88c6ace31",
+        "referenceImageModel": "Nano-Banana-Pro text_to_image, 4:3",
+        "modelTask": "b74ec9f76e0c4e2d900f5d9878d308db",
+        "modelSettings": "v3.0 quality, model_with_texture, PBR, GLB; simplified, textures 1024 WebP, meshopt",
+        "modelPage": "https://www.hi3d.ai/3d-model/b74ec9f76e0c4e2d900f5d9878d308db",
+        "prompt": "Fenced 33/11 kV substation compound with switch house and transformers",
+        "realWorldLikeness": "Matched to building types seen on Google Maps satellite around i-Park@Indahpura (Dec 2026); not a copy of any specific building or company."
+      }
     }
   ],
   "failedGenerations": [
