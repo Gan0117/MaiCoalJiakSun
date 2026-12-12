@@ -4,7 +4,7 @@
  * SVG Roof Plan → valid/invalid drag → numeric capacity in whole panels.
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useLocation, useOutletContext } from 'react-router-dom';
+import { useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
 import { Box, Check, ChevronDown, ChevronUp, Columns2, Copy, Factory, Grid3X3, House, Info, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelTop, Radio, ReceiptText, RefreshCw, RotateCcw, ScanLine, Settings, ShoppingBag, SunMedium, TriangleAlert, Zap, Redo2, Undo2, Clock, X, MousePointerClick, Save, Trash2, Sun } from 'lucide-react';
 import type { ProjectSummary } from '@/contracts/domain';
 import type { Factory as FactoryRecord } from '@/domain/enterprise/factories';
@@ -64,6 +64,10 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const outlet = useOutletContext<ProjectSummary | undefined>();
   const project = projectProp ?? outlet!;
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const revisionEvent = searchParams.get('revisionEvent');
+  const additionalKwp = searchParams.get('additionalKwp');
+  const [expansionBannerDismissed, setExpansionBannerDismissed] = useState(false);
   const financeContext = location.state?.financeContext;
   const financeScenario = financeContext?.projectId === project.id
     && typeof financeContext.scenarioId === 'string' ? financeContext.scenarioId : undefined;
@@ -294,6 +298,38 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
         </Menu>
       </div>
 
+      {revisionEvent && !expansionBannerDismissed && (
+        <SimulationBanner
+          kind="conditional"
+          className="shrink-0"
+          action={
+            <div className="flex shrink-0 items-center gap-1.5">
+              <ButtonLink
+                size="sm"
+                variant="secondary"
+                to={`/app/projects/${revisionEvent.startsWith('REV-C') ? 'PROJ-C' : project.id}/monitor/review/${encodeURIComponent(revisionEvent)}`}
+              >
+                Return to Revision Review
+              </ButtonLink>
+              <button
+                type="button"
+                onClick={() => setExpansionBannerDismissed(true)}
+                aria-label="Dismiss expansion banner"
+                className="grid h-7 w-7 place-items-center rounded-md text-info hover:bg-info/10"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          }
+        >
+          <strong>
+            Proposed expansion simulation draft ({revisionEvent}
+            {additionalKwp ? ` · +${additionalKwp} kWp` : ''}).
+          </strong>{' '}
+          Linked to monitoring diagnosis event {revisionEvent}. Baseline <strong>SNAP-C-001</strong> and installed{' '}
+          <strong>200 kWp</strong> remain unchanged until human approval and commissioning evidence are recorded.
+        </SimulationBanner>
+      )}
       {evCurrent && ev.status === 'unsupported' && (
         <SimulationBanner kind="warning" className="shrink-0">
           <strong>Unsupported / awaiting evaluation.</strong> This draft (revision {st.revision}) has no supported typed evaluation. Earlier results are not shown as if they were recalculated.

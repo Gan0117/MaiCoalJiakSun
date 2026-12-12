@@ -187,13 +187,13 @@ export function VersionsPanel({ projectId, projectName }: { projectId: string; p
 
   const exportCurrent = () => {
     if (!current) return;
-    downloadHtml(`enerpath-brief-${projectId}-${current.scenarioId}-r${st.revision}-DRAFT.html`, briefHtml({
+    downloadHtml(`maicoaljiaksun-brief-${projectId}-${current.scenarioId}-r${st.revision}-DRAFT.html`, briefHtml({
       status: 'DRAFT', title: `${projectName}: ${st.pathway?.id ?? 'Original baseline'} brief`, projectId, versionLabel: 'Unsaved draft', revision: st.revision,
       result: current, assumptions: effective, tenure: st.tenure, policyVersionIds: policyIds, tariffVersionId: tariff, generatedAt: new Date().toISOString() }));
   };
   const exportSnap = (s: StudioSnapshot) => {
     const reviewed = reviews.some((r) => r.snapshotId === s.id);
-    downloadHtml(`enerpath-brief-${projectId}-${s.scenarioId}-r${s.revision}-${reviewed ? 'REVIEW-DRAFT' : 'SAVED'}.html`, briefHtml({
+    downloadHtml(`maicoaljiaksun-brief-${projectId}-${s.scenarioId}-r${s.revision}-${reviewed ? 'REVIEW-DRAFT' : 'SAVED'}.html`, briefHtml({
       status: reviewed ? 'DECISION_REVIEW_DRAFT' : 'SAVED_VERSION', title: `${projectName}: ${s.name}`, projectId, versionLabel: `Saved version ${s.id}`, revision: s.revision,
       result: s.result, assumptions: s.assumptions, tenure: s.edit.tenure, policyVersionIds: s.policyVersionIds, tariffVersionId: s.tariffVersionId, generatedAt: new Date().toISOString() }));
   };

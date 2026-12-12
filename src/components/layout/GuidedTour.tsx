@@ -28,7 +28,7 @@ const P = '/app/projects/PROJ-A';
 
 /**
  * The map and Studio workspaces swap the accent to teal; the tour always uses
- * the EnerPath brand green so it looks the same on every page.
+ * the MaiCoalJiakSun brand green so it looks the same on every page.
  */
 const BRAND_GREEN = {
   '--color-accent': '#7cf04a',
@@ -42,7 +42,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     route: '/app/explore',
     stage: 'Welcome',
-    title: 'Welcome to EnerPath AI',
+    title: 'Welcome to MaiCoalJiakSun',
     body: 'This tour takes about two minutes and follows one factory from first look to a finished report: map → assessment → evidence → design → policy → finance → adoption → monitoring → reports. Use Next and Back, or Skip at any time. Data in this demo is synthetic and labelled.',
   },
   {

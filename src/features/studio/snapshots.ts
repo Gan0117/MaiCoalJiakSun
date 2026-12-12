@@ -201,7 +201,7 @@ export function briefHtml(b: BriefInput): string {
   const assumptionRows = ASSUMPTIONS.map((d) => `<tr><th>${esc(d.label)}</th><td>${b.assumptions[d.key] === null || b.assumptions[d.key] === undefined ? 'unknown' : esc(`${+(b.assumptions[d.key]! * d.scale).toFixed(4)} ${d.unit}`)}</td></tr>`).join('');
   const blockers = r.blockers.filter((x) => x.status !== 'RESOLVED');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(b.title)}</title><style>@page{size:A4;margin:14mm}body{font:12px system-ui;color:#0f1a13;max-width:820px;margin:24px auto;padding:12px}h1{font-size:22px;margin:6px 0}h2{font-size:14px;margin:16px 0 4px}.status{display:inline-block;padding:3px 8px;border-radius:6px;font-weight:600;background:${b.status === 'SAVED_VERSION' ? '#e7f6ec' : '#fff4d6'}}table{width:100%;border-collapse:collapse}th,td{padding:5px 6px;border-bottom:1px solid #dce2df;text-align:left;vertical-align:top}th{font-weight:500;width:45%}p,li{font-size:11px;color:#4b574f;line-height:1.5}</style></head><body>
-<small>ENERPATH AI · DEMO · SYNTHETIC DATA</small><h1>${esc(b.title)}</h1>
+<small>MAICOALJIAKSUN · DEMO · SYNTHETIC DATA</small><h1>${esc(b.title)}</h1>
 <p><span class="status">${esc(statusText)}</span></p>
 <p>${esc(b.projectId)} · ${esc(r.scenarioId)} · ${esc(b.versionLabel)} · revision ${b.revision} · ownership ${esc(b.tenure === 'RECORDED' ? 'as recorded' : `what-if (${b.tenure.toLowerCase().replace(/_/g, ' ')})`)} · generated ${esc(b.generatedAt)}</p>
 <h2>Results</h2><table>${metrics.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table>
