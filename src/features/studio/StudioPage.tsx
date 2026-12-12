@@ -473,20 +473,6 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
               {showBefore ? `Before: the original factory (revision ${st.revision} baseline view). Same camera; switch to After to see the ${st.pathway.id} draft.` : 'Stage view: the proposed PV is not yet installed at this point of the roadmap timeline.'}
             </div>
           )}
-          {!st.pathway && !showBefore && pathways.some((p) => p.kind !== 'PROCUREMENT') && (
-            <div className="solar-start" role="region" aria-label="Start designing">
-              <b>Start here: pick a solar option</b>
-              <p>Each option puts a recommended panel layout on the roof. You can then move, add or remove panels.</p>
-              <div>
-                {pathways.map((p, i) => p.kind === 'PROCUREMENT' ? null : (
-                  <button key={p.id} type="button" onClick={() => st.selectPathway(p)}>
-                    <SunMedium size={15} aria-hidden="true" />
-                    <span><b>Top {i + 1} · {p.id}</b>{p.kind === 'ROOFTOP_PPA' ? 'Provider-owned (PPA)' : 'You own the panels'}{canonical.data?.[p.id] ? ` · ${f.number(canonical.data[p.id]!.capacityKwp.value, 0)} kWp` : ''}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
           {!hideProposed && st.layout && <PanelDock model={model} projectId={project.id} freeSpots={freeSpots} capex={capex} specYield={specYield} />}
           {st.placeMode && (
             <div className="solar-place-hint" role="status">
