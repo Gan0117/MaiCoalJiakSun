@@ -26,7 +26,16 @@ export const PROP_URLS: Record<PropKind, string> = {
   bTerrace: '/models/scenery/b-terrace.glb',
   bShophouse: '/models/scenery/b-shophouse.glb',
   bHouse: '/models/scenery/b-house.glb',
+  // Hi3D models matched to what stands in i-Park@Indahpura (Google satellite, Dec 2026).
+  bFactory: '/models/scenery/b-factory.glb',
+  bSolarWarehouse: '/models/scenery/b-solar-warehouse.glb',
+  bDormitory: '/models/scenery/b-dormitory.glb',
+  sewagePlant: '/models/scenery/sewage-plant.glb',
+  substation: '/models/scenery/substation.glb',
 };
+
+/** Generated as-is (any scale/orientation): fitted to a 1 × 1 × 1 box, long side along x, at load. */
+const UNIT_BOX = new Set<PropKind>(['bFactory', 'bSolarWarehouse', 'bDormitory', 'sewagePlant', 'substation']);
 
 export interface PropParts {
   parts: { geometry: THREE.BufferGeometry; material: THREE.Material; role?: 'walls' | 'roof' }[];
@@ -229,7 +238,12 @@ function fallbackProp(kind: PropKind): PropParts {
     case 'bWarehouse':
     case 'bTerrace':
     case 'bShophouse':
-    case 'bHouse': {
+    case 'bHouse':
+    case 'bFactory':
+    case 'bSolarWarehouse':
+    case 'bDormitory':
+    case 'sewagePlant':
+    case 'substation': {
       const wall = kind === 'bWarehouse' ? '#d9dcdf' : kind === 'bShophouse' ? '#ece6d6' : '#efe7d4';
       const roof = kind === 'bWarehouse' ? '#9aa3ab' : kind === 'bShophouse' ? '#b9b6ae' : '#c0683f';
       return { fallback: true, parts: [{ geometry: at(new THREE.BoxGeometry(1, 0.75, 1), 0.375), material: mat(wall) }, { geometry: at(new THREE.ConeGeometry(0.72, 0.25, 4).rotateY(Math.PI / 4).scale(1.4, 1, 1.4), 0.875), material: mat(roof) }] };
@@ -253,6 +267,54 @@ export type PropKeyFull = PropKey | `${PropKind}:hi`;
 export const propKey = (p: { kind: PropKind; lod?: boolean; hi?: boolean }): PropKeyFull =>
   p.lod && HAS_LOD.has(p.kind) ? `${p.kind}:lo` : p.hi && HAS_LOD.has(p.kind) ? `${p.kind}:hi` : p.kind;
 
+/**
+ * Fit baked model geometry into a 1 x 1 x 1 box (x and z centred, y from 0),
+ * long side along x. Image-to-3D buildings carry the ground pad (parking,
+ * apron) from the reference picture: it is wide and thin, so for buildings
+ * x/z bounds come from the body only (above the bottom 6 %) and the pad is cut.
+ */
+function fitUnitBox(geometries: THREE.BufferGeometry[], building: boolean): void {
+  const all = new THREE.Box3();
+  for (const g of geometries) { g.computeBoundingBox(); all.union(g.boundingBox!); }
+  let body = all.clone();
+  if (building) {
+    const cut = all.min.y + (all.max.y - all.min.y) * 0.06;
+    const b = new THREE.Box3();
+    const v = new THREE.Vector3();
+    for (const g of geometries) {
+      const pos = g.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); if (v.y > cut) b.expandByPoint(v); }
+    }
+    if (!b.isEmpty()) { b.min.y = all.min.y; body = b; }
+  }
+  const size = body.getSize(new THREE.Vector3());
+  const centre = body.getCenter(new THREE.Vector3());
+  const m = new THREE.Matrix4().makeTranslation(-centre.x, -body.min.y, -centre.z);
+  if (size.z > size.x) { m.premultiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)); [size.x, size.z] = [size.z, size.x]; }
+  m.premultiply(new THREE.Matrix4().makeScale(1 / Math.max(size.x, 1e-4), 1 / Math.max(size.y, 1e-4), 1 / Math.max(size.z, 1e-4)));
+  for (const g of geometries) {
+    g.applyMatrix4(m);
+    if (building) dropOutside(g);
+    g.computeVertexNormals();
+    g.computeBoundingBox(); g.computeBoundingSphere();
+  }
+}
+
+/** Remove the ground pad: triangles lying in the bottom 4 %, or reaching well outside the footprint. */
+function dropOutside(geometry: THREE.BufferGeometry): void {
+  const pos = geometry.getAttribute('position');
+  const src = geometry.index ? Array.from(geometry.index.array) : Array.from({ length: pos.count }, (_, i) => i);
+  const keep: number[] = [];
+  const out = (i: number) => Math.abs(pos.getX(i)) > 0.53 || Math.abs(pos.getZ(i)) > 0.53;
+  for (let t = 0; t < src.length; t += 3) {
+    const a = src[t], b = src[t + 1], c = src[t + 2];
+    if (Math.max(pos.getY(a), pos.getY(b), pos.getY(c)) < 0.04) continue;
+    if (out(a) && out(b) && out(c)) continue;
+    keep.push(a, b, c);
+  }
+  geometry.setIndex(keep);
+}
+
 export function loadProp(key: PropKey): Promise<PropParts> {
   let p = cache.get(key);
   if (!p) {
@@ -275,6 +337,7 @@ export function loadProp(key: PropKey): Promise<PropParts> {
           g.scene.scale.multiplyScalar(scale);
           g.scene.position.add(new THREE.Vector3(-center.x * scale, -bounds.min.y * scale, -center.z * scale));
         }
+        const BUILDING_MODEL = kind === 'bFactory' || kind === 'bSolarWarehouse' || kind === 'bDormitory';
         if (kind === 'utilitySkid') {
           // Generated assemblies are fitted uniformly, preserving round pipes and equipment proportions.
           g.scene.updateMatrixWorld(true);
@@ -321,6 +384,7 @@ export function loadProp(key: PropKey): Promise<PropParts> {
           }
           for (const material of materials) parts.push({ geometry, material: VEGETATION.has(kind) ? foliage(material, kind) : material });
         });
+        if (UNIT_BOX.has(kind) && parts.length) fitUnitBox([...new Set(parts.map((q) => q.geometry))], BUILDING_MODEL);
         return parts.length ? { parts, fallback: false } : fallbackProp(kind);
       })
       .catch(() => fallbackProp(kind));

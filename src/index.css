@@ -263,6 +263,10 @@ svg.lucide { stroke-width: 1.5; }
   .solar-workspace-nav + div { margin-left: 8px; }
   .solar-workspace-nav button { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 }
+/* Mid-size screens: narrower side panels so the 3D view keeps most of the width. */
+@media (max-width: 1279px) {
+  .solar-workspace { --workspace-panel: 200px; --workspace-inspector: 240px; }
+}
 @media (max-width: 767px) {
   .solar-workspace { --workspace-inset: 10px; --workspace-panel: 200px; --workspace-inspector: min(240px, 46vw); }
   .solar-workspace-nav { display: none; }

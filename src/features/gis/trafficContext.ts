@@ -50,7 +50,25 @@ export function streetNetwork(roads: ContextRoad[], origin: LonLat) {
     return false;
   };
   const contains = (p: LonLat, margin = 0) => { const [x, z] = project(p); return at(x, z, margin); };
-  return { segments, at, contains };
+  /** Closest road within `maxM`: gap from the point to its kerb, and its unit direction. */
+  const nearest = (x: number, z: number, maxM: number): { gap: number; dx: number; dz: number; cls: string } | null => {
+    const radius = Math.ceil(maxM / 64);
+    const cx = Math.floor(x / 64), cz = Math.floor(z / 64);
+    let best: { gap: number; dx: number; dz: number; cls: string } | null = null;
+    for (let ox = -radius; ox <= radius; ox++) for (let oz = -radius; oz <= radius; oz++) {
+      for (const i of cells.get(`${cx + ox}:${cz + oz}`) ?? []) {
+        const s = segments[i];
+        if (s.bridge) continue;
+        const dx = s.bx - s.ax, dz = s.bz - s.az, len = Math.hypot(dx, dz);
+        if (len < 1) continue;
+        const t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (len * len)));
+        const gap = Math.hypot(x - s.ax - t * dx, z - s.az - t * dz) - s.width / 2;
+        if (gap <= maxM && (!best || gap < best.gap)) best = { gap, dx: dx / len, dz: dz / len, cls: s.cls };
+      }
+    }
+    return best;
+  };
+  return { segments, at, contains, nearest };
 }
 
 export function streetJunctions(roads: ContextRoad[], origin: LonLat, radius = 750): StreetJunction[] {

@@ -44,11 +44,11 @@ export const routes: RouteObject[] = [
           ),
         };
       }),
-      { path: '/app/factories/:factoryId/studio', element: <Suspense fallback={null}><FactoryStudioRoute /></Suspense> },
+      { path: '/app/factories/:factoryId/studio', element: <div className="solar-workspace h-full"><Suspense fallback={null}><FactoryStudioRoute /></Suspense></div> },
       {
         path: '/app/projects/:projectId',
         element: <ProjectContext />,
-        children: [{ path: 'studio', element: <Suspense fallback={null}><StudioSlot /></Suspense> }],
+        children: [{ path: 'studio', element: <div className="solar-workspace h-full"><Suspense fallback={null}><StudioSlot /></Suspense></div> }],
       },
       { path: '*', element: <NotFoundPage /> },
     ],
