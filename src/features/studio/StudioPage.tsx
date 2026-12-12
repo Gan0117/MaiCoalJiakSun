@@ -19,7 +19,7 @@ import { cn } from '@/components/ui/cn';
 import { ErrorState, Skeleton } from '@/components/feedback/States';
 import { SimulationBanner } from '@/components/evidence/SimulationBanner';
 import { toSceneModel, type SceneModel } from '@/features/gis/buildingModel';
-import { capacityKwp, panelRect, panelsForCapacity, sameLayout, type PanelLayout } from './layout';
+import { capacityKwp, gridPitch, groupRot, panelRect, panelsForCapacity, sameLayout, type PanelLayout } from './layout';
 import { useDesigns } from './designs';
 import { PanelDock } from './PanelDock';
 import { adviceText, bestSpots, checkLayout, reasonText } from './placement';
@@ -100,13 +100,23 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const [stagePv, setStagePv] = useState<boolean | null>(null);
   const [showTimeline, setShowTimeline] = useState(false);
   // Floating "Why results changed" card: open by default; collapse or close it, reopen from the pill.
-  const [insightOpen, setInsightOpen] = useState(true);
+  // Phones and tablets show the change explanation as a pill so it does not cover the roof.
+  const [insightOpen, setInsightOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 1024);
   const [insightCollapsed, setInsightCollapsed] = useState(false);
   const resultsOpen = showInspector && !showTimeline;
   // Closing the timeline brings the results panel straight back; the stage view resets with it.
   const openResults = () => { setShowTimeline(false); setStagePv(null); setShowInspector(true); };
   const onStagePv = useCallback((v: boolean | null) => setStagePv(v), []);
   const hideProposed = showBefore || stagePv === false;
+  // Hidden panels cannot be edited: leave place mode and drop the (invisible) selection.
+  const hiddenRef = useRef(hideProposed);
+  hiddenRef.current = hideProposed;
+  useEffect(() => {
+    if (!hideProposed) return;
+    const s = useStudio.getState();
+    if (s.placeMode) s.setPlaceMode(false);
+    if (s.selection.length) s.setSelection([]);
+  }, [hideProposed]);
 
   // Undo / redo shortcuts (FR-053); ignored while typing in a field.
   useEffect(() => {
@@ -115,6 +125,8 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
       const s = useStudio.getState();
       if (!(e.ctrlKey || e.metaKey)) {
+        // Proposed panels are hidden in Before / stage view: nothing to act on.
+        if (hiddenRef.current) return;
         // Panel shortcuts: Delete removes, R rotates, arrows nudge, Esc stops placing / clears the selection.
         if (e.key === 'Escape') { if (s.placeMode) s.setPlaceMode(false); else s.setSelection([]); return; }
         if (!s.selection.length) return;
@@ -122,9 +134,9 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
         if (e.key.toLowerCase() === 'r') { e.preventDefault(); s.rotateSelected(); return; }
         const m = s.model;
         if (!m) return;
-        const step: Record<string, [number, number]> = s.gridSnap
-          ? { ArrowLeft: [-m.pitchX, 0], ArrowRight: [m.pitchX, 0], ArrowUp: [0, -m.pitchZ], ArrowDown: [0, m.pitchZ] }
-          : { ArrowLeft: [-0.05, 0], ArrowRight: [0.05, 0], ArrowUp: [0, -0.05], ArrowDown: [0, 0.05] };
+        // One grid step for the orientation of what is selected (landscape modules sit on a wider grid).
+        const [px, pz] = s.gridSnap ? gridPitch(m, groupRot((s.layout?.panels ?? []).filter((p) => s.selection.includes(p.id)))) : [0.05, 0.05];
+        const step: Record<string, [number, number]> = { ArrowLeft: [-px, 0], ArrowRight: [px, 0], ArrowUp: [0, -pz], ArrowDown: [0, pz] };
         const v = step[e.key];
         if (v) { e.preventDefault(); s.nudgeSelected(v[0], v[1]); }
         return;
@@ -361,6 +373,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                     </CheckItem>
                     <CheckItem ok={check.oversizeBlocks.length === 0} warn label={check.oversizeBlocks.length ? `${check.oversizeBlocks.length} block${check.oversizeBlocks.length === 1 ? ' needs' : 's need'} a walkway` : 'Walkways: every block reachable'}>
                       {check.oversizeBlocks.length > 0 && <li>{adviceText('NEEDS_WALKWAY')} The dashed outline shows the block.</li>}
+                      {check.oversizeBlocks.length > 0 && <li><button type="button" className="solar-link" onClick={() => st.addWalkways()}>Open walkways for me</button> (removes the modules in the way)</li>}
                     </CheckItem>
                   </ul>
                 </Step>
@@ -434,7 +447,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                 </div>
               )}
             </aside>
-          ) : (
+          ) : !st.placeMode && (
             <button type="button" className="solar-insight-pill" onClick={() => setInsightOpen(true)}>
               <Info size={14} aria-hidden="true" /> Why results changed
             </button>
@@ -460,7 +473,21 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
               {showBefore ? `Before: the original factory (revision ${st.revision} baseline view). Same camera; switch to After to see the ${st.pathway.id} draft.` : 'Stage view: the proposed PV is not yet installed at this point of the roadmap timeline.'}
             </div>
           )}
-          {!hideProposed && st.layout && <PanelDock model={model} projectId={project.id} freeSpots={freeSpots} />}
+          {!st.pathway && !showBefore && pathways.some((p) => p.kind !== 'PROCUREMENT') && (
+            <div className="solar-start" role="region" aria-label="Start designing">
+              <b>Start here: pick a solar option</b>
+              <p>Each option puts a recommended panel layout on the roof. You can then move, add or remove panels.</p>
+              <div>
+                {pathways.map((p, i) => p.kind === 'PROCUREMENT' ? null : (
+                  <button key={p.id} type="button" onClick={() => st.selectPathway(p)}>
+                    <SunMedium size={15} aria-hidden="true" />
+                    <span><b>Top {i + 1} · {p.id}</b>{p.kind === 'ROOFTOP_PPA' ? 'Provider-owned (PPA)' : 'You own the panels'}{canonical.data?.[p.id] ? ` · ${f.number(canonical.data[p.id]!.capacityKwp.value, 0)} kWp` : ''}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {!hideProposed && st.layout && <PanelDock model={model} projectId={project.id} freeSpots={freeSpots} capex={capex} specYield={specYield} />}
           {st.placeMode && (
             <div className="solar-place-hint" role="status">
               <MousePointerClick size={14} aria-hidden="true" /> Click the roof to place {st.placeGroup.cols * st.placeGroup.rows === 1 ? 'a module' : `a ${st.placeGroup.cols} × ${st.placeGroup.rows} table`} <span className="solar-legend"><i data-tone="ok" /> good <i data-tone="warn" /> shaded <i data-tone="bad" /> not allowed</span> · Esc to stop
@@ -890,13 +917,13 @@ function DesignsCard({ projectId, model }: { projectId: string; model: SceneMode
   const st = useStudio();
   const all = useDesigns((s) => s.designs);
   const { save, rename, remove } = useDesigns.getState();
-  const designs = all.filter((d) => d.projectId === projectId);
+  const designs = useMemo(() => all.filter((d) => d.projectId === projectId), [all, projectId]);
   const [name, setName] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const layout = st.layout;
+  const current = useMemo(() => (layout ? designs.find((d) => sameLayout(d.layout, layout)) : undefined), [designs, layout]);
   if (!layout) return null;
-  const current = designs.find((d) => sameLayout(d.layout, layout));
   const onSave = () => {
     const c = checkLayout(model, layout, st.latitude);
     save({ projectId, name: name.trim() || `Design ${designs.length + 1}`, layout, kwp: capacityKwp(layout.panels.length, st.moduleW), meanAccess: c.meanAccess });
@@ -915,7 +942,7 @@ function DesignsCard({ projectId, model }: { projectId: string; model: SceneMode
           const on = d === current;
           return (
             <li key={d.id} className="solar-design" data-current={on || undefined}>
-              <button type="button" className="solar-design-open" onClick={() => { if (!on) st.commitLayout(d.layout, `Could not open "${d.name}".`, `Opened design "${d.name}"`); }} title={on ? 'This design is on the roof now' : `Put "${d.name}" on the roof (Undo brings back the current one)`}>
+              <button type="button" className="solar-design-open" onClick={() => { if (!on) st.openLayout(d.layout, d.name); }} title={on ? 'This design is on the roof now' : `Put "${d.name}" on the roof (Undo brings back the current one)`}>
                 <DesignThumb model={model} layout={d.layout} />
               </button>
               <div className="min-w-0 flex-1">
@@ -931,7 +958,7 @@ function DesignsCard({ projectId, model }: { projectId: string; model: SceneMode
               </div>
               <div className="flex flex-col items-end gap-1">
                 {on ? <span className="solar-design-tag">On roof</span> : (
-                  <button type="button" className="solar-design-btn" onClick={() => st.commitLayout(d.layout, `Could not open "${d.name}".`, `Opened design "${d.name}"`)}>Open</button>
+                  <button type="button" className="solar-design-btn" onClick={() => st.openLayout(d.layout, d.name)}>Open</button>
                 )}
                 {confirmDel === d.id
                   ? <button type="button" className="solar-design-btn" data-tone="bad" onClick={() => { remove(d.id); setConfirmDel(null); }} onBlur={() => setConfirmDel(null)}>Delete?</button>

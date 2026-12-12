@@ -125,10 +125,21 @@ export function snapCentre(m: SceneModel, x: number, z: number, rot: 0 | 90, gri
 }
 
 /** A whole-grid step for moving a group of panels with grid snapping on. */
-export function snapDelta(m: SceneModel, dx: number, dz: number, grid: boolean): [number, number] {
+export function snapDelta(m: SceneModel, dx: number, dz: number, grid: boolean, rot: 0 | 90 = 0): [number, number] {
   if (!grid) return [snap(dx), snap(dz)];
-  return [Math.round(dx / m.pitchX) * m.pitchX, Math.round(dz / m.pitchZ) * m.pitchZ];
+  const [px, pz] = gridPitch(m, rot);
+  return [Math.round(dx / px) * px, Math.round(dz / pz) * pz];
 }
+
+/** Grid step (east, south) for panels of this orientation: module size plus the row / rail gap. */
+export function gridPitch(m: SceneModel, rot: 0 | 90): [number, number] {
+  const [sx, sz] = panelSize(m, rot);
+  const [gx, gz] = panelGaps(m);
+  return [sx + gx, sz + gz];
+}
+
+/** Orientation shared by all these panels (landscape only if every one is). */
+export const groupRot = (panels: { rot: 0 | 90 }[]): 0 | 90 => (panels.length && panels.every((p) => p.rot === 90) ? 90 : 0);
 
 export type BlockingReason = 'OFF_ROOF' | 'OBSTACLE' | 'OVERLAP';
 

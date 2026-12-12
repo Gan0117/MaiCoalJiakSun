@@ -65,7 +65,18 @@ export interface LayoutCheck {
   counts: Record<BlockingReason | PanelAdvice, number>;
 }
 
+const checkCache = new WeakMap<PanelLayout, { m: SceneModel; lat: number; res: LayoutCheck }>();
+
+/** Check a layout. Results are cached per layout object, so every view shares one check per edit. */
 export function checkLayout(m: SceneModel, l: PanelLayout, lat = DEFAULT_LATITUDE): LayoutCheck {
+  const hit = checkCache.get(l);
+  if (hit && hit.m === m && hit.lat === lat) return hit.res;
+  const res = runCheck(m, l, lat);
+  checkCache.set(l, { m, lat, res });
+  return res;
+}
+
+function runCheck(m: SceneModel, l: PanelLayout, lat: number): LayoutCheck {
   const counts: LayoutCheck['counts'] = { OFF_ROOF: 0, OBSTACLE: 0, OVERLAP: 0, SHADED: 0, HEAVY_SHADE: 0, NEEDS_WALKWAY: 0 };
   const invalidPanels = new Set<number>();
   const shadedPanels = new Set<number>();
@@ -136,10 +147,10 @@ export function adviceText(a: PanelAdvice, access?: number): string {
 export function bestSpots(m: SceneModel, l: PanelLayout, count: number, lat = DEFAULT_LATITUDE, allowShade = false): PlacedPanel[] {
   if (count <= 0) return [];
   const [rx0, rz0, rx1, rz1] = m.roofRect;
-  const taken = [...l.panels];
+  const taken = new PanelIndex(l.panels);
   const spots: { x: number; z: number; access: number }[] = [];
   // Leave a walkway column / row so no block grows past MAX_BLOCK_M.
-  const everyCol = Math.floor(MAX_BLOCK_M / m.pitchX) + 1, everyRow = Math.floor(MAX_BLOCK_M / m.pitchZ) + 1;
+  const { everyCol, everyRow } = walkwayGrid(m);
   let row = 0;
   for (let z = rz0 + m.pitchZ / 2; z < rz1; z += m.pitchZ, row++) {
     if (row % everyRow === everyRow - 1) continue;
@@ -148,7 +159,7 @@ export function bestSpots(m: SceneModel, l: PanelLayout, count: number, lat = DE
       if (col % everyCol === everyCol - 1) continue;
       const [sx, sz] = snapCentre(m, x, z, 0, true);
       const p = { x: sx, z: sz, rot: 0 as const };
-      if (blockingReason(m, p, taken)) continue;
+      if (blockingReason(m, p, taken.near(p))) continue;
       const access = panelAccess(m, p, lat);
       if (!allowShade && access < SHADED_BELOW) continue;
       spots.push({ ...p, access });
@@ -157,13 +168,36 @@ export function bestSpots(m: SceneModel, l: PanelLayout, count: number, lat = DE
   // Highest sun first; ties fill row by row from the north-west like an installer would.
   spots.sort((a, b) => Math.round(b.access * 50) - Math.round(a.access * 50) || a.z - b.z || a.x - b.x);
   const out: PlacedPanel[] = [];
+  const kept = new PanelIndex([]);
   for (const s of spots) {
     if (out.length >= count) break;
     const p = { id: '', x: s.x, z: s.z, rot: 0 as const };
-    if (blockingReason(m, p, out)) continue;
+    if (blockingReason(m, p, kept.near(p))) continue;
     out.push(p);
+    kept.add(p);
   }
   return out;
+}
+
+/** Grid columns / rows kept free as walkways: every `everyCol`-th column and `everyRow`-th row (0-based index ≡ every − 1). */
+export function walkwayGrid(m: SceneModel): { everyCol: number; everyRow: number } {
+  return { everyCol: Math.floor(MAX_BLOCK_M / m.pitchX) + 1, everyRow: Math.floor(MAX_BLOCK_M / m.pitchZ) + 1 };
+}
+
+/** Panels bucketed in 3 m cells, so overlap tests only look at neighbours (panels are at most 2 m long). */
+class PanelIndex {
+  private cells = new Map<string, PlacedPanel[]>();
+  constructor(panels: PlacedPanel[]) { panels.forEach((p) => this.add(p)); }
+  add(p: PlacedPanel) {
+    const k = `${Math.floor(p.x / 3)}:${Math.floor(p.z / 3)}`;
+    const a = this.cells.get(k); if (a) a.push(p); else this.cells.set(k, [p]);
+  }
+  near(p: { x: number; z: number }): PlacedPanel[] {
+    const out: PlacedPanel[] = [];
+    const cx = Math.floor(p.x / 3), cz = Math.floor(p.z / 3);
+    for (let x = cx - 1; x <= cx + 1; x++) for (let z = cz - 1; z <= cz + 1; z++) for (const q of this.cells.get(`${x}:${z}`) ?? []) out.push(q);
+    return out;
+  }
 }
 
 export { panelRect };

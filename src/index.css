@@ -460,7 +460,8 @@ svg.lucide { stroke-width: 1.5; }
 .solar-array-edit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
 .solar-array-edit > button { justify-content: center; }
 /* On-view panel tools: dock (bottom-right), selection bar (bottom-centre), first-use guide */
-.solar-dock-stack, .solar-guide { position: absolute; z-index: 12; }
+.solar-dock-stack { position: absolute; z-index: 12; }
+.solar-guide { position: absolute; z-index: 16; }
 .solar-dock-stack { right: 16px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
 .solar-dock-stack > * { pointer-events: auto; }
 .solar-dock { width: 300px; padding: 10px; border-radius: 14px; background: rgb(255 255 255 / 0.97); box-shadow: 0 10px 30px rgb(0 0 0 / 0.18), 0 0 0 1px rgb(0 0 0 / 0.06); backdrop-filter: blur(6px); }
@@ -490,6 +491,11 @@ svg.lucide { stroke-width: 1.5; }
 .solar-float-sel { width: 300px; padding: 10px; border-radius: 14px; background: rgb(17 24 39 / .94); color: #e5e7eb; font-size: 12px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
 .solar-float-sel-text b { color: #fff; font-size: 13px; }
 .solar-float-sel-text span { display: block; margin-top: 2px; color: #9ca3af; font-size: 11px; }
+.solar-sel-facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin-top: 6px; font-size: 11.5px; }
+.solar-sel-facts dt { color: #9ca3af; }
+.solar-sel-facts dd { color: #f3f4f6; }
+.solar-sel-facts dd[data-tone='warn'] { color: #fbbf24; }
+.solar-sel-facts dd[data-tone='ok'] { color: #6ee7b7; }
 .solar-float-sel-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 8px; }
 .solar-float-sel button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 30px; border-radius: 8px; background: rgb(255 255 255 / .08); color: #fff; font-size: 12.5px; }
 .solar-float-sel button:hover { background: rgb(255 255 255 / .12); }
@@ -507,6 +513,26 @@ svg.lucide { stroke-width: 1.5; }
 .solar-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-left: 4px; background: #2fbf71; }
 .solar-legend i[data-tone='warn'] { background: #f0a020; }
 .solar-legend i[data-tone='bad'] { background: #e5484d; }
+.solar-start { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 12; width: min(420px, calc(100% - 24px)); padding: 14px; border-radius: 14px; background: #fff; box-shadow: 0 12px 36px rgb(0 0 0 / .2), 0 0 0 1px rgb(0 0 0 / .06); }
+.solar-start > b { font-size: 14px; color: var(--color-ink, #111); }
+.solar-start > p { margin: 4px 0 10px; font-size: 12px; color: var(--color-muted, #5b6470); }
+.solar-start > div { display: grid; gap: 6px; }
+.solar-start button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--color-border-strong, #c7ccd1); text-align: left; font-size: 12px; color: var(--color-muted, #5b6470); }
+.solar-start button:hover { border-color: #1b6fd8; background: #eef5ff; }
+.solar-start button svg { flex: none; color: #d97706; }
+.solar-start button span { display: grid; }
+.solar-start button b { font-size: 13px; color: var(--color-ink, #111); }
+@media (max-width: 639px) {
+  .solar-start { bottom: 64px; }
+  .solar-dock-stack { left: 12px; right: 12px; bottom: 64px; align-items: stretch; }
+  .solar-dock-stack > .solar-dock-pill { align-self: flex-end; }
+  .solar-dock, .solar-float-sel { width: auto; }
+  .solar-dock-tiles { gap: 4px; }
+  .solar-guide { left: 12px; right: 12px; top: 12px; width: auto; max-height: calc(100% - 90px); overflow-y: auto; }
+  .solar-place-hint { white-space: normal; width: calc(100% - 24px); justify-content: center; text-align: center; flex-wrap: wrap; }
+  .solar-toast, .solar-toast[data-below] { top: 56px; width: calc(100% - 24px); }
+  .solar-place-hint .solar-legend { display: none; }
+}
 .solar-side-tip { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: #eef5ff; color: #1b4f9c; font-size: 12px; }
 .solar-side-tip svg { flex: none; }
 
