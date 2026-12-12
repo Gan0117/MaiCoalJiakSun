@@ -32,7 +32,7 @@ export function createConsentReceipt(fields: readonly ContributionField[], grant
   };
 }
 
-/** Used for the preview and, with receipt.fields, by the future aggregation adapter. */
+/** Used by the preview and by the regional adapter to apply the permitted fields. */
 export function projectContribution(source: RegionalContribution, fields: readonly ContributionField[] = []): Partial<RegionalContribution> | null {
   if (!CONTRIBUTION_FIELDS.some((field) => fields.includes(field))) return null;
   return {
