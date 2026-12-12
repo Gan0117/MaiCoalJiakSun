@@ -1,0 +1,330 @@
+{
+  "schema": "enerpath-model-manifest/1",
+  "models": [
+    {
+      "id": "factory-a-v2",
+      "file": "/models/factory-a-v2.glb",
+      "geometryRef": "GEOM-A",
+      "role": "Visual shell only. Engineering geometry (roof, usable zone, obstacles, panels) comes from GEOM-A via features/gis/buildingModel.ts.",
+      "provenance": {
+        "generator": "Hi3D (hi3d.ai) image-to-3D",
+        "generatedAt": "2026-12-05",
+        "license": "private",
+        "referenceImageTask": "9bb19122b5b64ed38f7c097747cb2028",
+        "referenceImageModel": "Nano-Banana-Pro text_to_image, 4:3",
+        "modelTask": "6651d2626b2e49cd92a1363b1f661631",
+        "modelSettings": "v3.0 quality (server standard), model_with_texture, PBR, GLB",
+        "modelPage": "https://www.hi3d.ai/3d-model/6651d2626b2e49cd92a1363b1f661631",
+        "prompt": "Generic modern Malaysian precision-manufacturing factory; green curtain-wall office, slate/charcoal panels, silver-grey hall, blue fascia, empty near-flat roof with one plant enclosure; no logos, signage, text or solar panels.",
+        "realWorldLikeness": "Fictional. Inspired by the general i-Park@Indahpura architectural style; not a reproduction of any real building or company (no Beyonics branding)."
+      },
+      "source": {
+        "bytes": 51815224,
+        "triangles": 1964882,
+        "textures": "2 x 8192^2 JPEG (baseColor, metallicRoughness)",
+        "boundsRawUnits": {
+          "min": [
+            -0.50009,
+            -0.15786,
+            -0.43739
+          ],
+          "max": [
+            0.50004,
+            0.15717,
+            0.43752
+          ]
+        }
+      },
+      "calibration": {
+        "measuredExcluding": "trees, planters, apron slab, entrance canopy, front office annex",
+        "hallBodyRaw": {
+          "x": [
+            -0.43994,
+            0.44693
+          ],
+          "z": [
+            -0.27515,
+            0.39367
+          ],
+          "groundY": -0.157,
+          "roofDeckY": 0.10427
+        },
+        "method": "Hall walls measured at mid-height band (|y| < 0.05) by 0.2/99.8 percentiles; roof deck = median vertex height over hall interior.",
+        "transform": [
+          "1. delete triangles with all vertices above raw y 0.086 (mesh roof deck, parapet, fascia, rooftop unit)",
+          "2. rotate 180 deg about Y (office facade -> canonical south, +z)",
+          "3. x' = (x + 0.44693) * 72.16390, y' = (y + 0.157) * 38.27458, z' = (z + 0.39367) * 74.75853",
+          "4. hall body -> [0,64] x [0,10] x [0,50] m in GEOM-A frame (x east, y up, z south)"
+        ],
+        "scale": {
+          "x": 72.16390226301486,
+          "y": 38.274581850193286,
+          "z": 74.7585299482671
+        },
+        "verticalDistortion": "Vertical scale is ~0.52 of horizontal to meet the canonical 10 m height; facade proportions are compressed.",
+        "meshCutHeightM": 9.3,
+        "annexRectXZ": [
+          0.4,
+          50,
+          15.1,
+          59.2
+        ],
+        "annexNote": "Front office annex protrudes ~9.2 m south of the 64 x 50 m canonical footprint; it carries no panels and is outside GEOM-A."
+      },
+      "processing": {
+        "tool": "@gltf-transform 4 + meshoptimizer + sharp",
+        "steps": "dedup, weld, simplify ratio 0.12 (error 0.0008), prune, normals, weld, textures resized to 2048 JPEG q82, EXT_meshopt_compression",
+        "output": {
+          "bytes": 8290096,
+          "triangles": 214363
+        }
+      },
+      "replacedByProcedural": "Roof deck (y 9.3-10.0 m), parapet + blue fascia, annex roof cap, rooftop plant enclosure at GEOM-A obstacle, usable-zone overlay and PV panels are drawn from canonical geometry."
+    },
+    {
+      "id": "factory-02",
+      "factoryId": "FAC-02",
+      "viewer": "readonly",
+      "label": "Factory 02 (planned)",
+      "file": "/models/factory-02.glb",
+      "dimensionsM": {
+        "length": 80,
+        "width": 60,
+        "height": 12
+      },
+      "role": "Read-only visual shell. No engineering roof geometry, layout editing, capacity or evaluation is derived from this mesh.",
+      "provenance": {
+        "generator": "Hi3D (hi3d.ai) image-to-3D",
+        "generatedAt": "2026-12-05",
+        "license": "private",
+        "referenceImageTask": "9ab3f8fa81304b74a544d9ca4e678b89",
+        "referenceImageModel": "Nano-Banana-Pro text_to_image, 4:3",
+        "modelTask": "1c26315ab4eb4e83a12227f6dc4661dc",
+        "modelSettings": "v3.0 quality (server standard), model_with_texture, PBR, GLB",
+        "modelPage": "https://www.hi3d.ai/3d-model/1c26315ab4eb4e83a12227f6dc4661dc",
+        "prompt": "Generic proposed new-build precision-manufacturing factory; warm white/sand cladding, glass lobby, teal fascia, three loading docks, empty flat roof; no logos, signage, text or solar panels.",
+        "realWorldLikeness": "Fictional concept for the planned building in draft GEOM-B (80 x 60 x 12 m, assumed). Not a design, permit drawing or real building."
+      },
+      "source": {
+        "bytes": 49351280
+      },
+      "calibration": {
+        "method": "Main body measured at a 25-60% height band (1/99 percentiles) and fitted to the stated footprint; ground = 0.1th percentile y, roof = 98.5th percentile y; centred on x/z.",
+        "rotationDeg": 270,
+        "scale": {
+          "x": 83.4588930478442,
+          "y": 40.804796575281976,
+          "z": 89.31477333857646
+        },
+        "verticalDistortion": "Vertical scale is ~0.47 of horizontal to meet the stated height; facade proportions are compressed."
+      },
+      "processing": {
+        "tool": "@gltf-transform 4 + meshoptimizer + sharp",
+        "steps": "dedup, weld, simplify ratio 0.12 (error 0.0008), prune, normals, weld, textures resized to 2048 JPEG q82, EXT_meshopt_compression",
+        "output": {
+          "bytes": 8305148,
+          "triangles": 233700
+        }
+      }
+    },
+    {
+      "id": "factory-03",
+      "factoryId": "FAC-03",
+      "viewer": "readonly",
+      "label": "Factory 03 (synthetic demo record)",
+      "file": "/models/factory-03.glb",
+      "dimensionsM": {
+        "length": 50,
+        "width": 40,
+        "height": 9
+      },
+      "role": "Read-only visual shell. No engineering roof geometry, layout editing, capacity or evaluation is derived from this mesh.",
+      "provenance": {
+        "generator": "Hi3D (hi3d.ai) image-to-3D",
+        "generatedAt": "2026-12-05",
+        "license": "private",
+        "referenceImageTask": "7d4ffd92a40d4416aaedca51326a531b",
+        "referenceImageModel": "Nano-Banana-Pro text_to_image, 4:3",
+        "modelTask": "bab63e6c2af34cf9af3649891ef199df",
+        "modelSettings": "v3.0 quality (server standard), model_with_texture, PBR, GLB",
+        "modelPage": "https://www.hi3d.ai/3d-model/bab63e6c2af34cf9af3649891ef199df",
+        "prompt": "Generic compact existing light-industrial factory; grey corrugated cladding, concrete dado, small glazed office, two roller doors, rooftop PV rows.",
+        "realWorldLikeness": "Fictional illustration for a synthetic demo record. Not a real or Beyonics facility; the rooftop panels are illustrative, not measured assets."
+      },
+      "source": {
+        "bytes": 49654000
+      },
+      "calibration": {
+        "method": "Main body measured at a 25-60% height band (1/99 percentiles) and fitted to the stated footprint; ground = 0.1th percentile y, roof = 98.5th percentile y; centred on x/z.",
+        "rotationDeg": 0,
+        "scale": {
+          "x": 50.5977954398815,
+          "y": 32.36141408683801,
+          "z": 50.03700198648993
+        },
+        "verticalDistortion": "Vertical scale is ~0.64 of horizontal to meet the stated height; facade proportions are compressed."
+      },
+      "processing": {
+        "tool": "@gltf-transform 4 + meshoptimizer + sharp",
+        "steps": "dedup, weld, simplify ratio 0.12 (error 0.0008), prune, normals, weld, textures resized to 2048 JPEG q82, EXT_meshopt_compression",
+        "output": {
+          "bytes": 8589016,
+          "triangles": 234226
+        }
+      }
+    },
+    {
+      "id": "utility-skid",
+      "file": "/models/scenery/utility-skid.glb",
+      "role": "Illustrative ground-level factory utility equipment only. Generated placements avoid buildings, annexes, parking, existing vehicles and OSM roads; no energy, cooling or engineering capacity is inferred from this prop.",
+      "fitEnvelopeM": {
+        "length": 3.6,
+        "width": 1.8,
+        "height": 2.5
+      },
+      "provenance": {
+        "generator": "Hi3D (hi3d.ai) image-to-3D",
+        "generatedAt": "2026-12-05",
+        "license": "private",
+        "referenceImageTask": "93d7c38c99f84a069dc7c4abaf27088e",
+        "referenceImageModel": "Nano-Banana 2 text_to_image, 1:1",
+        "modelTask": "3d8f732223134ec2999fb87ac57c4606",
+        "modelSettings": "v3.0 quality (server standard), model_with_texture, PBR, GLB",
+        "modelPage": "https://www.hi3d.ai/3d-model/3d8f732223134ec2999fb87ac57c4606",
+        "prompt": "One connected outdoor chilled-water utility skid with blue centrifugal pumps, silver pipes and flanges, an insulated buffer tank and a grey control cabinet on a galvanized base; fictional, with no branding or readable labels."
+      },
+      "source": {
+        "bytes": 51506968,
+        "triangles": 1945946
+      },
+      "calibration": {
+        "method": "At load time, uniformly fit the complete assembly into its 3.6 x 1.8 x 2.5 m envelope, centre x/z and set the lowest point to ground level. Preserve pipe and equipment proportions."
+      },
+      "processing": {
+        "tool": "@gltf-transform/cli 4.5.1",
+        "steps": "optimize, target simplification ratio 0.035 with error limit 0.0008, texture size 1024, WebP, EXT_meshopt_compression",
+        "output": {
+          "bytes": 1900616,
+          "triangles": 238666
+        }
+      }
+    },
+    {
+      "id": "city-sedan",
+      "file": "/models/scenery/city-sedan.glb",
+      "role": "Illustrative static road and parking vehicle. Positions follow OSM road lanes and clear generated forecourts, not live traffic data.",
+      "fitEnvelopeM": {
+        "length": 4.6,
+        "width": 1.9,
+        "height": 1.65
+      },
+      "provenance": {
+        "generator": "Hi3D image-to-3D",
+        "generatedAt": "2026-12-05",
+        "license": "private",
+        "referenceImageTask": "cad042648134456b99288ff1e96b10a7",
+        "modelTask": "bb8b9b36698f45debc18e0484a07da12",
+        "modelSettings": "v3.0 quality, model_with_texture, PBR",
+        "modelPage": "https://www.hi3d.ai/3d-model/bb8b9b36698f45debc18e0484a07da12"
+      },
+      "source": {
+        "bytes": 49489480,
+        "triangles": 1981362
+      },
+      "calibration": {
+        "method": "Uniform envelope fit, long axis along local z, centred x/z, bottom on ground."
+      },
+      "processing": {
+        "tool": "@gltf-transform/cli 4.5.1",
+        "steps": "meshopt, simplify ratio 0.008/error 0.002, 1024-pixel WebP textures",
+        "output": {
+          "bytes": 372356,
+          "triangles": 26220
+        }
+      }
+    },
+    {
+      "id": "traffic-signal",
+      "file": "/models/scenery/traffic-signal.glb",
+      "role": "Illustrative traffic signal at generated at-grade OSM junctions. Not an inventory of real installed signals and not a live signal controller.",
+      "fitEnvelopeM": {
+        "height": 4.1
+      },
+      "provenance": {
+        "generator": "Hi3D image-to-3D",
+        "generatedAt": "2026-12-05",
+        "license": "private",
+        "referenceImageTask": "8ae55144afe1444689dffc7151cbe5cb",
+        "modelTask": "0ff93fe3da404d11a8405dcc267d861c",
+        "modelSettings": "v3.0 quality, model_with_texture, PBR",
+        "modelPage": "https://www.hi3d.ai/3d-model/0ff93fe3da404d11a8405dcc267d861c"
+      },
+      "source": {
+        "bytes": 46077332,
+        "triangles": 1897138
+      },
+      "calibration": {
+        "method": "Uniform height fit to 4.1 metres, centred x/z, concrete foot on ground."
+      },
+      "processing": {
+        "tool": "@gltf-transform/cli 4.5.1",
+        "steps": "meshopt, simplify ratio 0.005/error 0.003, 1024-pixel WebP textures",
+        "output": {
+          "bytes": 161924,
+          "triangles": 9484
+        }
+      }
+    },
+    {
+      "id": "tropical-canopy",
+      "file": "/models/scenery/tropical-canopy.glb",
+      "role": "Illustrative tropical canopy tree. Irregular mixed planting follows OSM vegetation coverage and clear road verges; individual trees are not surveyed.",
+      "provenance": {
+        "generator": "Hi3D (hi3d.ai) image-to-3D",
+        "generatedAt": "2026-12-05",
+        "license": "private",
+        "referenceImageTask": "a1e5d674511841f4a7efeacc4902f4de",
+        "modelTask": "11001c39a2ff471d8da25ecb014f1112",
+        "modelSettings": "v2.1 quality, model_with_texture, PBR, GLB; explicitly approved retry",
+        "modelPage": "https://www.hi3d.ai/3d-model/11001c39a2ff471d8da25ecb014f1112"
+      },
+      "source": {
+        "bytes": 60205488,
+        "triangles": 1970846
+      },
+      "calibration": {
+        "method": "Uniform fit to 9 m height and maximum 11 m crown width, centred x/z with lowest point at ground; seeded instance height, crown width and rotation variation."
+      },
+      "processing": {
+        "tool": "@gltf-transform 4.5.1 + meshoptimizer",
+        "steps": "Optimize with welded UV-preserving simplification, meshopt compression and 1024 WebP textures. Retain baked canopy lighting at runtime. At most 160 new environment canopies, including 64 high-detail trees; distant woodland uses existing lightweight Hi3D rain trees.",
+        "output": {
+          "bytes": 744124,
+          "triangles": 34800
+        },
+        "near": {
+          "file": "/models/scenery/tropical-canopy-hi.glb",
+          "bytes": 995928,
+          "triangles": 76282
+        },
+        "far": {
+          "file": "/models/scenery/tropical-canopy-lo.glb",
+          "source": "Reused existing Hi3D rain-tree-lo.glb.",
+          "bytes": 27864,
+          "triangles": 154
+        }
+      }
+    }
+  ],
+  "failedGenerations": [
+    {
+      "id": "tropical-canopy-2026-12-05",
+      "referenceImageTask": "a1e5d674511841f4a7efeacc4902f4de",
+      "modelTask": "4da29ac4252f4afea72a65d659f78c5e",
+      "status": "failed",
+      "error": "GENERATE_RESULT_ERROR",
+      "retryTask": "11001c39a2ff471d8da25ecb014f1112",
+      "resolution": "User separately approved the current 45-point v2.1 quality/PBR retry; it succeeded and is stored as tropical-canopy. Refund of the failed task remains subject to the Hi3D account ledger."
+    }
+  ]
+}
