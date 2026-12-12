@@ -5,7 +5,7 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useOutletContext } from 'react-router-dom';
-import { Box, Check, ChevronDown, ChevronUp, Columns2, Copy, Factory, Grid3X3, House, Info, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelTop, Radio, ReceiptText, RefreshCw, RotateCcw, ScanLine, Settings, ShoppingBag, SunMedium, TriangleAlert, Zap, Redo2, RotateCw, Undo2, Clock, X, MousePointerClick, RectangleHorizontal, RectangleVertical, Save, Sparkles, Trash2, Sun } from 'lucide-react';
+import { Box, Check, ChevronDown, ChevronUp, Columns2, Copy, Factory, Grid3X3, House, Info, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelTop, Radio, ReceiptText, RefreshCw, RotateCcw, ScanLine, Settings, ShoppingBag, SunMedium, TriangleAlert, Zap, Redo2, Undo2, Clock, X, MousePointerClick, Save, Trash2, Sun } from 'lucide-react';
 import type { ProjectSummary } from '@/contracts/domain';
 import type { Factory as FactoryRecord } from '@/domain/enterprise/factories';
 import { StudioHeader } from '@/features/enterprise/FactoryStudio';
@@ -19,8 +19,9 @@ import { cn } from '@/components/ui/cn';
 import { ErrorState, Skeleton } from '@/components/feedback/States';
 import { SimulationBanner } from '@/components/evidence/SimulationBanner';
 import { toSceneModel, type SceneModel } from '@/features/gis/buildingModel';
-import { capacityKwp, panelGaps, panelRect, panelSize, panelsForCapacity, sameLayout, type PanelLayout } from './layout';
+import { capacityKwp, panelRect, panelsForCapacity, sameLayout, type PanelLayout } from './layout';
 import { useDesigns } from './designs';
+import { PanelDock } from './PanelDock';
 import { adviceText, bestSpots, checkLayout, reasonText } from './placement';
 import { PANEL_DRAG_TYPE, pickRoof } from './pick';
 import RoofPlan from './RoofPlan';
@@ -346,69 +347,9 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                   <div data-tone={check.meanAccess === null ? undefined : check.meanAccess < 0.9 ? 'warn' : 'ok'}><b>{check.meanAccess === null ? '–' : `${Math.round(check.meanAccess * 100)}%`}</b><span>sun access</span></div>
                 </div>
 
-                <Step n={1} title="Add panels" hint="Drag a card onto the roof, or click a card and then click the roof.">
-                  <div className="solar-groups">
-                    {PANEL_GROUPS.map((g) => {
-                      const active = st.placeMode && st.placeGroup.cols === g.cols && st.placeGroup.rows === g.rows;
-                      const [mw, ml] = panelSize(model, st.placeRot);
-                      const [gx, gz] = panelGaps(model);
-                      const w = g.cols * mw + (g.cols - 1) * gx, d = g.rows * ml + (g.rows - 1) * gz;
-                      return (
-                        <button
-                          key={g.name}
-                          type="button"
-                          className="solar-group-card"
-                          data-active={active || undefined}
-                          aria-pressed={active}
-                          draggable
-                          onDragStart={(e) => { st.setPlaceGroup({ cols: g.cols, rows: g.rows }); e.dataTransfer.setData(PANEL_DRAG_TYPE, `${g.cols}x${g.rows}`); e.dataTransfer.effectAllowed = 'copy'; }}
-                          onClick={() => { if (active) st.setPlaceMode(false); else { st.setPlaceGroup({ cols: g.cols, rows: g.rows }); st.setPlaceMode(true); } }}
-                          title={`${g.name}: ${g.note}`}
-                        >
-                          <span className="solar-group-preview" style={{ gridTemplateColumns: `repeat(${g.cols}, 1fr)` }} data-rot={st.placeRot} aria-hidden="true">
-                            {Array.from({ length: g.cols * g.rows }, (_, i) => <i key={i} />)}
-                          </span>
-                          <b>{g.name}</b>
-                          <span>{g.cols * g.rows} × {st.moduleW} W = {f.number(capacityKwp(g.cols * g.rows, st.moduleW), 1)} kW</span>
-                          <span className="text-subtle">{w.toFixed(1)} × {d.toFixed(1)} m</span>
-                          {active && <span className="solar-group-badge">Click the roof</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="solar-place-opts">
-                    <div className="solar-seg" role="group" aria-label="Module orientation">
-                      <button type="button" aria-pressed={st.placeRot === 0} onClick={() => st.setPlaceRot(0)}><RectangleVertical size={13} aria-hidden="true" /> Portrait</button>
-                      <button type="button" aria-pressed={st.placeRot === 90} onClick={() => st.setPlaceRot(90)}><RectangleHorizontal size={13} aria-hidden="true" /> Landscape</button>
-                    </div>
-                    <label className="solar-switch" title="Line panels up on the installer grid: rails and row spacing">
-                      <input type="checkbox" checked={st.gridSnap} onChange={(e) => st.setGridSnap(e.target.checked)} />
-                      <span aria-hidden="true" /> Snap to grid
-                    </label>
-                  </div>
-                  <Button size="sm" variant="secondary" className="w-full" icon={<Sparkles size={13} />} onClick={() => st.fillBest()} disabled={freeSpots === 0} title="Fill every free, unshaded spot on the grid, keeping walkways">
-                    {freeSpots ? `Fill all sunny spots (+${f.number(freeSpots)})` : 'Roof is full'}
-                  </Button>
-                </Step>
+                <p className="solar-side-tip"><MousePointerClick size={14} aria-hidden="true" /> Add and move panels with the tools on the view (bottom-right).</p>
 
-                <Step n={2} title="Arrange">
-                  {st.selection.length ? (
-                    <div className="solar-selbar">
-                      <span><b>{st.selection.length}</b> selected · {f.number(capacityKwp(st.selection.length, st.moduleW), 1)} kW</span>
-                      <div>
-                        <button type="button" onClick={() => st.rotateSelected()} title="Rotate (R)"><RotateCw size={14} /> Rotate</button>
-                        <button type="button" onClick={() => st.removeSelected()} title="Remove (Delete)" data-tone="bad"><Trash2 size={14} /> Remove</button>
-                        <button type="button" onClick={() => st.setSelection([])} title="Deselect (Esc)" aria-label="Deselect"><X size={14} /></button>
-                      </div>
-                    </div>
-                  ) : null}
-                  <ul className="solar-howto">
-                    <li><kbd>Click</kbd> a module · <kbd>Double-click</kbd> its whole table · <kbd>Shift</kbd> add more</li>
-                    <li><kbd>Drag</kbd> to move · <kbd>←↑→↓</kbd> nudge · <kbd>R</kbd> rotate · <kbd>Del</kbd> remove</li>
-                  </ul>
-                </Step>
-
-                <Step n={3} title="Check">
+                <Step title="Is the layout OK?">
                   <ul className="solar-checks" aria-label="Placement checks">
                     <CheckItem ok={check.valid} label={check.valid ? 'On usable roof, clear of plant and each other' : `${check.invalidPanels.size} module${check.invalidPanels.size === 1 ? '' : 's'} blocked`}>
                       {(['OFF_ROOF', 'OBSTACLE', 'OVERLAP'] as const).filter((k) => check.counts[k]).map((k) => <li key={k}>{check.counts[k]} × {reasonText(model, k)}</li>)}
@@ -424,7 +365,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
                   </ul>
                 </Step>
 
-                <Step n={4} title="My designs" hint="Save layouts as you go and switch between them.">
+                <Step title="My designs" hint="Click a design to put it back on the roof.">
                   <DesignsCard projectId={project.id} model={model} />
                 </Step>
 
@@ -519,9 +460,10 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
               {showBefore ? `Before: the original factory (revision ${st.revision} baseline view). Same camera; switch to After to see the ${st.pathway.id} draft.` : 'Stage view: the proposed PV is not yet installed at this point of the roadmap timeline.'}
             </div>
           )}
+          {!hideProposed && st.layout && <PanelDock model={model} projectId={project.id} freeSpots={freeSpots} />}
           {st.placeMode && (
             <div className="solar-place-hint" role="status">
-              <MousePointerClick size={14} aria-hidden="true" /> Click the roof to place {st.placeGroup.cols * st.placeGroup.rows === 1 ? 'a module' : `a ${st.placeGroup.cols} × ${st.placeGroup.rows} table`} ({st.placeRot === 0 ? 'portrait' : 'landscape'}). Green: good spot · amber: shaded · red: not allowed. Esc to stop.
+              <MousePointerClick size={14} aria-hidden="true" /> Click the roof to place {st.placeGroup.cols * st.placeGroup.rows === 1 ? 'a module' : `a ${st.placeGroup.cols} × ${st.placeGroup.rows} table`} <span className="solar-legend"><i data-tone="ok" /> good <i data-tone="warn" /> shaded <i data-tone="bad" /> not allowed</span> · Esc to stop
             </div>
           )}
           {(st.rejection || st.advisory) && (
@@ -922,18 +864,10 @@ function Toggle({ on, onClick, label, icon }: { on: boolean; onClick: () => void
   );
 }
 
-/** Ready-made mounting tables. A 500 W module is about 1.1 × 2.0 m; what reads as "one big panel" on a real roof is several modules on one frame. */
-const PANEL_GROUPS = [
-  { name: 'Single module', cols: 1, rows: 1, note: 'one module, for filling gaps' },
-  { name: 'Row of 4', cols: 4, rows: 1, note: 'four modules side by side on one rail' },
-  { name: 'Table 5 × 2', cols: 5, rows: 2, note: 'ten modules on one frame, two rows' },
-  { name: 'Table 10 × 2', cols: 10, rows: 2, note: 'twenty modules: a typical string on one frame' },
-] as const;
-
-function Step({ n, title, hint, children }: { n: number; title: string; hint?: string; children: ReactNode }) {
+function Step({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <div className="solar-step">
-      <div className="solar-step-head"><span className="solar-step-n">{n}</span><b>{title}</b></div>
+      <div className="solar-step-head"><b>{title}</b></div>
       {hint && <p className="solar-step-hint">{hint}</p>}
       {children}
     </div>
