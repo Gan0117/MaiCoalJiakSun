@@ -22,6 +22,13 @@ const PAGES: Record<string, LazyExoticComponent<ComponentType>> = {
   privacy: lazy(() => import('@/features/privacy/PrivacyPage')),
 };
 
+const PolicyAdminListPage = lazy(() =>
+  import('@/features/policy-admin/PolicyAdminPage').then((m) => ({ default: m.PolicyAdminListPage })),
+);
+const PolicyAdminDetailPage = lazy(() =>
+  import('@/features/policy-admin/PolicyAdminPage').then((m) => ({ default: m.PolicyAdminDetailPage })),
+);
+
 /** Every navigation entry must have a page; fail loudly during development. */
 for (const item of NAV_ITEMS) {
   if (!PAGES[item.key]) throw new Error(`No page registered for nav item "${item.key}"`);
@@ -48,8 +55,14 @@ export const routes: RouteObject[] = [
       {
         path: '/app/projects/:projectId',
         element: <ProjectContext />,
-        children: [{ path: 'studio', element: <div className="solar-workspace h-full"><Suspense fallback={null}><StudioSlot /></Suspense></div> }],
+        children: [
+          { path: 'studio', element: <div className="solar-workspace h-full"><Suspense fallback={null}><StudioSlot /></Suspense></div> },
+          { path: 'policy', element: <Suspense fallback={null}><PAGES.policy /></Suspense> },
+          { path: 'finance', element: <Suspense fallback={null}><PAGES.finance /></Suspense> },
+        ],
       },
+      { path: '/admin/policies', element: <Suspense fallback={null}><PolicyAdminListPage /></Suspense> },
+      { path: '/admin/policies/:id', element: <Suspense fallback={null}><PolicyAdminDetailPage /></Suspense> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
