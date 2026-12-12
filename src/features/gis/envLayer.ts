@@ -40,6 +40,10 @@ export const ENV_LAYER_ID = 'ep-env-3d';
 const NEAR_M = 800;
 /** High-detail models within this distance (m) of the view centre. */
 const HI_M = 260;
+/** 3D buildings only around the view (a moderate zoom-out), not the whole area. */
+const BUILDING_RADIUS_M = 1800;
+/** Within this distance some footprints use the newer, detailed Hi3D building models. */
+const UPGRADE_M = 500;
 const MAX_NEAR_TREES = 7000;
 const MAX_FAR_TREES = 90_000;
 /** Scenery half-size (m): ~1.5 km close up, growing as the camera pulls back, up to the ~5 km area. */
@@ -262,8 +266,8 @@ export class EnvLayer implements CustomLayerInterface {
         return avoidBoxes.some(([w, s2, e, n]) => p[0] >= w - dLon && p[0] <= e + dLon && p[1] >= s2 - dLat && p[1] <= n + dLat);
       };
       // Every real footprint in range: full detail close, low-poly beyond.
-      for (const p of buildingPlacements(bld.list, origin, { radiusM: radius * 1.2, max: 40_000, avoid: inYard })) placements.push(d2(p) > NEAR_M * NEAR_M ? { ...p, lod: true } : d2(p) < HI_M * HI_M ? { ...p, hi: true } : p);
-      placements.push(...landmarkPlacements(origin, radius * 1.2));
+      for (const p of buildingPlacements(bld.list, origin, { radiusM: Math.min(radius * 1.2, BUILDING_RADIUS_M), max: 40_000, avoid: inYard, upgradeRadiusM: UPGRADE_M })) placements.push(d2(p) > NEAR_M * NEAR_M ? { ...p, lod: true } : d2(p) < HI_M * HI_M ? { ...p, hi: true } : p);
+      placements.push(...landmarkPlacements(origin, Math.min(radius * 1.2, BUILDING_RADIUS_M)).map((p) => ({ ...p, hi: true })));
     }
     const lonLat = (x: number, z: number): LonLat => [origin[0] + x / (111_320 * Math.cos(origin[1] * Math.PI / 180)), origin[1] - z / 110_574];
     const junctions = streetJunctions(roads, origin).filter((j) => !inFactoryYard(lonLat(j.x, j.z)));

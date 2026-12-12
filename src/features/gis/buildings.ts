@@ -103,21 +103,17 @@ export function buildingIndex(list: Building[], cellM = 60) {
 const footprintSeed = (b: Building) => hash01(Math.round(b.lon * 1e5), Math.round(b.lat * 1e5), 41);
 
 /**
- * Model for a real footprint, following what the satellite view shows in the
- * industrial parks: most sheds are mid-size factory units with a front
- * office; some large warehouses carry rooftop solar; long narrow 4–5 storey
- * slabs next to the factories are worker dormitories.
+ * Newer Hi3D model for a footprint near the view, following the satellite
+ * view of the industrial parks: many mid-size sheds are factory units with a
+ * front office, some large warehouses carry rooftop solar, and long narrow
+ * slabs next to the factories are worker dormitories. Others keep their model.
  */
 export function buildingKind(b: Building, industrialNeighbours = 0): { kind: PropKind; height: number } {
   const area = b.length * b.width;
   const s = footprintSeed(b);
-  if (b.type === 0) {
-    if (area >= 5000) return { kind: s < 0.3 ? 'bSolarWarehouse' : 'bFactory', height: b.measuredHeight ? b.height : Math.max(b.height, 11) };
-    return { kind: 'bFactory', height: b.measuredHeight ? b.height : Math.max(b.height, area >= 600 ? 9 : 6) };
-  }
+  if (b.type === 0 && area >= 5000 && s < 0.3) return { kind: 'bSolarWarehouse', height: b.measuredHeight ? b.height : Math.max(b.height, 11) };
+  if (b.type === 0 && area >= 600 && area < 5000 && s < 0.6) return { kind: 'bFactory', height: b.measuredHeight ? b.height : Math.max(b.height, 9) };
   const slab = b.length >= 35 && b.length <= 75 && b.width >= 10 && b.width <= 17;
-  // Small sheds inside an industrial block are guardhouses / utility rooms with metal roofs, not homes.
-  if (b.type === 3 && industrialNeighbours >= 6 && area < 400) return { kind: 'bFactory', height: b.measuredHeight ? b.height : 4 + s };
   if ((b.type === 1 || b.type === 2) && slab && industrialNeighbours >= 3) return { kind: 'bDormitory', height: b.measuredHeight ? b.height : 15 + s * 3 };
   return { kind: BUILDING_PROP[b.type], height: b.height };
 }
@@ -160,7 +156,7 @@ export function landmarkPlacements(origin: LonLat, radiusM: number): Placement[]
   });
 }
 
-export function buildingPlacements(list: Building[], origin: LonLat, opts: { radiusM?: number; max?: number; avoid?: (p: LonLat, b: Building) => boolean } = {}): Placement[] {
+export function buildingPlacements(list: Building[], origin: LonLat, opts: { radiusM?: number; max?: number; avoid?: (p: LonLat, b: Building) => boolean; upgradeRadiusM?: number } = {}): Placement[] {
   const r = opts.radiusM ?? 1500;
   const kx = mLon(origin[1]);
   const out: (Placement & { d2: number })[] = [];
@@ -171,7 +167,8 @@ export function buildingPlacements(list: Building[], origin: LonLat, opts: { rad
     const d2 = x * x + z * z;
     if (d2 > r * r) return;
     if (opts.avoid?.([b.lon, b.lat], b) || nearLandmark([b.lon, b.lat])) return;
-    const { kind, height } = buildingKind(b, neighbours[i]);
+    // Close to the view, some footprints get the newer Hi3D factory / solar warehouse / dormitory models.
+    const { kind, height } = d2 <= (opts.upgradeRadiusM ?? 0) ** 2 ? buildingKind(b, neighbours[i]) : { kind: BUILDING_PROP[b.type], height: b.height };
     out.push({ kind, x, z, rot: b.angle, scale: 1, size: [b.length, height, b.width], seed: footprintSeed(b), d2 });
   });
   out.sort((a, b) => a.d2 - b.d2);

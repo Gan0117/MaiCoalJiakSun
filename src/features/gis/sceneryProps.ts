@@ -261,7 +261,7 @@ function fallbackProp(kind: PropKind): PropParts {
 }
 
 /** Kinds with a low-poly far-view model (`*-lo.glb`) and a high-detail close-up model (`*-hi.glb`). */
-const HAS_LOD = new Set<PropKind>(['rainTree', 'canopyTree', 'palm', 'shrub', 'bWarehouse', 'bTerrace', 'bShophouse', 'bHouse', 'bFactory', 'bSolarWarehouse', 'bDormitory']);
+const HAS_LOD = new Set<PropKind>(['rainTree', 'canopyTree', 'palm', 'shrub', 'bWarehouse', 'bTerrace', 'bShophouse', 'bHouse']);
 export type PropKey = PropKind | `${PropKind}:lo` | `${PropKind}:hi`;
 export type PropKeyFull = PropKey | `${PropKind}:hi`;
 export const propKey = (p: { kind: PropKind; lod?: boolean; hi?: boolean }): PropKeyFull =>
@@ -303,69 +303,11 @@ function dropGroundPad(geometry: THREE.BufferGeometry): void {
   geometry.setIndex(keep);
 }
 
-/** Gable (or hip) roof over a unit footprint, ridge along x, from y0 to y1. */
-function roofPrism(y0: number, y1: number, hip = 0): THREE.BufferGeometry {
-  const r = 0.5 - hip;
-  const v = [
-    -0.5, y0, -0.5, 0.5, y0, -0.5, 0.5, y0, 0.5, -0.5, y0, 0.5, // eaves
-    -r, y1, 0, r, y1, 0, // ridge
-  ];
-  const idx = [0, 4, 1, 1, 4, 5, 3, 2, 4, 2, 5, 4, 0, 3, 4, 1, 5, 2];
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-  g.setIndex(idx);
-  const flat = g.toNonIndexed();
-  flat.computeVertexNormals();
-  return flat;
-}
-
-/**
- * Light stand-ins for the Hi3D building models at middle and far distance,
- * drawn to match each model's look (thousands of instances; the Hi3D mesh
- * is used close up only). Unit box, long side along x, front facing +z.
- */
-function proceduralBuilding(kind: 'bFactory' | 'bSolarWarehouse' | 'bDormitory', far: boolean): PropParts {
-  const mat = (color: string, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
-  const box = (sx: number, sy: number, sz: number, x: number, y: number, z: number) => new THREE.BoxGeometry(sx, sy, sz).translate(x, y + sy / 2, z);
-  const parts: PropParts['parts'] = [];
-  if (kind === 'bFactory') {
-    parts.push({ geometry: box(1, 0.78, 1, 0, 0, 0), material: mat('#e3e6e8') });
-    parts.push({ geometry: roofPrism(0.78, 1), material: mat('#b7bec4', { metalness: 0.3, roughness: 0.55, side: THREE.DoubleSide }) });
-    if (!far) {
-      parts.push({ geometry: box(0.3, 0.62, 0.14, -0.33, 0, 0.47), material: mat('#58788c', { metalness: 0.4, roughness: 0.2 }) });
-      for (const x of [0.05, 0.22, 0.39]) parts.push({ geometry: box(0.12, 0.42, 0.01, x, 0, 0.5), material: mat('#3d4247') });
-      parts.push({ geometry: box(1.002, 0.12, 1.002, 0, 0, 0), material: mat('#bfc4c7') });
-    }
-  } else if (kind === 'bSolarWarehouse') {
-    parts.push({ geometry: box(1, 0.8, 1, 0, 0, 0), material: mat('#e8eaeb') });
-    parts.push({ geometry: roofPrism(0.8, 0.95), material: mat('#c3c8cc', { metalness: 0.3, roughness: 0.55, side: THREE.DoubleSide }) });
-    const panel = mat('#25386b', { metalness: 0.5, roughness: 0.25 });
-    for (const side of [-1, 1]) for (let i = 0; i < (far ? 1 : 4); i++) {
-      const n = far ? 1 : 4;
-      const w = 0.9 / n;
-      const g = new THREE.BoxGeometry(w * 0.92, 0.008, 0.36).rotateX(side * Math.atan2(0.15, 0.5)).translate(-0.45 + w * (i + 0.5), 0.88, side * 0.24);
-      parts.push({ geometry: g, material: panel });
-    }
-    if (!far) for (let i = 0; i < 6; i++) parts.push({ geometry: box(0.07, 0.35, 0.01, -0.4 + i * 0.16, 0, 0.5), material: mat('#4a5056') });
-  } else {
-    parts.push({ geometry: box(1, 0.3, 1, 0, 0, 0), material: mat('#a8bdd2') });
-    parts.push({ geometry: box(1, 0.55, 1, 0, 0.3, 0), material: mat('#eee2c3') });
-    parts.push({ geometry: roofPrism(0.85, 1, 0.12), material: mat('#c4623a', { side: THREE.DoubleSide }) });
-    if (!far) for (let f = 0; f < 4; f++) parts.push({ geometry: box(0.94, 0.05, 0.02, 0, 0.12 + f * 0.19, 0.5), material: mat('#6f8599') });
-  }
-  return { parts, fallback: false };
-}
-
 export function loadProp(key: PropKey): Promise<PropParts> {
   let p = cache.get(key);
   if (!p) {
     const lod = key.endsWith(':lo') ? 'lo' : key.endsWith(':hi') ? 'hi' : '';
     const kind = (lod ? key.slice(0, -3) : key) as PropKind;
-    if ((kind === 'bFactory' || kind === 'bSolarWarehouse' || kind === 'bDormitory') && lod !== 'hi') {
-      p = Promise.resolve(proceduralBuilding(kind, lod === 'lo'));
-      cache.set(key, p);
-      return p;
-    }
     p = loader
       .loadAsync(lod ? PROP_URLS[kind].replace(/\.glb$/, `-${lod}.glb`) : PROP_URLS[kind])
       .then((g) => {
