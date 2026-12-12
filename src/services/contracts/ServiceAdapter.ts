@@ -23,6 +23,23 @@ import type { PathwayRankingResult, DecisionCandidate, RankingObjective } from '
 import type { PolicyCompatibilityResult, PolicyEvaluationInput, PolicyEvaluationResult, PolicyVersionRecord } from '@/domain/policy/evaluation';
 import type { P02Blocker } from '@/domain/blockers/engine';
 import type { PolicyDraft, PolicyTestOutcome } from '@/domain/policy/versions';
+import type {
+  CopilotMessage,
+  DiagnosisEventRecord,
+  ExpansionCase,
+  FinanceApplication,
+  FundingSourceRecord,
+  LandlordProposal,
+  MonitoringAlertSettings,
+  MonitoringObservation,
+  ProviderDirectoryEntry,
+  Quote,
+  QuoteSensitivityResult,
+  RegionalAggregateDto,
+  ReportRecord,
+  RevisionProposal,
+} from '@/contracts/p04';
+import type { BuildReportInput } from '@/domain/adoption/reports';
 
 export type GeometryStatus = 'VERIFIED' | 'ESTIMATED' | 'SIMULATED';
 
@@ -243,6 +260,24 @@ export interface ServiceAdapter {
   getSiteGeometry(siteId: string): Promise<SiteGeometry>;
   /** Monthly energy for an evaluated fixture scenario; empty when the scenario has none. */
   getMonthlyEnergy(scenarioId: string): Promise<MonthlyEnergy[]>;
+  /* --- Package 04: Adoption, Financing Execution, Monitoring, Reports & Copilot --- */
+  getQuotes(projectId: string, signal?: AbortSignal): Promise<Quote[]>;
+  getQuoteBSensitivity(projectId: string, signal?: AbortSignal): Promise<QuoteSensitivityResult | null>;
+  getFinanceApplication(projectId: string, signal?: AbortSignal): Promise<FinanceApplication | null>;
+  listFundingSources(): Promise<FundingSourceRecord[]>;
+  getLandlordProposal(projectId: string, signal?: AbortSignal): Promise<LandlordProposal | null>;
+  listProviderDirectory(): Promise<ProviderDirectoryEntry[]>;
+  getMonitoringObservations(projectId: string, signal?: AbortSignal): Promise<MonitoringObservation[]>;
+  getDiagnosisEvents(projectId: string, signal?: AbortSignal): Promise<DiagnosisEventRecord[]>;
+  getExpansionCases(projectId: string, signal?: AbortSignal): Promise<ExpansionCase[]>;
+  getRevisionProposal(projectId: string, signal?: AbortSignal): Promise<RevisionProposal | null>;
+  getMonitoringSettings(projectId: string, signal?: AbortSignal): Promise<MonitoringAlertSettings>;
+  getRegionalAggregates(scope: RoleScope, signal?: AbortSignal): Promise<RegionalAggregateDto[]>;
+  sendCopilotMessage(
+    req: { prompt: string; projectId: string; scenarioId: string; panel: string; role: Role; scenarioResult?: ScenarioResult | null },
+    signal?: AbortSignal,
+  ): Promise<CopilotMessage>;
+  generateReport(req: BuildReportInput, signal?: AbortSignal): Promise<ReportRecord>;
 }
 
 /** Common evidence label used by adapters for fixture-backed values. */
