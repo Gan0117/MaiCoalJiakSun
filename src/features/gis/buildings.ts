@@ -169,13 +169,13 @@ export const FACTORY_VIEW_BEARING_DEG = -28;
  * selected factory, clear of the side panels? `ahead` runs along the view
  * bearing; the view reaches ~75 m behind the factory and ~150 m ahead.
  */
-export function inFactoryView(east: number, north: number): boolean {
+export function inFactoryView(east: number, north: number, loose = false): boolean {
   const t = (FACTORY_VIEW_BEARING_DEG * Math.PI) / 180;
   const ahead = east * Math.sin(t) + north * Math.cos(t);
   const side = east * Math.cos(t) - north * Math.sin(t);
   // The factory list panel covers the upper left of the map (the ground ahead on the left side).
   const left = ahead < 0 ? -70 : -20 - ahead * 0.1;
-  return ahead >= -75 && ahead <= 150 && side >= left && side <= 45 + (ahead + 75) * 0.3;
+  return ahead >= -75 && ahead <= 150 && side >= left && side <= (loose ? 45 + (ahead + 75) * 0.3 : 30 + (ahead + 75) * 0.25);
 }
 
 export function showcaseKinds(list: Building[], anchors: LonLat[], skip: (b: Building) => boolean = () => false, radiusM = 210): Map<Building, { kind: PropKind; height: number }> {
@@ -188,7 +188,7 @@ export function showcaseKinds(list: Building[], anchors: LonLat[], skip: (b: Bui
         const x = (b.lon - a[0]) * kx, n = (b.lat - a[1]) * M_LAT;
         return { b, x, n, d: Math.hypot(x, n) };
       })
-      .filter(({ b, d, x, n }) => d <= radiusM && inFactoryView(x, n) && !out.has(b) && !skip(b))
+      .filter(({ b, d, x, n }) => d <= radiusM && inFactoryView(x, n, true) && !out.has(b) && !skip(b))
       .sort((p, q) => p.d - q.d);
     const sheds = near.filter(({ b }) => b.type === 0 && b.length * b.width >= 400);
     const solar = [...sheds].sort((p, q) => q.b.length * q.b.width - p.b.length * p.b.width)[0];
