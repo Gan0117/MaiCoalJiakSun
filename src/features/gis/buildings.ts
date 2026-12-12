@@ -156,7 +156,52 @@ export function landmarkPlacements(origin: LonLat, radiusM: number): Placement[]
   });
 }
 
-export function buildingPlacements(list: Building[], origin: LonLat, opts: { radiusM?: number; max?: number; avoid?: (p: LonLat, b: Building) => boolean; upgradeRadiusM?: number } = {}): Placement[] {
+/**
+ * Around each factory, make sure every newer building type is in the first
+ * view: the largest nearby shed becomes a solar warehouse, the next nearest
+ * sheds factory units, and the nearest long building a worker dormitory.
+ */
+/** Selecting a factory frames it at this bearing (degrees, ExplorePage fitFactory). */
+export const FACTORY_VIEW_BEARING_DEG = -28;
+
+/**
+ * Is a point (metres east / north of the factory) inside the first view of a
+ * selected factory, clear of the side panels? `ahead` runs along the view
+ * bearing; the view reaches ~75 m behind the factory and ~150 m ahead.
+ */
+export function inFactoryView(east: number, north: number): boolean {
+  const t = (FACTORY_VIEW_BEARING_DEG * Math.PI) / 180;
+  const ahead = east * Math.sin(t) + north * Math.cos(t);
+  const side = east * Math.cos(t) - north * Math.sin(t);
+  // The factory list panel covers the upper left of the map (the ground ahead on the left side).
+  const left = ahead < 0 ? -70 : -20 - ahead * 0.1;
+  return ahead >= -75 && ahead <= 150 && side >= left && side <= 45 + (ahead + 75) * 0.3;
+}
+
+export function showcaseKinds(list: Building[], anchors: LonLat[], skip: (b: Building) => boolean = () => false, radiusM = 210): Map<Building, { kind: PropKind; height: number }> {
+  const out = new Map<Building, { kind: PropKind; height: number }>();
+  for (const a of anchors) {
+    const kx = mLon(a[1]);
+    // Pick from what the selected-factory view shows (the side panels cover the edges).
+    const near = list
+      .map((b) => {
+        const x = (b.lon - a[0]) * kx, n = (b.lat - a[1]) * M_LAT;
+        return { b, x, n, d: Math.hypot(x, n) };
+      })
+      .filter(({ b, d, x, n }) => d <= radiusM && inFactoryView(x, n) && !out.has(b) && !skip(b))
+      .sort((p, q) => p.d - q.d);
+    const sheds = near.filter(({ b }) => b.type === 0 && b.length * b.width >= 400);
+    const solar = [...sheds].sort((p, q) => q.b.length * q.b.width - p.b.length * p.b.width)[0];
+    if (solar) out.set(solar.b, { kind: 'bSolarWarehouse', height: solar.b.measuredHeight ? solar.b.height : Math.max(solar.b.height, 11) });
+    for (const { b } of sheds.filter((s) => s !== solar).slice(0, 3)) out.set(b, { kind: 'bFactory', height: b.measuredHeight ? b.height : Math.max(b.height, 9) });
+    const homes = near.filter(({ b }) => b.type !== 0 && b.length >= 14 && b.width >= 7);
+    const dorm = homes.find(({ b }) => b.length >= 30) ?? homes[0];
+    if (dorm) out.set(dorm.b, { kind: 'bDormitory', height: 15 });
+  }
+  return out;
+}
+
+export function buildingPlacements(list: Building[], origin: LonLat, opts: { radiusM?: number; max?: number; avoid?: (p: LonLat, b: Building) => boolean; upgradeRadiusM?: number; forced?: Map<Building, { kind: PropKind; height: number }> } = {}): Placement[] {
   const r = opts.radiusM ?? 1500;
   const kx = mLon(origin[1]);
   const out: (Placement & { d2: number })[] = [];
@@ -168,8 +213,8 @@ export function buildingPlacements(list: Building[], origin: LonLat, opts: { rad
     if (d2 > r * r) return;
     if (opts.avoid?.([b.lon, b.lat], b) || nearLandmark([b.lon, b.lat])) return;
     // Close to the view, some footprints get the newer Hi3D factory / solar warehouse / dormitory models.
-    const { kind, height } = d2 <= (opts.upgradeRadiusM ?? 0) ** 2 ? buildingKind(b, neighbours[i]) : { kind: BUILDING_PROP[b.type], height: b.height };
-    out.push({ kind, x, z, rot: b.angle, scale: 1, size: [b.length, height, b.width], seed: footprintSeed(b), d2 });
+    const { kind, height } = opts.forced?.get(b) ?? (d2 <= (opts.upgradeRadiusM ?? 0) ** 2 ? buildingKind(b, neighbours[i]) : { kind: BUILDING_PROP[b.type], height: b.height });
+    out.push({ kind, x, z, rot: b.angle, scale: 1, size: [b.length, height, b.width], seed: footprintSeed(b), d2, ...(opts.forced?.has(b) ? { hi: true } : {}) });
   });
   out.sort((a, b) => a.d2 - b.d2);
   return out.slice(0, opts.max ?? 5000).map(({ d2: _d2, ...p }) => p);

@@ -10,9 +10,10 @@
 import * as THREE from 'three';
 import type { CustomLayerInterface, Map as MLMap, MapGeoJSONFeature } from 'maplibre-gl';
 import type { LonLat } from '@/domain/geometry/polygon';
-import { pointInRings, roadLamps, roadVehicles, scatterVegetation, streetTrees, vegetationKind, vergeGroves, type VegetationArea } from './scenery';
+import { pointInRings, roadLamps, roadVehicles, scatterVegetation, streetTrees, vegetationKind, vergeGroves, type PropKind, type VegetationArea } from './scenery';
 import { disposeObject, instancedProps, loadProps, propKey } from './sceneryProps';
-import { buildingIndex, buildingPlacements, landmarkPlacements, BUILDINGS_URL, decodeBuildings, inCoverage, type Building, type BuildingData } from './buildings';
+import { CANONICAL_FACTORIES } from '@/domain/enterprise/factories';
+import { buildingIndex, buildingPlacements, inFactoryView, landmarkPlacements, showcaseKinds, BUILDINGS_URL, decodeBuildings, inCoverage, type Building, type BuildingData } from './buildings';
 import { neighbourhoodDetails, vegetationShadows } from './sceneDetails';
 import { roadFurnitureDetails } from './industrialDetails';
 import { signalPlacements, streetJunctions, streetNetwork, type ContextRoad } from './trafficContext';
@@ -44,6 +45,12 @@ const HI_M = 260;
 const BUILDING_RADIUS_M = 1800;
 /** Within this distance some footprints use the newer, detailed Hi3D building models. */
 const UPGRADE_M = 500;
+let showcaseCache: { list: Building[]; key: unknown; map: ReturnType<typeof showcaseKinds> } | null = null;
+/** Newer building types guaranteed next to each factory (computed once per building list). */
+function showcase(list: Building[], key: unknown, skip: (b: Building) => boolean) {
+  if (showcaseCache?.list !== list || showcaseCache.key !== key) showcaseCache = { list, key, map: showcaseKinds(list, CANONICAL_FACTORIES.map((f) => f.anchor), skip) };
+  return showcaseCache.map;
+}
 const MAX_NEAR_TREES = 7000;
 const MAX_FAR_TREES = 90_000;
 /** Scenery half-size (m): ~1.5 km close up, growing as the camera pulls back, up to the ~5 km area. */
@@ -266,7 +273,35 @@ export class EnvLayer implements CustomLayerInterface {
         return avoidBoxes.some(([w, s2, e, n]) => p[0] >= w - dLon && p[0] <= e + dLon && p[1] >= s2 - dLat && p[1] <= n + dLat);
       };
       // Every real footprint in range: full detail close, low-poly beyond.
-      for (const p of buildingPlacements(bld.list, origin, { radiusM: Math.min(radius * 1.2, BUILDING_RADIUS_M), max: 40_000, avoid: inYard, upgradeRadiusM: UPGRADE_M })) placements.push(d2(p) > NEAR_M * NEAR_M ? { ...p, lod: true } : d2(p) < HI_M * HI_M ? { ...p, hi: true } : p);
+      for (const p of buildingPlacements(bld.list, origin, { radiusM: Math.min(radius * 1.2, BUILDING_RADIUS_M), max: 40_000, avoid: inYard, upgradeRadiusM: UPGRADE_M, forced: showcase(bld.list, avoidBoxes, (b) => inYard([b.lon, b.lat], b)) })) placements.push(d2(p) > NEAR_M * NEAR_M ? { ...p, lod: true } : d2(p) < HI_M * HI_M ? { ...p, hi: true } : p);
+      const lonLat = (x: number, z: number): LonLat => [origin[0] + x / (111_320 * Math.cos(origin[1] * Math.PI / 180)), origin[1] - z / 110_574];
+      // Each factory's own compact substation and wastewater plant, on open ground in its first view.
+      for (const f of CANONICAL_FACTORIES) {
+        const fx = (f.anchor[0] - origin[0]) * 111_320 * Math.cos(origin[1] * Math.PI / 180), fz = (origin[1] - f.anchor[1]) * 110_574;
+        if (fx * fx + fz * fz > BUILDING_RADIUS_M ** 2) continue;
+        const seen = (kind: string) => placements.some((q) => q.kind === kind && inFactoryView(q.x - fx, fz - q.z) && Math.hypot(q.x - fx, q.z - fz) < 230);
+        const facilities: [PropKind, [number, number, number]][] = [['substation', [16, 6, 13]], ['sewagePlant', [24, 4, 18]]];
+        // No real long building in view to show as a dormitory: put one on clear ground.
+        if (!seen('bDormitory')) facilities.push(['bDormitory', [26, 14, 10]]);
+        if (!seen('bFactory')) facilities.push(['bFactory', [30, 9, 20]]);
+        // Larger pieces first, so the small facilities fill the gaps left.
+        facilities.sort((p, q) => q[1][0] * q[1][2] - p[1][0] * p[1][2]);
+        for (const [kind, size] of facilities) {
+          // Nearest clear ground in the factory's first view, on any side of it.
+          for (let k = 0; k < 900; k++) {
+            const ang = k * 2.39996, r = 58 + Math.sqrt(k) * 6; // clear of the factory model, which hides what is just behind it
+            const x = fx + Math.cos(ang) * r, z = fz + Math.sin(ang) * r;
+            if (!inFactoryView(x - fx, fz - z)) continue;
+            const reach = Math.hypot(size[0], size[2]) / 2 + 1;
+            const p = lonLat(x, z);
+            // Clear of drawn buildings (footprints hidden under a factory yard do not count) and roads.
+            if (inFactoryYard(p) || network.at(x, z, reach) || placements.some((q) => q.size && Math.hypot(q.x - x, q.z - z) < reach + Math.hypot(q.size[0], q.size[2]) / 2)) continue;
+            if (placements.some((q) => (q.kind === 'substation' || q.kind === 'sewagePlant' || ((q.kind === 'bDormitory' || q.kind === 'bFactory') && !q.seed)) && Math.hypot(q.x - x, q.z - z) < 30)) continue;
+            placements.push({ kind, x, z, rot: Math.atan2(fz - z, fx - x), scale: 1, size: [...size], hi: true });
+            break;
+          }
+        }
+      }
       placements.push(...landmarkPlacements(origin, Math.min(radius * 1.2, BUILDING_RADIUS_M)).map((p) => ({ ...p, hi: true })));
     }
     const lonLat = (x: number, z: number): LonLat => [origin[0] + x / (111_320 * Math.cos(origin[1] * Math.PI / 180)), origin[1] - z / 110_574];

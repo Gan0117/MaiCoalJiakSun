@@ -104,7 +104,7 @@ export function FactorySummary({ factory, onClose, design, onZoomRoof }: { facto
           Open Studio{factory.studio === 'INTERACTIVE' ? '' : factory.studio === 'PREVIEW' ? ' (preview)' : ' (unavailable)'}
         </Button>
         {(factory.projectId || factory.historyProjectIds.length > 0) && (
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5 [&>button]:min-w-0">
             {factory.projectId && (
               <Button size="sm" variant="ghost" className="flex-1" icon={<ClipboardCheck size={14} />} onClick={() => go(`/app/projects/${factory.projectId}/assessment`, factory.projectId)}>
                 Assessment

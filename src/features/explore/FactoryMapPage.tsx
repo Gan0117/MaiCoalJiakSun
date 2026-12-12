@@ -6,7 +6,7 @@ import { useT } from '@/i18n';
 export default function FactoryMapPage() {
   const t = useT();
   return (
-    <Page title={t('nav.factoryMap')} layout="full">
+    <Page title={t('nav.factoryMap')} layout="full" className="solar-workspace">
       <ExplorePage />
     </Page>
   );

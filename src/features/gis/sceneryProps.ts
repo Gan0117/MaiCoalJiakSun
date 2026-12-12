@@ -268,36 +268,48 @@ export const propKey = (p: { kind: PropKind; lod?: boolean; hi?: boolean }): Pro
   p.lod && HAS_LOD.has(p.kind) ? `${p.kind}:lo` : p.hi && HAS_LOD.has(p.kind) ? `${p.kind}:hi` : p.kind;
 
 /**
- * Bounds of the building body: image-to-3D models carry the ground pad
- * (parking, apron) from the reference picture, which is wide and thin.
- * Only vertices above the bottom 6 % of the height count for x/z.
+ * Fit baked model geometry into a 1 x 1 x 1 box (x and z centred, y from 0),
+ * long side along x. Image-to-3D buildings carry the ground pad (parking,
+ * apron) from the reference picture: it is wide and thin, so for buildings
+ * x/z bounds come from the body only (above the bottom 6 %) and the pad is cut.
  */
-function bodyBounds(scene: THREE.Object3D, all: THREE.Box3): THREE.Box3 {
-  const cut = all.min.y + (all.max.y - all.min.y) * 0.06;
-  const body = new THREE.Box3();
-  const v = new THREE.Vector3();
-  scene.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
-    const pos = m.geometry.getAttribute('position');
-    for (let i = 0; i < pos.count; i += 3) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
-      if (v.y > cut) body.expandByPoint(v);
+function fitUnitBox(geometries: THREE.BufferGeometry[], building: boolean): void {
+  const all = new THREE.Box3();
+  for (const g of geometries) { g.computeBoundingBox(); all.union(g.boundingBox!); }
+  let body = all.clone();
+  if (building) {
+    const cut = all.min.y + (all.max.y - all.min.y) * 0.06;
+    const b = new THREE.Box3();
+    const v = new THREE.Vector3();
+    for (const g of geometries) {
+      const pos = g.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); if (v.y > cut) b.expandByPoint(v); }
     }
-  });
-  if (body.isEmpty()) return all;
-  body.min.y = all.min.y;
-  return body;
+    if (!b.isEmpty()) { b.min.y = all.min.y; body = b; }
+  }
+  const size = body.getSize(new THREE.Vector3());
+  const centre = body.getCenter(new THREE.Vector3());
+  const m = new THREE.Matrix4().makeTranslation(-centre.x, -body.min.y, -centre.z);
+  if (size.z > size.x) { m.premultiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)); [size.x, size.z] = [size.z, size.x]; }
+  m.premultiply(new THREE.Matrix4().makeScale(1 / Math.max(size.x, 1e-4), 1 / Math.max(size.y, 1e-4), 1 / Math.max(size.z, 1e-4)));
+  for (const g of geometries) {
+    g.applyMatrix4(m);
+    if (building) dropOutside(g);
+    g.computeVertexNormals();
+    g.computeBoundingBox(); g.computeBoundingSphere();
+  }
 }
 
-/** Remove the ground pad: triangles lying entirely in the bottom 4 % of the unit box. */
-function dropGroundPad(geometry: THREE.BufferGeometry): void {
+/** Remove the ground pad: triangles lying in the bottom 4 %, or reaching well outside the footprint. */
+function dropOutside(geometry: THREE.BufferGeometry): void {
   const pos = geometry.getAttribute('position');
   const src = geometry.index ? Array.from(geometry.index.array) : Array.from({ length: pos.count }, (_, i) => i);
   const keep: number[] = [];
+  const out = (i: number) => Math.abs(pos.getX(i)) > 0.53 || Math.abs(pos.getZ(i)) > 0.53;
   for (let t = 0; t < src.length; t += 3) {
     const a = src[t], b = src[t + 1], c = src[t + 2];
     if (Math.max(pos.getY(a), pos.getY(b), pos.getY(c)) < 0.04) continue;
+    if (out(a) && out(b) && out(c)) continue;
     keep.push(a, b, c);
   }
   geometry.setIndex(keep);
@@ -326,21 +338,6 @@ export function loadProp(key: PropKey): Promise<PropParts> {
           g.scene.position.add(new THREE.Vector3(-center.x * scale, -bounds.min.y * scale, -center.z * scale));
         }
         const BUILDING_MODEL = kind === 'bFactory' || kind === 'bSolarWarehouse' || kind === 'bDormitory';
-        if (UNIT_BOX.has(kind)) {
-          g.scene.updateMatrixWorld(true);
-          let bounds = new THREE.Box3().setFromObject(g.scene);
-          if (BUILDING_MODEL) bounds = bodyBounds(g.scene, bounds);
-          let size = bounds.getSize(new THREE.Vector3());
-          if (size.z > size.x) {
-            g.scene.rotateY(Math.PI / 2); g.scene.updateMatrixWorld(true);
-            bounds = new THREE.Box3().setFromObject(g.scene);
-            if (BUILDING_MODEL) bounds = bodyBounds(g.scene, bounds);
-            size = bounds.getSize(new THREE.Vector3());
-          }
-          const center = bounds.getCenter(new THREE.Vector3());
-          g.scene.scale.multiply(new THREE.Vector3(1 / Math.max(size.x, 1e-4), 1 / Math.max(size.y, 1e-4), 1 / Math.max(size.z, 1e-4)));
-          g.scene.position.add(new THREE.Vector3(-center.x / size.x, -bounds.min.y / size.y, -center.z / size.z));
-        }
         if (kind === 'utilitySkid') {
           // Generated assemblies are fitted uniformly, preserving round pipes and equipment proportions.
           g.scene.updateMatrixWorld(true);
@@ -366,7 +363,6 @@ export function loadProp(key: PropKey): Promise<PropParts> {
           }
           if (m.geometry.index) geometry.setIndex(m.geometry.index.clone());
           geometry.applyMatrix4(m.matrixWorld);
-          if (BUILDING_MODEL) dropGroundPad(geometry);
           if (!geometry.hasAttribute('normal')) geometry.computeVertexNormals();
           const materials = Array.isArray(m.material) ? m.material : [m.material];
           if (BUILDING_ROOF[kind] && materials.length === 1) {
@@ -388,6 +384,7 @@ export function loadProp(key: PropKey): Promise<PropParts> {
           }
           for (const material of materials) parts.push({ geometry, material: VEGETATION.has(kind) ? foliage(material, kind) : material });
         });
+        if (UNIT_BOX.has(kind) && parts.length) fitUnitBox([...new Set(parts.map((q) => q.geometry))], BUILDING_MODEL);
         return parts.length ? { parts, fallback: false } : fallbackProp(kind);
       })
       .catch(() => fallbackProp(kind));
