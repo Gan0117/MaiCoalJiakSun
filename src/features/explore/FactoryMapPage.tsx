@@ -5,8 +5,8 @@
  * Basemap style, analytical layers, filters and selection are independent:
  * changing one never resets the others. The light Map basemap is live: top
  * or tilted view, building blocks and ground shadows for a Malaysia date and
- * time. The 3D environment and the offline schematic map are not built yet
- * and show an empty canvas.
+ * time. The 3D environment shows the Hi3D factory models and roof designs;
+ * the offline schematic map is not built yet and shows an empty canvas.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -48,6 +48,7 @@ import { MAP_DEFAULTS, MAP_FEATURES, type MapFeature } from './data/mapFeatures'
 import { siteDesignFor } from './data/siteDesign';
 import { BasemapControl } from './map/BasemapControl';
 import { MapCanvasPlaceholder } from './map/MapCanvasPlaceholder';
+import { Environment3D } from './map/Environment3D';
 import { basemap, MAP_COLORS } from './map/mapStyle';
 import { MapView, type CameraCommand, type FactoryMarker, type FeatureEmphasis, type FlyTarget } from './map/MapView';
 import { SunControl } from './map/SunControl';
@@ -61,6 +62,8 @@ import { userFactory, userSiteFeatures } from './data/userSites';
 
 /** Factory the Site Editor opens on. */
 const SITE_EDITOR_ENTRY_FACTORY = 'FAC-02';
+/** Factory the 3D environment opens on; the map itself always opens in 3D. */
+const ENVIRONMENT_ENTRY_FACTORY = 'FAC-01';
 
 /** Analytical layers backed by the synthetic, labelled map features. */
 export const LAYER_META: { id: LayerId; label: string; color: string; note?: string; disabled?: boolean }[] = [
@@ -189,6 +192,20 @@ export default function FactoryMapPage() {
     const lats = pts.map((p) => p[1]);
     setFly({ bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], focus: true, nonce: Date.now() });
   };
+
+  // The factory map always opens on the 3D environment.
+  useEffect(() => {
+    gis.setMapStyle('3d');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Entering the 3D environment frames Factory 01's roof.
+  useEffect(() => {
+    if (!threeD) return;
+    const entry = factories.find((f) => f.id === ENVIRONMENT_ENTRY_FACTORY);
+    if (entry) focusFactory(entry);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [threeD]);
 
   // Entering the Site Editor (or Satellite) opens on Factory 02, the planned site to define and check.
   // Switching between those two keeps the current view.
@@ -394,6 +411,22 @@ export default function FactoryMapPage() {
                 const fac = factories.find((f) => f.id === id);
                 if (fac) focusFactory(fac);
               }}
+              onUnavailable={() => setForceOffline(true)}
+            />
+          ) : threeD ? (
+            <Environment3D
+              factories={factories}
+              matching={matching}
+              selectedFactoryId={gis.selectedFactoryId}
+              fly={fly}
+              camera={camera}
+              leftInset={showPanel ? 320 : 0}
+              onFactoryClick={(id) => {
+                const fac = factories.find((f) => f.id === id);
+                if (fac) focusFactory(fac);
+              }}
+              onFeatureClick={onFeatureClick}
+              onOrbitChange={setOrbiting}
               onUnavailable={() => setForceOffline(true)}
             />
           ) : (

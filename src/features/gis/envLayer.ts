@@ -366,7 +366,7 @@ export class EnvLayer implements CustomLayerInterface {
     this.map.triggerRepaint();
   }
 
-  render(_gl: WebGLRenderingContext | WebGL2RenderingContext, { modelViewProjectionMatrix: matrix }: CustomRenderMethodInput) {
+  render(_gl: WebGLRenderingContext | WebGL2RenderingContext, { defaultProjectionData: { mainMatrix: matrix } }: CustomRenderMethodInput) {
     const r = this.renderer;
     const map = this.map;
     if (!r || !map || !this.enabled || map.getZoom() < SITE_MIN_ZOOM || !this.count) return;

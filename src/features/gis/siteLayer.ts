@@ -438,7 +438,7 @@ export class SiteLayer implements CustomLayerInterface {
       .catch(() => this.onModelError?.(e.spec.id));
   }
 
-  render(_gl: WebGLRenderingContext | WebGL2RenderingContext, { modelViewProjectionMatrix: matrix }: CustomRenderMethodInput) {
+  render(_gl: WebGLRenderingContext | WebGL2RenderingContext, { defaultProjectionData: { mainMatrix: matrix } }: CustomRenderMethodInput) {
     const r = this.renderer;
     const map = this.map;
     if (!r || !map || map.getZoom() < SITE_MIN_ZOOM) return;
