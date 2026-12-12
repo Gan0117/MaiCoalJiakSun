@@ -3,9 +3,9 @@
  * original factory → select pathway → proposed panels → synchronised 3D +
  * SVG Roof Plan → valid/invalid drag → numeric capacity in whole panels.
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useOutletContext } from 'react-router-dom';
-import { Box, Check, ChevronDown, ChevronUp, Columns2, Copy, Factory, Grid3X3, House, Info, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelTop, Radio, ReceiptText, RefreshCw, RotateCcw, ScanLine, Settings, ShoppingBag, SunMedium, TriangleAlert, Zap, Redo2, RotateCw, Undo2, Plus, Minus, Clock, X } from 'lucide-react';
+import { Box, Check, ChevronDown, ChevronUp, Columns2, Copy, Factory, Grid3X3, House, Info, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelTop, Radio, ReceiptText, RefreshCw, RotateCcw, ScanLine, Settings, ShoppingBag, SunMedium, TriangleAlert, Zap, Redo2, RotateCw, Undo2, Clock, X, MousePointerClick, RectangleHorizontal, RectangleVertical, Magnet, Sparkles, Trash2, Sun } from 'lucide-react';
 import type { ProjectSummary } from '@/contracts/domain';
 import type { Factory as FactoryRecord } from '@/domain/enterprise/factories';
 import { StudioHeader } from '@/features/enterprise/FactoryStudio';
@@ -19,7 +19,9 @@ import { cn } from '@/components/ui/cn';
 import { ErrorState, Skeleton } from '@/components/feedback/States';
 import { SimulationBanner } from '@/components/evidence/SimulationBanner';
 import { toSceneModel } from '@/features/gis/buildingModel';
-import { capacityKwp, checkLayout, maxPanelsFromOrigin, panelsForCapacity, rows } from './layout';
+import { capacityKwp, panelsForCapacity } from './layout';
+import { adviceText, bestSpots, checkLayout, reasonText } from './placement';
+import { PANEL_DRAG_TYPE, pickRoof } from './pick';
 import RoofPlan from './RoofPlan';
 import { useStudio, type PathwayKind, type StudioPathway } from './studioStore';
 import { BlockersTab, FinanceTab, OwnershipControl, PolicyTab, RoadmapTab, type StudioTab } from './StudioTabs';
@@ -80,6 +82,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const [showUsable, setShowUsable] = useState(true);
   const [showDims, setShowDims] = useState(true);
   const [showObstacles, setShowObstacles] = useState(true);
+  const [showSun, setShowSun] = useState(false);
   const [shellFailed, setShellFailed] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<ResultsTab>('production');
   const moreTab = MORE_TABS.find((m) => m.value === inspectorTab) ?? null;
@@ -108,7 +111,22 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
-      if (!(e.ctrlKey || e.metaKey)) return;
+      const s = useStudio.getState();
+      if (!(e.ctrlKey || e.metaKey)) {
+        // Panel shortcuts: Delete removes, R rotates, arrows nudge, Esc stops placing / clears the selection.
+        if (e.key === 'Escape') { if (s.placeMode) s.setPlaceMode(false); else s.setSelection([]); return; }
+        if (!s.selection.length) return;
+        if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); s.removeSelected(); return; }
+        if (e.key.toLowerCase() === 'r') { e.preventDefault(); s.rotateSelected(); return; }
+        const m = s.model;
+        if (!m) return;
+        const step: Record<string, [number, number]> = s.gridSnap
+          ? { ArrowLeft: [-m.pitchX, 0], ArrowRight: [m.pitchX, 0], ArrowUp: [0, -m.pitchZ], ArrowDown: [0, m.pitchZ] }
+          : { ArrowLeft: [-0.05, 0], ArrowRight: [0.05, 0], ArrowUp: [0, -0.05], ArrowDown: [0, 0.05] };
+        const v = step[e.key];
+        if (v) { e.preventDefault(); s.nudgeSelected(v[0], v[1]); }
+        return;
+      }
       const k = e.key.toLowerCase();
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); useStudio.getState().undo(); }
       else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); useStudio.getState().redo(); }
@@ -117,7 +135,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   useEffect(() => {
-    if (model && geo.data) st.init(project.id, model, geo.data.moduleW);
+    if (model && geo.data) st.init(project.id, model, geo.data.moduleW, geo.data.resource?.latitude);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, project.id]);
 
@@ -145,14 +163,15 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
     st.selectPathway(pathway ?? null);
   }, [financeScenario, location.key, model, paths.status, pathways, project.id, st.projectId, st.selectPathway]);
 
+  // Free, sunny grid spots left: the most a capacity request can add.
+  const freeSpots = useMemo(() => (model && st.layout ? bestSpots(model, st.layout, 100_000, st.latitude).length : 0), [model, st.layout, st.latitude]);
   if (geo.status === 'error') return <ErrorState error={geo.error} onRetry={geo.reload} />;
   if (!model || !geo.data || st.projectId !== project.id) return <Skeleton className="m-3 h-[640px]" />;
 
   const layout = st.layout;
-  const check = layout ? checkLayout(model, layout) : null;
-  const panels = layout?.panelCount ?? 0;
+  const check = layout ? checkLayout(model, layout, st.latitude) : null;
+  const panels = layout?.panels.length ?? 0;
   const designKwp = capacityKwp(panels, st.moduleW);
-  const maxPanels = layout ? maxPanelsFromOrigin(model, layout) : 0;
   const ev = st.evaluation;
   const evCurrent = ev.revision === st.revision;
   const res = evCurrent && (ev.status === 'fixture' || ev.status === 'computed') ? ev.result : null;
@@ -293,6 +312,7 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
               <Toggle on={showUsable} onClick={() => setShowUsable((v) => !v)} label="Usable zone" />
               <Toggle on={showDims} onClick={() => setShowDims((v) => !v)} label="Dimensions" />
               <Toggle on={showObstacles} onClick={() => setShowObstacles((v) => !v)} label="Obstacles" />
+              <Toggle on={showSun} onClick={() => setShowSun((v) => !v)} label="Sun access" />
               <p className="text-muted">Schematic demo geometry · not a survey</p>
             </div>}
             {pathTab === 'system' && <>
@@ -318,33 +338,77 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
             )}
             {layout && check && (
               <section aria-label="Panels" className="solar-panels-section border-t border-border px-4 py-3">
-                <div className="flex items-center gap-2 text-[13px] font-semibold text-ink"><Grid3X3 size={16} /> Panels</div>
+                <div className="flex items-center gap-2 text-[13px] font-semibold text-ink"><Grid3X3 size={16} /> Panels <span className="ml-auto text-[12px] font-medium text-muted">{f.number(panels)} × {st.moduleW} W · {f.number(designKwp, 1)} kWp</span></div>
+
+                {/* Tray: separate modules, dragged or clicked onto the roof */}
+                <div className="solar-tray">
+                  <div
+                    className="solar-tray-module"
+                    draggable
+                    data-rot={st.placeRot}
+                    onDragStart={(e) => { e.dataTransfer.setData(PANEL_DRAG_TYPE, String(st.placeRot)); e.dataTransfer.effectAllowed = 'copy'; }}
+                    title="Drag this module onto the roof"
+                  >
+                    <span className="solar-module-face" aria-hidden="true" />
+                    <span className="solar-tray-text">
+                      <b>{st.moduleW} W module</b>
+                      <span>{(st.placeRot === 0 ? model.panelW : model.panelL).toFixed(2)} × {(st.placeRot === 0 ? model.panelL : model.panelW).toFixed(2)} m · {st.placeRot === 0 ? 'portrait' : 'landscape'}</span>
+                      <span className="text-subtle">Drag onto the roof</span>
+                    </span>
+                  </div>
+                  <div className="solar-tray-tools" role="group" aria-label="Placing">
+                    <Button size="sm" variant={st.placeMode ? 'primary' : 'secondary'} icon={<MousePointerClick size={13} />} onClick={() => st.setPlaceMode(!st.placeMode)} aria-pressed={st.placeMode} title="Click the roof to add panels one by one (Esc to stop)">{st.placeMode ? 'Placing…' : 'Click to place'}</Button>
+                    <Button size="sm" variant="secondary" icon={st.placeRot === 0 ? <RectangleVertical size={13} /> : <RectangleHorizontal size={13} />} onClick={() => st.setPlaceRot(st.placeRot === 0 ? 90 : 0)} title="Portrait or landscape for new panels">{st.placeRot === 0 ? 'Portrait' : 'Landscape'}</Button>
+                    <Button size="sm" variant={st.gridSnap ? 'primary' : 'secondary'} icon={<Magnet size={13} />} onClick={() => st.setGridSnap(!st.gridSnap)} aria-pressed={st.gridSnap} title="Snap to the installer grid: rails and row spacing">Snap</Button>
+                  </div>
+                </div>
+
+                <div className="solar-array-edit" role="group" aria-label="Edit panels">
+                  <Button size="sm" variant="secondary" icon={<Sparkles size={13} />} onClick={() => st.fillBest()} disabled={freeSpots === 0} title="Fill every free, unshaded spot on the grid (walkways kept)">Fill sunny</Button>
+                  <Button size="sm" variant="secondary" icon={<RotateCw size={13} />} onClick={() => st.rotateSelected()} disabled={!st.selection.length} title="Rotate the selected panels (R)">Rotate</Button>
+                  <Button size="sm" variant="secondary" icon={<Trash2 size={13} />} onClick={() => st.removeSelected()} disabled={!st.selection.length} title="Remove the selected panels (Delete)">Remove</Button>
+                </div>
+                <p className="text-[11px] text-subtle">
+                  {st.selection.length
+                    ? `${st.selection.length} selected · drag to move, arrows nudge, R rotates, Delete removes.`
+                    : 'Click a panel to select it, Shift-click to add more. Drag selected panels to move them.'}
+                </p>
+
+                {/* Placement checks: hard rules first, then advice */}
+                <ul className="solar-checks" aria-label="Placement checks">
+                  <CheckItem ok={check.valid} label={check.valid ? 'Every panel on usable roof, clear of plant and each other' : `${check.invalidPanels.size} panel${check.invalidPanels.size === 1 ? '' : 's'} blocked`}>
+                    {(['OFF_ROOF', 'OBSTACLE', 'OVERLAP'] as const).filter((k) => check.counts[k]).map((k) => <li key={k}>{check.counts[k]} × {reasonText(model, k)}</li>)}
+                  </CheckItem>
+                  <CheckItem ok={check.shadedPanels.size === 0} warn label={check.meanAccess === null ? 'Sun access: no panels' : `Sun access ${Math.round(check.meanAccess * 100)}% on average${check.shadedPanels.size ? ` · ${check.shadedPanels.size} shaded` : ''}`}>
+                    {check.counts.HEAVY_SHADE > 0 && <li>{check.counts.HEAVY_SHADE} × {adviceText('HEAVY_SHADE')}</li>}
+                    {check.counts.SHADED > 0 && <li>{check.counts.SHADED} × {adviceText('SHADED')}</li>}
+                    {check.shadedPanels.size > 0 && <li><button type="button" className="solar-link" onClick={() => st.selectShaded()}>Select shaded panels</button></li>}
+                  </CheckItem>
+                  <CheckItem ok={check.oversizeBlocks.length === 0} warn label={check.oversizeBlocks.length ? `${check.oversizeBlocks.length} block${check.oversizeBlocks.length === 1 ? ' needs' : 's need'} a walkway` : 'Walkways: every block reachable'}>
+                    {check.oversizeBlocks.length > 0 && <li>{adviceText('NEEDS_WALKWAY')}</li>}
+                  </CheckItem>
+                </ul>
+
                 <dl className="mt-1 divide-y divide-border text-[12px]">
                   <Row k="Object" v={`PV-ARRAY-A1 · ${st.pathway?.kind === 'ROOFTOP_PPA' ? 'provider-owned' : 'proposed'}`} />
                   {st.tenure !== 'RECORDED' && <Row k="Installation status" v="Conditional · owner consent" good={false} />}
-                  <Row k="Panels" v={`${f.number(panels)} (${layout.columns} × ${rows(layout)} grid)`} />
                   <Row k="Module rating" v={`${st.moduleW} W (ASSUME-01)`} />
-                  <Row k="DC capacity" v={`${f.number(designKwp, 1)} kWp`} />
-                  <Row k="Origin (NW corner)" v={`${layout.originX.toFixed(1)} m E, ${layout.originZ.toFixed(1)} m S`} />
                   <Row k="Tilt / azimuth" v="~10° / facing south (illustrative)" />
-                  <Row k="Placement" v={check.valid ? 'Valid · inside usable roof' : 'Invalid'} good={check.valid} />
                   <Row k="Cost estimate" v={capex ? `${f.rm(designKwp * capex, 0)} (${f.number(capex)} RM/kWp)` : 'Unknown'} />
                   <Row k="Est. yield (year 1)" v={specYield ? `${f.kwh(designKwp * specYield)} (${f.number(specYield)} kWh/kWp)` : 'Unknown'} />
+                  {specYield && check.meanAccess !== null && check.meanAccess < 0.995 && (
+                    <Row k="After modelled shade" v={`≈ ${f.kwh(designKwp * specYield * check.meanAccess)} (geometric, not in results)`} />
+                  )}
                   <Row k="Source" v="Studio layout on GEOM-A · ASSUME-01" />
                 </dl>
-                <div className="solar-array-edit" role="group" aria-label="Edit array">
-                  <Button size="sm" variant="secondary" icon={<Plus size={13} />} onClick={() => st.addRow()} title="Add a row of panels" aria-label="Add row">Row</Button>
-                  <Button size="sm" variant="secondary" icon={<Minus size={13} />} onClick={() => st.removeRow()} disabled={rows(layout) <= 1} title="Remove a row of panels" aria-label="Remove row">Row</Button>
-                  <Button size="sm" variant="secondary" icon={<RotateCw size={13} />} onClick={() => st.rotate()} title="Rotate the block 90° (columns ↔ rows)" aria-label="Rotate 90°">90°</Button>
-                </div>
-                <p className="text-[11px] text-subtle">Rotate swaps columns and rows; tilt, azimuth and yield per kWp stay the same.</p>
                 <CapacityEditor
                   key={`${st.revision}-${panels}`}
                   panels={panels}
                   moduleW={st.moduleW}
-                  maxPanels={maxPanels}
-                  onApply={(n) => st.commitLayout({ ...layout, panelCount: n }, `A ${n}-panel array does not fit from the current origin.`)}
+                  maxPanels={panels + freeSpots}
+                  onApply={(n) => st.setPanelCount(n)}
                 />
+                {panels > 0 && <button type="button" className="solar-link mt-2 text-[12px]" onClick={() => st.clearPanels()}>Remove all panels</button>}
               </section>
             )}
             </>}
@@ -352,7 +416,25 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
         )}
 
         {/* Viewport: 3D by default; Split and Roof Plan are optional */}
-        <section aria-label="Site views" className="solar-studio-viewport relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface">
+        <section
+          aria-label="Site views"
+          className="solar-studio-viewport relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface"
+          onDragOver={(e) => {
+            if (!e.dataTransfer.types.includes(PANEL_DRAG_TYPE)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+            const p = pickRoof(e.clientX, e.clientY);
+            st.hoverPlace(p ? p.x : null, p?.z);
+          }}
+          onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) st.hoverPlace(null); }}
+          onDrop={(e) => {
+            if (!e.dataTransfer.types.includes(PANEL_DRAG_TYPE)) return;
+            e.preventDefault();
+            const p = pickRoof(e.clientX, e.clientY);
+            st.hoverPlace(null);
+            if (p) st.placePanel(p.x, p.z);
+          }}
+        >
           {st.pathway && st.explanation && (insightOpen ? (
             <aside className="solar-insight" aria-label="Why results changed">
               <header>
@@ -380,13 +462,13 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
             {view !== 'plan' && webgl && (
               <div className="relative min-h-[300px]">
                 <Suspense fallback={<Skeleton className="absolute inset-4" />}>
-                  <StudioScene model={model} view={cam} nonce={nonce} showUsable={showUsable} showObstacles={showObstacles} showDims={showDims} onShellError={() => setShellFailed(true)} hideProposed={hideProposed} />
+                  <StudioScene model={model} view={cam} nonce={nonce} showUsable={showUsable} showObstacles={showObstacles} showDims={showDims} showSun={showSun} onShellError={() => setShellFailed(true)} hideProposed={hideProposed} />
                 </Suspense>
               </div>
             )}
             {view !== '3d' && (
               <div className={cn('relative min-h-[300px]', view === 'split' && 'border-t border-border xl:border-l xl:border-t-0')}>
-                <RoofPlan model={model} hideProposed={hideProposed} />
+                <RoofPlan model={model} hideProposed={hideProposed} showSun={showSun} />
               </div>
             )}
           </div>
@@ -395,9 +477,16 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
               {showBefore ? `Before: the original factory (revision ${st.revision} baseline view). Same camera; switch to After to see the ${st.pathway.id} draft.` : 'Stage view: the proposed PV is not yet installed at this point of the roadmap timeline.'}
             </div>
           )}
-          {st.rejection && (
-            <div role="alert" className="flex items-start gap-2 border-t border-border bg-danger-soft px-3 py-2 text-[13px] text-danger">
-              <TriangleAlert size={15} className="mt-0.5 shrink-0" /> {st.rejection}
+          {st.placeMode && (
+            <div className="solar-place-hint" role="status">
+              <MousePointerClick size={14} aria-hidden="true" /> Click the roof to place a {st.placeRot === 0 ? 'portrait' : 'landscape'} panel. Green: good spot · amber: shaded · red: not allowed. Esc to stop.
+            </div>
+          )}
+          {(st.rejection || st.advisory) && (
+            <div role={st.rejection ? 'alert' : 'status'} className="solar-toast" data-tone={st.rejection ? 'bad' : 'warn'} data-below={st.placeMode || undefined}>
+              {st.rejection ? <TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> : <Sun size={15} className="mt-0.5 shrink-0" aria-hidden="true" />}
+              <span>{st.rejection ?? st.advisory}</span>
+              <button type="button" aria-label="Dismiss" onClick={() => useStudio.setState({ rejection: null, advisory: null })}><X size={14} /></button>
             </div>
           )}
         </section>
@@ -791,6 +880,15 @@ function Toggle({ on, onClick, label, icon }: { on: boolean; onClick: () => void
   );
 }
 
+function CheckItem({ ok, warn = false, label, children }: { ok: boolean; warn?: boolean; label: string; children?: ReactNode }) {
+  return (
+    <li className="solar-check" data-tone={ok ? 'ok' : warn ? 'warn' : 'bad'}>
+      <span className="solar-check-head">{ok ? <Check size={13} aria-hidden="true" /> : <TriangleAlert size={13} aria-hidden="true" />} {label}</span>
+      {!ok && children && <ul>{children}</ul>}
+    </li>
+  );
+}
+
 function Row({ k, v, good }: { k: string; v: string; good?: boolean }) {
   return (
     <div className="flex justify-between gap-2 py-1.5">
@@ -837,7 +935,7 @@ function CapacityEditor({ panels, moduleW, maxPanels, onApply }: { panels: numbe
           ? 'Enter a capacity.'
           : r.panels === 0
             ? 'Below one panel; enter at least ' + moduleW / 1000 + ' kWp.'
-            : `${r.panels} panels = ${r.achievableKwp} kWp${!r.exact ? ` (achievable; ${req} kWp is not a whole number of ${moduleW} W panels)` : ''}${r.clamped ? ` · limited to ${maxPanels} panels that fit from this origin` : ''}.`}
+            : `${r.panels} panels = ${r.achievableKwp} kWp${!r.exact ? ` (achievable; ${req} kWp is not a whole number of ${moduleW} W panels)` : ''}${r.clamped ? ` · limited to ${maxPanels}: the free, unshaded roof is full` : ''}.`}
       </p>
     </form>
   );
