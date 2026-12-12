@@ -6,6 +6,8 @@ import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 're
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import NotFoundPage from '@/features/not-found/NotFoundPage';
+import { FactoryStudioRoute, StudioSlot } from '@/features/enterprise/FactoryStudio';
+import ProjectContext from '@/features/project/ProjectContext';
 import { HOME_PATH, NAV_ITEMS } from './navigation';
 
 const PAGES: Record<string, LazyExoticComponent<ComponentType>> = {
@@ -19,6 +21,13 @@ const PAGES: Record<string, LazyExoticComponent<ComponentType>> = {
   reports: lazy(() => import('@/features/reports/ReportsPage')),
   privacy: lazy(() => import('@/features/privacy/PrivacyPage')),
 };
+
+const PolicyAdminListPage = lazy(() =>
+  import('@/features/policy-admin/PolicyAdminPage').then((m) => ({ default: m.PolicyAdminListPage })),
+);
+const PolicyAdminDetailPage = lazy(() =>
+  import('@/features/policy-admin/PolicyAdminPage').then((m) => ({ default: m.PolicyAdminDetailPage })),
+);
 
 /** Every navigation entry must have a page; fail loudly during development. */
 for (const item of NAV_ITEMS) {
@@ -42,6 +51,18 @@ export const routes: RouteObject[] = [
           ),
         };
       }),
+      { path: '/app/factories/:factoryId/studio', element: <div className="solar-workspace h-full"><Suspense fallback={null}><FactoryStudioRoute /></Suspense></div> },
+      {
+        path: '/app/projects/:projectId',
+        element: <ProjectContext />,
+        children: [
+          { path: 'studio', element: <div className="solar-workspace h-full"><Suspense fallback={null}><StudioSlot /></Suspense></div> },
+          { path: 'policy', element: <Suspense fallback={null}><PAGES.policy /></Suspense> },
+          { path: 'finance', element: <Suspense fallback={null}><PAGES.finance /></Suspense> },
+        ],
+      },
+      { path: '/admin/policies', element: <Suspense fallback={null}><PolicyAdminListPage /></Suspense> },
+      { path: '/admin/policies/:id', element: <Suspense fallback={null}><PolicyAdminDetailPage /></Suspense> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
