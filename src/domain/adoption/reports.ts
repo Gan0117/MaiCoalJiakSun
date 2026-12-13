@@ -181,12 +181,14 @@ export function resolveAccessiblePreviewReport(
   viewingHistoryReport: ReportRecord | null,
   liveReport: ReportRecord,
   role: Role,
-): ReportRecord {
-  if (!viewingHistoryReport) return liveReport;
-  if (role === 'REGIONAL' && viewingHistoryReport.templateId !== 'REGIONAL') {
-    return liveReport;
+): ReportRecord | null {
+  if (role === 'REGIONAL') {
+    if (viewingHistoryReport && viewingHistoryReport.templateId === 'REGIONAL') {
+      return viewingHistoryReport;
+    }
+    return liveReport.templateId === 'REGIONAL' ? liveReport : null;
   }
-  return viewingHistoryReport;
+  return viewingHistoryReport ?? liveReport;
 }
 
 /** Build a deterministic, version-bound, redacted report record with A4 print HTML. */

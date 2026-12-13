@@ -388,7 +388,10 @@ describe('TC-23 & TC-24: All 9 report templates, XSS escaping, redaction, REGION
     const mixedHistory = [enterpriseBrief, regionalNoBarriers];
     expect(filterAccessibleReports(mixedHistory, 'REGIONAL').map((r) => r.templateId)).toEqual(['REGIONAL']);
     expect(filterAccessibleReports(mixedHistory, 'BUSINESS')).toHaveLength(2);
-    expect(resolveAccessiblePreviewReport(enterpriseBrief, regionalNoBarriers, 'REGIONAL').templateId).toBe('REGIONAL');
-    expect(resolveAccessiblePreviewReport(enterpriseBrief, regionalNoBarriers, 'BUSINESS').templateId).toBe('BRIEF');
+    expect(resolveAccessiblePreviewReport(enterpriseBrief, regionalNoBarriers, 'REGIONAL')?.templateId).toBe('REGIONAL');
+    expect(resolveAccessiblePreviewReport(enterpriseBrief, regionalNoBarriers, 'BUSINESS')?.templateId).toBe('BRIEF');
+    // During a role transition before templateId updates, non-REGIONAL liveReport must NOT leak to REGIONAL
+    expect(resolveAccessiblePreviewReport(null, enterpriseBrief, 'REGIONAL')).toBeNull();
+    expect(resolveAccessiblePreviewReport(enterpriseBrief, enterpriseBrief, 'REGIONAL')).toBeNull();
   });
 });

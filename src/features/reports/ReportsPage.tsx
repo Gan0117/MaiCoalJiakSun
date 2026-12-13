@@ -262,10 +262,19 @@ export default function ReportsPage() {
     [snapshotOptions, effectiveSnapshotId],
   );
 
+  const effectiveTemplateId: ReportTemplateId = isRegionalRole ? 'REGIONAL' : templateId;
+
   const activeTemplate = useMemo(
-    () => REPORT_TEMPLATES.find((t) => t.id === templateId) ?? REPORT_TEMPLATES[0],
-    [templateId],
+    () => REPORT_TEMPLATES.find((t) => t.id === effectiveTemplateId) ?? REPORT_TEMPLATES[0],
+    [effectiveTemplateId],
   );
+
+  const effectiveIncludedFields = useMemo(() => {
+    if (isRegionalRole && templateId !== 'REGIONAL') {
+      return [...activeTemplate.defaultIncludedFields];
+    }
+    return includedFields;
+  }, [isRegionalRole, templateId, activeTemplate, includedFields]);
 
   const handleSelectTemplate = (nextId: ReportTemplateId) => {
     if (isRegionalRole && nextId !== 'REGIONAL') return;
@@ -287,13 +296,13 @@ export default function ReportsPage() {
   }, [activeTemplate]);
 
   const excludedFields = useMemo(
-    () => templateFieldKeys.filter((k) => !includedFields.includes(k)),
-    [templateFieldKeys, includedFields],
+    () => templateFieldKeys.filter((k) => !effectiveIncludedFields.includes(k)),
+    [templateFieldKeys, effectiveIncludedFields],
   );
 
   const toggleField = (key: string) => {
     // In REGIONAL mode, private excluded fields are strictly locked
-    if (templateId === 'REGIONAL' && activeTemplate.defaultExcludedFields.includes(key)) {
+    if (effectiveTemplateId === 'REGIONAL' && activeTemplate.defaultExcludedFields.includes(key)) {
       return;
     }
     setViewingHistoryReport(null);
@@ -307,33 +316,33 @@ export default function ReportsPage() {
   // Live 1:1 report built deterministically from exact snapshot + redaction toggles
   const liveReport = useMemo<ReportRecord>(() => {
     return buildReportRecord({
-      templateId,
-      projectId: templateId === 'REGIONAL' ? 'REGIONAL-AGGREGATE' : selectedSnapshot?.projectId ?? resolvedProjectId,
+      templateId: effectiveTemplateId,
+      projectId: effectiveTemplateId === 'REGIONAL' ? 'REGIONAL-AGGREGATE' : selectedSnapshot?.projectId ?? resolvedProjectId,
       projectLabel:
-        templateId === 'REGIONAL'
+        effectiveTemplateId === 'REGIONAL'
           ? 'Regional Aggregate'
           : selectedSnapshot?.projectLabel ?? PROJECT_LABELS[resolvedProjectId] ?? resolvedProjectId,
-      scenarioResult: templateId === 'REGIONAL' ? null : selectedSnapshot?.result ?? null,
+      scenarioResult: effectiveTemplateId === 'REGIONAL' ? null : selectedSnapshot?.result ?? null,
       scenarioStatus: selectedSnapshot?.scenarioStatus ?? 'DRAFT',
       policyVersionIds: selectedSnapshot?.policyVersionIds ?? ['ATAP-2026', 'TARIFF-2025'],
-      recipientRole: templateId === 'REGIONAL' ? 'REGIONAL' : activeTemplate.scope,
+      recipientRole: effectiveTemplateId === 'REGIONAL' ? 'REGIONAL' : activeTemplate.scope,
       purpose: purpose.trim() || activeTemplate.description,
-      includedFields,
+      includedFields: effectiveIncludedFields,
       excludedFields,
-      financeApplication: adoptionSlice?.financeApplication ?? null,
-      landlordProposal: adoptionSlice?.landlordProposal ?? null,
-      rfqDraft: adoptionSlice?.rfqDraft ?? null,
-      observations: templateId === 'MONITOR' ? observations : undefined,
-      regionalAggregate: templateId === 'REGIONAL' ? selectedRegionalDto : null,
+      financeApplication: effectiveTemplateId === 'REGIONAL' ? null : adoptionSlice?.financeApplication ?? null,
+      landlordProposal: effectiveTemplateId === 'REGIONAL' ? null : adoptionSlice?.landlordProposal ?? null,
+      rfqDraft: effectiveTemplateId === 'REGIONAL' ? null : adoptionSlice?.rfqDraft ?? null,
+      observations: effectiveTemplateId === 'MONITOR' ? observations : undefined,
+      regionalAggregate: effectiveTemplateId === 'REGIONAL' ? selectedRegionalDto : null,
       now: '2026-12-05T09:00:00Z',
     });
   }, [
-    templateId,
+    effectiveTemplateId,
     selectedSnapshot,
     resolvedProjectId,
     activeTemplate,
     purpose,
-    includedFields,
+    effectiveIncludedFields,
     excludedFields,
     adoptionSlice,
     observations,
@@ -341,7 +350,7 @@ export default function ReportsPage() {
   ]);
 
   const previewReport = resolveAccessiblePreviewReport(viewingHistoryReport, liveReport, role);
-  const historyKey = isRegionalRole || templateId === 'REGIONAL' ? 'REGIONAL-AGGREGATE' : (selectedSnapshot?.projectId ?? resolvedProjectId);
+  const historyKey = isRegionalRole || effectiveTemplateId === 'REGIONAL' ? 'REGIONAL-AGGREGATE' : (selectedSnapshot?.projectId ?? resolvedProjectId);
   const historyReports = filterAccessibleReports(adoptionByProject[historyKey]?.reports ?? [], role);
 
   const handleSaveToHistory = () => {
@@ -359,7 +368,7 @@ export default function ReportsPage() {
   };
 
   const handleDownloadHtml = () => {
-    if (previewReport.suppressed) return;
+    if (!previewReport || previewReport.suppressed) return;
     if (isRegionalRole && previewReport.templateId !== 'REGIONAL') return;
     const filename = `${previewReport.projectId}-${previewReport.templateId}-rev${previewReport.scenarioRevision}.html`.toLowerCase();
     downloadHtml(filename, previewReport.htmlPreview);
@@ -367,7 +376,7 @@ export default function ReportsPage() {
   };
 
   const handlePrint = () => {
-    if (previewReport.suppressed) return;
+    if (!previewReport || previewReport.suppressed) return;
     if (isRegionalRole && previewReport.templateId !== 'REGIONAL') return;
     try {
       const win = iframeRef.current?.contentWindow;
@@ -638,82 +647,90 @@ export default function ReportsPage() {
           {/* Right Column: Live 1:1 Template Preview + Export Actions + History */}
           <div className="space-y-4 lg:col-span-7">
             <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Eye size={15} className="text-accent-strong" />
-                  <h2 className="text-sm font-semibold text-ink">
-                    Live 1:1 Export Preview — {previewReport.title}
-                  </h2>
-                  {viewingHistoryReport && (
-                    <Badge tone="warning">Viewing saved history ({viewingHistoryReport.id})</Badge>
-                  )}
+              {!previewReport ? (
+                <div role="status" className="rounded-lg border border-border bg-surface-sunken p-6 text-center text-xs text-muted">
+                  Switching to aggregate-only regional preview…
                 </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Eye size={15} className="text-accent-strong" />
+                      <h2 className="text-sm font-semibold text-ink">
+                        Live 1:1 Export Preview — {previewReport.title}
+                      </h2>
+                      {viewingHistoryReport && previewReport.id === viewingHistoryReport.id && (
+                        <Badge tone="warning">Viewing saved history ({viewingHistoryReport.id})</Badge>
+                      )}
+                    </div>
 
-                <div className="flex flex-wrap gap-2">
-                  {viewingHistoryReport && (
-                    <Button size="sm" variant="ghost" onClick={() => setViewingHistoryReport(null)}>
-                      Return to live builder
-                    </Button>
-                  )}
-                  <Button size="sm" variant="secondary" icon={<BookmarkCheck size={14} />} onClick={handleSaveToHistory}>
-                    Save snapshot
-                  </Button>
-                  {templateId !== 'REGIONAL' && (
-                    <Button size="sm" variant="secondary" icon={<Share2 size={14} />} onClick={() => setShareOpen(true)}>
-                      Scoped share
-                    </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    icon={<Printer size={14} />}
-                    disabled={previewReport.suppressed}
-                    onClick={handlePrint}
-                  >
-                    Print / A4 PDF
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    icon={<Download size={14} />}
-                    disabled={previewReport.suppressed}
-                    onClick={handleDownloadHtml}
-                  >
-                    Download HTML
-                  </Button>
-                </div>
-              </div>
-
-              {previewReport.suppressed && (
-                <div role="alert" className="flex items-start gap-2 rounded-lg border border-[#f8c4c4] bg-danger-soft p-3 text-xs text-danger">
-                  <ShieldAlert size={16} className="mt-0.5 shrink-0" />
-                  <div>
-                    <p className="font-semibold">Insufficient group size — export suppressed (FR-096 / NFR-023)</p>
-                    <p className="mt-0.5 text-ink">{previewReport.suppressionReason}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {viewingHistoryReport && previewReport.id === viewingHistoryReport.id && (
+                        <Button size="sm" variant="ghost" onClick={() => setViewingHistoryReport(null)}>
+                          Return to live builder
+                        </Button>
+                      )}
+                      <Button size="sm" variant="secondary" icon={<BookmarkCheck size={14} />} onClick={handleSaveToHistory}>
+                        Save snapshot
+                      </Button>
+                      {effectiveTemplateId !== 'REGIONAL' && (
+                        <Button size="sm" variant="secondary" icon={<Share2 size={14} />} onClick={() => setShareOpen(true)}>
+                          Scoped share
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon={<Printer size={14} />}
+                        disabled={previewReport.suppressed}
+                        onClick={handlePrint}
+                      >
+                        Print / A4 PDF
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        icon={<Download size={14} />}
+                        disabled={previewReport.suppressed}
+                        onClick={handleDownloadHtml}
+                      >
+                        Download HTML
+                      </Button>
+                    </div>
                   </div>
-                </div>
+
+                  {previewReport.suppressed && (
+                    <div role="alert" className="flex items-start gap-2 rounded-lg border border-[#f8c4c4] bg-danger-soft p-3 text-xs text-danger">
+                      <ShieldAlert size={16} className="mt-0.5 shrink-0" />
+                      <div>
+                        <p className="font-semibold">Insufficient group size — export suppressed (FR-096 / NFR-023)</p>
+                        <p className="mt-0.5 text-ink">{previewReport.suppressionReason}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Exact 1:1 HTML preview inside sandboxed iframe */}
+                  <div className="overflow-hidden rounded-xl border border-border bg-white">
+                    <iframe
+                      ref={iframeRef}
+                      title={`Live preview: ${previewReport.title}`}
+                      srcDoc={previewReport.htmlPreview}
+                      sandbox="allow-same-origin allow-modals"
+                      className="h-[620px] w-full bg-white"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted print:hidden">
+                    <span>
+                      Version: <strong>{previewReport.scenarioId}</strong> rev {previewReport.scenarioRevision} · {previewReport.calculationVersion}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <AlertTriangle size={12} className="text-warning" />
+                      Preview matches downloaded HTML 1:1 (HTML-escaped, A4 print CSS)
+                    </span>
+                  </div>
+                </>
               )}
-
-              {/* Exact 1:1 HTML preview inside sandboxed iframe */}
-              <div className="overflow-hidden rounded-xl border border-border bg-white">
-                <iframe
-                  ref={iframeRef}
-                  title={`Live preview: ${previewReport.title}`}
-                  srcDoc={previewReport.htmlPreview}
-                  sandbox="allow-same-origin allow-modals"
-                  className="h-[620px] w-full bg-white"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted print:hidden">
-                <span>
-                  Version: <strong>{previewReport.scenarioId}</strong> rev {previewReport.scenarioRevision} · {previewReport.calculationVersion}
-                </span>
-                <span className="flex items-center gap-1">
-                  <AlertTriangle size={12} className="text-warning" />
-                  Preview matches downloaded HTML 1:1 (HTML-escaped, A4 print CSS)
-                </span>
-              </div>
             </div>
 
             {/* Generated Report History */}
