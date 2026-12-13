@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight, Building2, Check, Clock3, FileText, FlaskConical, Landmark, LockKeyhole,
@@ -13,7 +14,7 @@ import { privacyCopy } from './privacyCopy';
 import { usePrivacy } from './privacyStore';
 import './privacy.css';
 
-// Safe subset of the canonical EnerPathAI synthetic consent example.
+// Safe subset of the canonical MaiCoalJiakSun synthetic consent example.
 const demoContribution: RegionalContribution = {
   zoneId: 'ZONE-KULAI', period: '2026-12-DEMO', stage: 'IMPLEMENTED', capacityKwp: 100, barrierCategory: [],
 };
@@ -34,7 +35,7 @@ export default function PrivacyPage() {
         <section className="privacy-card">
           <header className="privacy-card-heading">
             <span className="privacy-icon"><LockKeyhole size={22} aria-hidden="true" /></span>
-            <div><h2>{t.ownerOnly}</h2><p>{t.ownerOnlyDetail}</p></div>
+            <div><h2 className="flex items-center gap-1.5">{t.ownerOnly}<InfoTip>{t.ownerOnlyDetail}</InfoTip></h2></div>
           </header>
           <div className="privacy-actions">
             <button className="privacy-button privacy-primary" type="button" onClick={() => setRole('BUSINESS')}>
@@ -86,24 +87,18 @@ function PrivacyWorkspace() {
       <div className="privacy-layout">
         <header className="privacy-heading">
           <div>
-            <p className="privacy-page-title" aria-hidden="true">{t.title}</p>
-            <p className="privacy-intro">{t.intro}</p>
+            <p className="privacy-page-title flex items-center gap-2">{t.title}<InfoTip size={16}>{t.intro}</InfoTip></p>
           </div>
           <span className="privacy-demo"><FlaskConical size={15} aria-hidden="true" />{t.demo}</span>
         </header>
 
-        <section className="privacy-hero" aria-labelledby="privacy-status-title">
+        <section className="privacy-hero" data-on={sharing} aria-labelledby="privacy-status-title">
+          <span className="privacy-hero-icon" aria-hidden="true">{sharing ? <ShieldCheck size={22} /> : <LockKeyhole size={22} />}</span>
           <div className="privacy-hero-copy">
             <p className="privacy-status-label"><span aria-hidden="true" />{t.status}</p>
             <div role="status">
-              <h2 id="privacy-status-title">{statusTitle}</h2>
-              <p>{statusDetail}</p>
+              <h2 id="privacy-status-title" className="flex items-center gap-1.5">{statusTitle}<InfoTip>{statusDetail}</InfoTip></h2>
             </div>
-          </div>
-          <div className="privacy-orbit" aria-hidden="true">
-            <div className="privacy-lock"><ShieldCheck size={51} /></div>
-            <div className="privacy-orbit-node privacy-orbit-document"><FileText size={20} /></div>
-            <div className="privacy-orbit-node privacy-orbit-group"><Network size={21} /></div>
           </div>
         </section>
 
@@ -113,8 +108,7 @@ function PrivacyWorkspace() {
               <header className="privacy-card-heading">
                 <span className="privacy-icon"><Network size={22} aria-hidden="true" /></span>
                 <div>
-                  <h2 id="privacy-contribution-title" tabIndex={-1} ref={actionHeading}>{t.regional}</h2>
-                  <p>{t.regionalIntro}</p>
+                  <h2 id="privacy-contribution-title" tabIndex={-1} ref={actionHeading} className="flex items-center gap-1.5">{t.regional}<InfoTip>{t.regionalIntro}</InfoTip></h2>
                 </div>
               </header>
 
@@ -205,7 +199,6 @@ function PrivacyWorkspace() {
                     setSelected([]);
                     setEditing(true);
                   }}>{t.previewButton}<ArrowRight size={17} aria-hidden="true" /></button>
-                  <p className="privacy-help">{t.local}</p>
                 </div>
               )}
             </section>
@@ -215,8 +208,7 @@ function PrivacyWorkspace() {
               <header className="privacy-card-heading">
                 <span className="privacy-icon privacy-icon-neutral"><Clock3 size={21} aria-hidden="true" /></span>
                 <div>
-                  <h2 id="privacy-history-title">{t.history}</h2>
-                  <p>{t.historyIntro}</p>
+                  <h2 id="privacy-history-title" className="flex items-center gap-1.5">{t.history}<InfoTip>{t.historyIntro}</InfoTip></h2>
                 </div>
               </header>
               {!history.length ? <p className="privacy-history-empty">{t.emptyHistory}</p> : (
@@ -252,7 +244,7 @@ function PrivacyWorkspace() {
             </ul>
             <div className="privacy-threshold">
               <Users size={19} aria-hidden="true" />
-              <div><h3>{t.protection}</h3><p>{t.protectionDetail}</p></div>
+              <div><h3 className="flex items-center gap-1.5">{t.protection}<InfoTip>{t.protectionDetail}</InfoTip></h3></div>
             </div>
           </aside>
         </div>
