@@ -8,6 +8,7 @@
  *   * FINANCE: Consented Bank Pack & indicative offer / decline
  *   * APPROVER: Version-bound internal review
  */
+import { humanize, humanizeKey } from '@/lib/humanize';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
@@ -245,7 +246,7 @@ export default function SharedProposalPage() {
     }
     setSubmittedMessage(
       decision === 'DECLINED_DEMO'
-        ? 'Recorded DECLINED_DEMO (FINANCE_DECLINED emitted). Blocker BL-LOAN remains OPEN.'
+        ? 'Financing declined. The loan blocker stays open.'
         : 'Recorded non-binding INDICATIVE_OFFER_DEMO. External approval evidence and business acceptance remain separate steps.',
     );
   };
@@ -274,7 +275,7 @@ export default function SharedProposalPage() {
       scenarioId: grant.scenarioId,
       scenarioRevision: grant.scenarioRevision,
       snapshotId: matchedSnap?.id ?? `SHARE-${grant.id}`,
-      calculationVersion: matchedSnap?.calculationVersion ?? 'ENERPATH-FIXTURE-1.0.0',
+      calculationVersion: matchedSnap?.calculationVersion ?? 'MAICOALJIAKSUN-FIXTURE-1.0.0',
       policyVersionIds: matchedSnap?.policyVersionIds ?? ['ATAP-2026', 'TARIFF-2025'],
       decision,
       reviewerRole: 'APPROVER',
@@ -293,10 +294,10 @@ export default function SharedProposalPage() {
   };
 
   return (
-    <Page title={`Scoped Proposal · ${grant.recipientRole}`}>
+    <Page title={`Shared proposal · ${humanize(grant.recipientRole)}`}>
       <div className="mx-auto max-w-4xl space-y-5">
-        <SimulationBanner kind="demo">
-          <strong>Scoped Stakeholder View (FR-097–099):</strong> Simulated local share link <strong>{grant.id}</strong> bound to <strong>{grant.projectId} · {grant.scenarioId} rev {grant.scenarioRevision}</strong>. Only explicitly permitted fields are rendered below; excluded internal records are redacted.
+        <SimulationBanner kind="demo" title="Shared view">
+          {grant.id} · {grant.projectId} · {grant.scenarioId} rev {grant.scenarioRevision}. Only permitted fields are shown.
         </SimulationBanner>
 
         {/* Consent Receipt Header */}
@@ -305,8 +306,8 @@ export default function SharedProposalPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-semibold text-ink">{grant.recipientLabel}</h2>
-                <Badge tone="info">Role scope: {grant.recipientRole}</Badge>
-                <Badge tone="success">{grant.status}</Badge>
+                <Badge tone="info">{humanize(grant.recipientRole)}</Badge>
+                <Badge tone="success">{humanize(grant.status)}</Badge>
               </div>
               <p className="mt-1 text-xs text-muted">
                 <strong>Purpose:</strong> {grant.purpose}
@@ -321,18 +322,18 @@ export default function SharedProposalPage() {
           {/* Field Minimisation / Redaction Summary */}
           <div className="grid gap-3 pt-1 sm:grid-cols-2 text-xs">
             <div className="rounded-xl border border-border bg-surface-sunken/50 p-3">
-              <div className="font-semibold text-success">Permitted Fields Included ({grant.includedFields.length})</div>
+              <div className="font-semibold text-success">Shared fields ({grant.includedFields.length})</div>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {grant.includedFields.map((f) => (
                   <Badge key={f} tone={PRIVATE_SENSITIVE_KEYS.has(f) ? 'warning' : 'success'}>
-                    {f}
+                    {humanizeKey(f)}
                   </Badge>
                 ))}
               </div>
             </div>
             <div className="rounded-xl border border-border bg-surface-sunken/50 p-3">
               <div className="flex items-center gap-1 font-semibold text-ink">
-                <Lock size={12} /> Redacted / Excluded Fields ({grant.excludedFields.length})
+                <Lock size={12} /> Hidden fields ({grant.excludedFields.length})
               </div>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {grant.excludedFields.length === 0 ? (
@@ -340,7 +341,7 @@ export default function SharedProposalPage() {
                 ) : (
                   grant.excludedFields.map((f) => (
                     <Badge key={f} tone="neutral" icon={<Lock size={10} />}>
-                      {f}
+                      {humanizeKey(f)}
                     </Badge>
                   ))
                 )}
@@ -418,7 +419,7 @@ export default function SharedProposalPage() {
                 {/* Landlord Response Form */}
                 <div className="rounded-xl border border-border bg-surface-sunken/40 p-4 space-y-3">
                   <div className="font-semibold text-ink">
-                    Record Landlord Response (bound to {grant.scenarioId} rev {grant.scenarioRevision})
+                    Your response
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block">
@@ -450,13 +451,13 @@ export default function SharedProposalPage() {
                       disabled={isLandlordStale || !landlordProposal}
                       onClick={() => handleLandlordDecision('GRANTED_DEMO')}
                     >
-                      Grant Consent (GRANTED_DEMO)
+                      Grant Consent
                     </Button>
                     <Button size="sm" variant="secondary" onClick={() => handleLandlordDecision('CHANGES_REQUESTED_DEMO')}>
-                      Request Changes (CHANGES_REQUESTED_DEMO)
+                      Request Changes
                     </Button>
                     <Button size="sm" variant="danger" icon={<XCircle size={14} />} onClick={() => handleLandlordDecision('DECLINED_DEMO')}>
-                      Decline (DECLINED_DEMO — keeps blocker open)
+                      Decline
                     </Button>
                   </div>
                 </div>
@@ -576,10 +577,10 @@ export default function SharedProposalPage() {
                   </label>
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" variant="primary" onClick={() => handleFinanceDecision('INDICATIVE_OFFER_DEMO')}>
-                      Issue Indicative Offer (INDICATIVE_OFFER_DEMO)
+                      Issue Indicative Offer
                     </Button>
                     <Button size="sm" variant="danger" onClick={() => handleFinanceDecision('DECLINED_DEMO')}>
-                      Decline Application (DECLINED_DEMO)
+                      Decline Application
                     </Button>
                   </div>
                 </div>
@@ -613,7 +614,7 @@ export default function SharedProposalPage() {
                       disabled={isApproverStale}
                       onClick={() => handleApproverDecision('APPROVED_DEMO')}
                     >
-                      Approve exact version (APPROVED_DEMO)
+                      Approve exact version
                     </Button>
                     <Button size="sm" variant="secondary" onClick={() => handleApproverDecision('CHANGES_REQUESTED')}>
                       Request changes

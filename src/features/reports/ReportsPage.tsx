@@ -11,10 +11,10 @@
  *   REGIONAL strict aggregate-only DTO guard (<5 group suppression),
  *   A4 print CSS (report-only iframe/popup print) + HTML-escaped download, and report history.
  */
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
-  AlertTriangle,
   BookmarkCheck,
   CheckCircle2,
   Download,
@@ -33,7 +33,7 @@ import type {
   ReportTemplateId,
   ShareRecipientRole,
 } from '@/contracts/p04';
-import rawFixture from '@/fixtures/enerpath.v1.json';
+import rawFixture from '@/fixtures/maicoaljiaksun.v1.json';
 import {
   buildReportHtml,
   buildReportRecord,
@@ -117,7 +117,7 @@ const FIELD_LABELS: Record<string, { label: string; sensitive?: boolean }> = {
   requiredDocuments: { label: 'Required regulatory documents' },
   renewableShare: { label: 'On-site renewable share (%)' },
   emissionsMethodology: { label: 'Provisional Peninsular GEF emissions method' },
-  baselineSummary: { label: 'Locked immutable baseline (SNAP-C-001)' },
+  baselineSummary: { label: 'Locked baseline' },
   monitoringObservations: { label: 'Monthly monitoring observations' },
   deviationAnalysis: { label: 'Baseline vs weather-adjusted deviations' },
   regionalAggregates: { label: 'Consented regional adoption funnel' },
@@ -435,10 +435,11 @@ export default function ReportsPage() {
     <Page title="Report Centre">
       <div data-tour="report" className="space-y-5">
         <ProjectContextHeader
+          title="Reports"
           projectId={templateId === 'REGIONAL' ? 'REGIONAL-AGGREGATE' : selectedSnapshot?.projectId ?? resolvedProjectId}
           projectName={
             templateId === 'REGIONAL'
-              ? 'IRDA Regional Aggregate (Privacy-Guarded)'
+              ? 'IRDA regional summary'
               : selectedSnapshot?.projectLabel ?? PROJECT_LABELS[resolvedProjectId] ?? resolvedProjectId
           }
           scenarioId={templateId === 'REGIONAL' ? 'AGGREGATE' : selectedSnapshot?.scenarioId ?? 'P-LOAN'}
@@ -448,8 +449,8 @@ export default function ReportsPage() {
         />
 
         {/* Static-file non-recall disclosure */}
-        <SimulationBanner kind="warning">
-          <strong>Version-Bound Export &amp; Static-File Disclosure:</strong> Every report is bound to an exact scenario snapshot and revision. Once downloaded or printed, static files <strong>cannot be recalled</strong> even if a scoped share link is later revoked.
+        <SimulationBanner kind="warning" title="Downloaded files cannot be recalled">
+          Each report is tied to one scenario version.
         </SimulationBanner>
 
         {statusNotice && (
@@ -468,7 +469,7 @@ export default function ReportsPage() {
               <div className="flex items-center justify-between gap-2">
                 <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
                   <FileText size={15} className="text-accent-strong" />
-                  Report Templates ({REPORT_TEMPLATES.length})
+                  Templates
                 </h2>
                 {isRegionalRole && <Badge tone="warning">Regional scope only</Badge>}
               </div>
@@ -489,13 +490,9 @@ export default function ReportsPage() {
                       } disabled:cursor-not-allowed disabled:opacity-45`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="text-xs font-semibold text-ink">{tpl.title}</span>
-                        <div className="flex items-center gap-1">
-                          <Badge tone={selected ? 'accent' : 'neutral'}>{tpl.id}</Badge>
-                          {tpl.onePagePrintable && <Badge tone="info">A4 1-page</Badge>}
-                        </div>
+                        <span className="flex items-center gap-1 text-xs font-semibold text-ink">{tpl.title}<InfoTip size={12}>{tpl.description}</InfoTip></span>
+                        {tpl.onePagePrintable && <Badge tone="info">A4 1-page</Badge>}
                       </div>
-                      <p className="mt-1 text-[11px] text-muted">{tpl.description}</p>
                     </button>
                   );
                 })}
@@ -508,9 +505,9 @@ export default function ReportsPage() {
                 <>
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
-                      Regional Aggregate Cohort (Strict DTO Guard)
+                      Regional group
                     </h3>
-                    <Badge tone="sim">FR-096 / NFR-023</Badge>
+                    <InfoTip>Groups with fewer than 5 businesses are suppressed as “Insufficient group size”. Enterprise names, bills, locations and financials are always blocked.</InfoTip>
                   </div>
                   <label htmlFor="rpt-zone" className="block text-xs font-semibold text-ink">
                     Select industrial zone / cohort
@@ -533,20 +530,16 @@ export default function ReportsPage() {
                       </option>
                     ))}
                   </select>
-                  <p className="text-[11px] text-muted">
-                    Groups with fewer than 5 businesses are automatically suppressed as &ldquo;Insufficient group size&rdquo;. Enterprise names, bills, locations, and financials are strictly blocked.
-                  </p>
                 </>
               ) : (
                 <>
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
-                      Exact Scenario Snapshot / Revision (FR-080)
+                      Scenario version
                     </h3>
-                    <Badge tone="info">{studioSnapshots.length} live Studio</Badge>
                   </div>
                   <label htmlFor="rpt-snapshot" className="block text-xs font-semibold text-ink">
-                    Bind report to immutable snapshot
+                    Snapshot
                   </label>
                   <select
                     id="rpt-snapshot"
@@ -566,10 +559,9 @@ export default function ReportsPage() {
                   {selectedSnapshot && (
                     <div className="flex flex-wrap gap-1.5 text-[11px]">
                       <Badge tone={selectedSnapshot.origin === 'STUDIO_LIVE' ? 'accent' : 'sim'}>
-                        {selectedSnapshot.origin === 'STUDIO_LIVE' ? 'Live Studio Snapshot' : 'Canonical Fixture'}
+                        {selectedSnapshot.origin === 'STUDIO_LIVE' ? 'From Studio' : 'Sample'}
                       </Badge>
-                      <Badge tone="neutral">{selectedSnapshot.result.calculationVersion}</Badge>
-                      <Badge tone="neutral">{selectedSnapshot.policyVersionIds.join(', ')}</Badge>
+                      <InfoTip size={12}>Calculation {selectedSnapshot.result.calculationVersion} · policies {selectedSnapshot.policyVersionIds.join(', ')}</InfoTip>
                     </div>
                   )}
                 </>
@@ -577,7 +569,7 @@ export default function ReportsPage() {
 
               <div>
                 <label htmlFor="rpt-purpose" className="block text-xs font-semibold text-ink">
-                  Stated report purpose
+                  Purpose
                 </label>
                 <input
                   id="rpt-purpose"
@@ -594,13 +586,11 @@ export default function ReportsPage() {
               <div className="flex items-center justify-between gap-2">
                 <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
                   <Lock size={13} />
-                  Field-Level Redaction Toggles
+                  Included fields
+                  <InfoTip>Unchecked fields are removed from both the preview and the exported file.</InfoTip>
                 </h3>
                 <Badge tone="neutral">{excludedFields.length} redacted</Badge>
               </div>
-              <p className="mt-1 text-[11px] text-muted">
-                Unchecked fields are removed from both the live preview and the exported HTML file.
-              </p>
 
               <div className="mt-2.5 space-y-1.5">
                 {templateFieldKeys.map((key) => {
@@ -657,10 +647,10 @@ export default function ReportsPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <Eye size={15} className="text-accent-strong" />
                       <h2 className="text-sm font-semibold text-ink">
-                        Live 1:1 Export Preview — {previewReport.title}
+                        Preview · {previewReport.title}
                       </h2>
                       {viewingHistoryReport && previewReport.id === viewingHistoryReport.id && (
-                        <Badge tone="warning">Viewing saved history ({viewingHistoryReport.id})</Badge>
+                        <Badge tone="warning">Saved copy</Badge>
                       )}
                     </div>
 
@@ -703,7 +693,7 @@ export default function ReportsPage() {
                     <div role="alert" className="flex items-start gap-2 rounded-lg border border-[#f8c4c4] bg-danger-soft p-3 text-xs text-danger">
                       <ShieldAlert size={16} className="mt-0.5 shrink-0" />
                       <div>
-                        <p className="font-semibold">Insufficient group size — export suppressed (FR-096 / NFR-023)</p>
+                        <p className="font-semibold">Insufficient group size — export suppressed</p>
                         <p className="mt-0.5 text-ink">{previewReport.suppressionReason}</p>
                       </div>
                     </div>
@@ -721,12 +711,9 @@ export default function ReportsPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted print:hidden">
-                    <span>
-                      Version: <strong>{previewReport.scenarioId}</strong> rev {previewReport.scenarioRevision} · {previewReport.calculationVersion}
-                    </span>
                     <span className="flex items-center gap-1">
-                      <AlertTriangle size={12} className="text-warning" />
-                      Preview matches downloaded HTML 1:1 (HTML-escaped, A4 print CSS)
+                      {previewReport.scenarioId} rev {previewReport.scenarioRevision}
+                      <InfoTip size={12}>Calculation {previewReport.calculationVersion}. The download matches this preview exactly.</InfoTip>
                     </span>
                   </div>
                 </>
@@ -738,14 +725,12 @@ export default function ReportsPage() {
               <div className="flex items-center justify-between gap-2">
                 <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
                   <History size={15} className="text-accent-strong" />
-                  Generated Report History ({historyReports.length})
+                  History
                 </h3>
-                <Badge tone="neutral">Session memory only</Badge>
+                <Badge tone="neutral">{historyReports.length}</Badge>
               </div>
               {historyReports.length === 0 ? (
-                <p className="mt-2 text-xs text-muted">
-                  No reports saved to history yet. Click <strong>Save snapshot</strong> above to record an immutable copy for this session.
-                </p>
+                <p className="mt-2 text-xs text-muted">No saved reports yet</p>
               ) : (
                 <ul className="mt-3 space-y-2">
                   {historyReports.map((rpt) => (
