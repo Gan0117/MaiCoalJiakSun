@@ -3,6 +3,9 @@ import { MIN_GROUP_SIZE } from './consent';
 export const privacyCopy = {
   en: {
     title: 'Privacy & consent',
+    ownerOnly: 'Business workspace only',
+    ownerOnlyDetail: 'Consent and its history are available to the business owner or developer in this demo.',
+    ownerDemo: 'Switch to Business Owner demo',
     intro: 'Manage what your workspace shares for regional energy planning.',
     demo: 'Demo workspace',
     status: 'Sharing status',
@@ -56,6 +59,9 @@ export const privacyCopy = {
   },
   ms: {
     title: 'Privasi dan persetujuan',
+    ownerOnly: 'Ruang kerja perniagaan sahaja',
+    ownerOnlyDetail: 'Persetujuan dan sejarahnya tersedia kepada pemilik perniagaan atau pemaju dalam demo ini.',
+    ownerDemo: 'Tukar kepada demo Pemilik Perniagaan',
     intro: 'Urus maklumat yang dikongsi untuk perancangan tenaga serantau.',
     demo: 'Ruang kerja demo',
     status: 'Status perkongsian',

@@ -4,6 +4,7 @@
  */
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom';
+import { RegionalBoundary } from '@/features/privacy/RegionalBoundary';
 import { AppShell } from '@/components/layout/AppShell';
 import { LoadingBlock } from '@/components/feedback/States';
 import { RouteErrorBoundary } from '@/components/feedback/RouteErrorBoundary';
@@ -28,6 +29,7 @@ const PAGES: Record<string, LazyExoticComponent<ComponentType>> = {
   monitor: lazy(() => import('@/features/monitor/EnergyMonitorPage')),
   reports: lazy(() => import('@/features/reports/ReportsPage')),
   privacy: lazy(() => import('@/features/privacy/PrivacyPage')),
+  regional: lazy(() => import('@/features/regional/RegionalOverviewPage')),
 };
 
 const EvidenceReviewPage = lazy(() => import('@/features/assessment/EvidenceReviewPage'));
@@ -60,16 +62,20 @@ export const routes: RouteObject[] = [
     element: (
       <div className="min-h-full bg-canvas">
         <Suspense fallback={routeFallback}>
-          <SharedProposalPage />
+          <RegionalBoundary><SharedProposalPage /></RegionalBoundary>
         </Suspense>
       </div>
     ),
   },
   {
-    element: <AppShell />,
+    element: <RegionalBoundary><AppShell /></RegionalBoundary>,
     errorElement: <RouteErrorBoundary />,
     children: [
       { path: '/app', element: <Navigate to={HOME_PATH} replace /> },
+      ...['map', 'interventions', 'development'].map(tab => ({
+        path: '/regional/' + tab,
+        element: <Suspense fallback={routeFallback}><PAGES.regional /></Suspense>,
+      })),
       ...NAV_ITEMS.map((item) => {
         const PageComponent = PAGES[item.key];
         return {

@@ -67,3 +67,40 @@ test('five contributors can be reported while an insufficient metric stays blank
   assert.equal(values[columns.indexOf('feasible')], '0');
   assert.ok(!header.includes('companyName') && !row.includes('Private Company'));
 });
+
+const { runPlan } = await vite.ssrLoadModule('/src/features/regional/demoRegionalService.ts');
+const { defaults, brief } = await vite.ssrLoadModule('/src/features/regional/intervention.ts');
+
+test('all canonical intervention combinations count each eligible organisation once', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const fixture = JSON.parse(await readFile(new URL('../../fixtures/enerpath.v1.json', import.meta.url), 'utf8'));
+  for (const row of fixture.interventionCases) {
+    const plan = { ...defaults, budget: row.fundRm, mediation: row.landlordMediation ? 4 : 0, advisory: row.policyAdvisory ? 4 : 0 };
+    const result = runPlan(all, receipt(CONTRIBUTION_FIELDS), plan);
+    assert.equal(result.allocated, row.allocatedFundingRm);
+    assert.equal(result.reached, row.uniqueBusinessesTouched);
+    assert.equal(result.newlyReady, row.newlyFeasible);
+    assert.equal(result.capacity, row.additionalFeasibleCapacityKwp);
+    assert.equal(result.baseline + result.newlyReady, row.newFeasibleTotal);
+    assert.deepEqual(result.remaining, row.remainingBarrierCounts);
+  }
+});
+
+test('lab requires full metric consent, respects zones and withholds small exports', () => {
+  assert.equal(runPlan(all, receipt(['period','stage']), defaults).total, 19);
+  assert.equal(runPlan(all, receipt(CONTRIBUTION_FIELDS), defaults).total, 20);
+  const funding = runPlan(all, null, defaults);
+  assert.equal(funding.total, 19);
+  assert.equal(funding.newlyReady, 3);
+  assert.equal(funding.reached, 5);
+  const combined = runPlan(all, null, { ...defaults, mediation: 4 });
+  assert.equal(combined.newlyReady, 6);
+  assert.equal(combined.capacity, 1050);
+  assert.equal(runPlan({ ...all, zoneId: 'ZONE-KULAI' }, null, defaults).total, 9);
+  const small = { ...all, segment: 'SMALL_TEST' };
+  assert.equal(brief(small, defaults, runPlan(small, null, defaults)), null);
+  assert.doesNotMatch(brief(all, defaults, { ...funding, company: 'Private' }), /Private|REG-0/);
+  const full = runPlan(all, null, { ...defaults, mediation: 4, advisory: 8, effectiveness: 50, inspections: 2 });
+  assert.equal(full.remaining.POLICY, 2);
+  assert.equal(full.remaining.TECHNICAL, 0);
+});

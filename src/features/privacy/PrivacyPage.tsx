@@ -8,6 +8,7 @@ import { useSession } from '@/stores/session';
 import {
   CONTRIBUTION_FIELDS, projectContribution, type ContributionField, type RegionalContribution,
 } from './consent';
+import { GrantHistory } from './GrantHistory';
 import { privacyCopy } from './privacyCopy';
 import { usePrivacy } from './privacyStore';
 import './privacy.css';
@@ -21,6 +22,32 @@ const choiceOrder: readonly ContributionField[] = ['period', ...CONTRIBUTION_FIE
 const privateIcons = [Building2, FileText, Landmark];
 
 export default function PrivacyPage() {
+  const lang = useSession((state) => state.lang);
+  const role = useSession((state) => state.role);
+  const setRole = useSession((state) => state.setRole);
+  const t = privacyCopy[lang];
+
+  if (role === 'BUSINESS' || role === 'DEVELOPER') return <PrivacyWorkspace />;
+  return (
+    <Page title={t.title} layout="full" className="privacy-workspace">
+      <div className="privacy-layout">
+        <section className="privacy-card">
+          <header className="privacy-card-heading">
+            <span className="privacy-icon"><LockKeyhole size={22} aria-hidden="true" /></span>
+            <div><h2>{t.ownerOnly}</h2><p>{t.ownerOnlyDetail}</p></div>
+          </header>
+          <div className="privacy-actions">
+            <button className="privacy-button privacy-primary" type="button" onClick={() => setRole('BUSINESS')}>
+              {t.ownerDemo}<ArrowRight size={17} aria-hidden="true" />
+            </button>
+          </div>
+        </section>
+      </div>
+    </Page>
+  );
+}
+
+function PrivacyWorkspace() {
   const lang = useSession((state) => state.lang);
   const t = privacyCopy[lang];
   const { receipt, history, grant, revoke } = usePrivacy();
@@ -183,6 +210,7 @@ export default function PrivacyPage() {
               )}
             </section>
 
+            <GrantHistory />
             <section className="privacy-card privacy-history" aria-labelledby="privacy-history-title">
               <header className="privacy-card-heading">
                 <span className="privacy-icon privacy-icon-neutral"><Clock3 size={21} aria-hidden="true" /></span>

@@ -3,7 +3,7 @@
  * breadcrumb and router all read from this list.
  */
 import type { LucideIcon } from 'lucide-react';
-import { Boxes, ClipboardCheck, FileText, Gauge, Handshake, Map, ScrollText, ShieldCheck, Wallet } from 'lucide-react';
+import { BarChart3, Boxes, ClipboardCheck, FileText, Gauge, Handshake, Map, ScrollText, ShieldCheck, Wallet } from 'lucide-react';
 import type { TKey } from '@/i18n';
 
 export type NavGroupId = 'workspace' | 'planning' | 'policyFinance' | 'operations' | 'account';
@@ -29,6 +29,7 @@ export const NAV_GROUPS: { id: NavGroupId; labelKey: TKey; collapsible: boolean 
 
 export const NAV_ITEMS: NavItem[] = [
   { key: 'explore', labelKey: 'nav.factoryMap', icon: Map, path: HOME_PATH, group: 'workspace' },
+  { key: 'regional', labelKey: 'nav.regional', icon: BarChart3, path: '/regional', group: 'workspace' },
   { key: 'assessment', labelKey: 'nav.assessment', icon: ClipboardCheck, path: '/app/assessment', group: 'planning' },
   { key: 'studio', labelKey: 'nav.studio', icon: Boxes, path: '/app/studio', group: 'planning' },
   { key: 'policy', labelKey: 'nav.policy', icon: ScrollText, path: '/app/policy', group: 'policyFinance' },

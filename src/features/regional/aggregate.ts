@@ -50,14 +50,17 @@ export type RegionalAggregate = AggregateScope & (
 
 const STAGES: readonly Stage[] = ['ASSESSED', 'FEASIBLE', 'RFQ', 'FINANCED', 'SIGNED', 'IMPLEMENTED'];
 
-export function aggregateRegional(records: readonly ConsentedRegionalRecord[], filter: RegionalFilter): RegionalAggregate {
-  const scope: AggregateScope = { zoneId: filter.zoneId, segment: filter.segment, period: DEMO_PERIOD, synthetic: true };
-  const group = records.filter(({ contribution, segment }) => (
-    contribution.period === scope.period
+export function scopedContributions(records: readonly ConsentedRegionalRecord[], scope: RegionalFilter) {
+  return records.filter(({ contribution, segment }) => (
+    contribution.period === DEMO_PERIOD
     && (scope.zoneId === 'ALL' || contribution.zoneId === scope.zoneId)
     && (scope.segment === 'ALL' || segment === scope.segment)
   )).map(({ contribution }) => contribution);
+}
 
+export function aggregateRegional(records: readonly ConsentedRegionalRecord[], filter: RegionalFilter): RegionalAggregate {
+  const scope: AggregateScope = { zoneId: filter.zoneId, segment: filter.segment, period: DEMO_PERIOD, synthetic: true };
+  const group = scopedContributions(records, scope);
   if (group.length < MIN_GROUP_SIZE) return { ...scope, status: 'suppressed' };
 
   const stages = group.flatMap(({ stage }) => (stage === undefined ? [] : [stage]));
