@@ -12,6 +12,7 @@
     "test": "vitest run src/tests"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "5.2.5",
     "@react-three/drei": "^9.115.0",
     "@react-three/fiber": "^8.17.10",
     "lucide-react": "0.460.0",
