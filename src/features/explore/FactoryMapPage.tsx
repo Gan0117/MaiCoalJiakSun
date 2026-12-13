@@ -6,8 +6,9 @@
  * changing one never resets the others. The light Map basemap is live: top
  * or tilted view, building blocks and ground shadows for a Malaysia date and
  * time. The 3D environment shows the Hi3D factory models and roof designs;
- * the offline schematic map is not built yet and shows an empty canvas.
+ * the offline schematic map draws factory pins on a plain grid.
  */
+import { InfoTip } from '@/components/ui/InfoTip';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useNavigate } from 'react-router-dom';
@@ -478,7 +479,7 @@ export default function FactoryMapPage() {
               onUnavailable={() => setForceOffline(true)}
             />
           ) : (
-            <MapCanvasPlaceholder basemap={style} offline={offline} />
+            <MapCanvasPlaceholder factories={factories} matching={matching} selectedId={gis.selectedFactoryId} onSelect={focusFactory} />
           )}
 
           {/* Left panel: enterprise factories, map layers */}
@@ -564,8 +565,8 @@ export default function FactoryMapPage() {
             <div className="min-h-0 flex-1 overflow-y-auto">
               <section aria-label="Factories" data-tour="factory-list" className={cn('border-b border-border p-2', mapTab !== 'factories' && 'hidden')}>
                 <div className="flex items-center justify-between px-1.5 pb-1.5">
-                  <span className="text-[12px] text-muted" role="status" aria-live="polite">
-                    {matching.length} of {factories.length} factories
+                  <span className="whitespace-nowrap text-[12px] text-muted" role="status" aria-live="polite">
+                    {matching.length}/{factories.length}
                   </span>
                   <button
                     type="button"
@@ -573,11 +574,11 @@ export default function FactoryMapPage() {
                     disabled={!matching.length}
                     aria-pressed={!selectedFactory}
                     className={cn(
-                      'inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium disabled:opacity-40',
+                      'inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md px-2 text-[12px] font-medium disabled:opacity-40',
                       !selectedFactory ? 'bg-accent-soft text-accent-strong' : 'text-ink hover:bg-surface-sunken',
                     )}
                   >
-                    <Scan size={13} /> All factories
+                    <Scan size={13} /> Show all
                   </button>
                 </div>
                 {matching.length === 0 ? (
@@ -676,12 +677,11 @@ export default function FactoryMapPage() {
                         </label>
                       ))}
                     </div>
-                    <p className="mt-1 text-[11px] leading-snug text-subtle">Visible from zoom {SITE_MIN_ZOOM}.</p>
                   </fieldset>
                 )}
 
                 <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2 text-[11px] text-subtle">
-                  <span>Dashed outlines = simulated geometry</span>
+                  <span className="inline-flex items-center gap-1">Legend <InfoTip>Dashed outlines are simulated geometry. 3D site details appear from zoom {SITE_MIN_ZOOM}.</InfoTip></span>
                   {!offline && (
                     <button type="button" className="shrink-0 font-medium text-muted underline hover:text-ink" onClick={() => setForceOffline(true)}>
                       Offline map
@@ -763,8 +763,8 @@ export default function FactoryMapPage() {
                   <div className="flex items-center gap-2">
                     <MousePointerClick size={16} className="text-accent-strong" />
                     <h2 className="text-sm font-semibold text-ink">Portfolio selection</h2>
+                    <InfoTip>Click buildings, plots or drawn sites to compare. Duplicate sites are counted once. Annual demand needs assessment evidence per site.</InfoTip>
                   </div>
-                  <p className="mt-1 text-xs text-muted">Click buildings, plots or drawn sites to compare. Duplicate sites are counted once.</p>
                   <dl className="mt-3 grid grid-cols-2 gap-2 text-[13px]">
                     <div className="rounded-lg bg-surface-sunken p-2.5">
                       <dt className="text-xs text-subtle">Unique sites</dt>
@@ -778,7 +778,6 @@ export default function FactoryMapPage() {
                     </div>
                   </dl>
                   {multi.unknownAreaCount > 0 && <p className="mt-2 text-xs text-warning">{multi.unknownAreaCount} site(s) have unknown area — total not computed.</p>}
-                  <p className="mt-2 text-[11px] text-subtle">Annual demand is not shown here: it requires assessment evidence per site.</p>
                   <Button className="mt-3 w-full" size="sm" variant="secondary" icon={<X size={14} />} onClick={() => gis.setMultiSelectMode(false)}>
                     Exit multi-select
                   </Button>
@@ -816,13 +815,13 @@ export default function FactoryMapPage() {
             />
             {style.tilt && !offline && (
               <div role="toolbar" aria-label="3D view" className="flex items-center gap-0.5 bg-surface shadow-pop">
-                <ViewButton live={liveMap} label="2D top view" icon={<Square size={15} />} text="2D" active={liveMap && !tilted} onClick={() => command({ kind: 'top' })} />
-                <ViewButton live={liveMap} label="3D tilted view" icon={<Box size={15} />} text="3D" active={liveMap && tilted} onClick={() => command({ kind: 'tilt' })} />
+                <ViewButton live={liveMap || threeD} label="2D top view" icon={<Square size={15} />} text="2D" active={(liveMap || threeD) && !tilted} onClick={() => command({ kind: 'top' })} />
+                <ViewButton live={liveMap || threeD} label="3D tilted view" icon={<Box size={15} />} text="3D" active={(liveMap || threeD) && tilted} onClick={() => command({ kind: 'tilt' })} />
                 <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
-                <ViewButton live={liveMap} label="Rotate left 45°" icon={<RotateCcw size={15} />} onClick={() => command({ kind: 'rotate', deg: -45 })} />
-                <ViewButton live={liveMap} label="Rotate right 45°" icon={<RotateCw size={15} />} onClick={() => command({ kind: 'rotate', deg: 45 })} />
+                <ViewButton live={liveMap || threeD} label="Rotate left 45°" icon={<RotateCcw size={15} />} onClick={() => command({ kind: 'rotate', deg: -45 })} />
+                <ViewButton live={liveMap || threeD} label="Rotate right 45°" icon={<RotateCw size={15} />} onClick={() => command({ kind: 'rotate', deg: 45 })} />
                 <ViewButton
-                  live={liveMap}
+                  live={liveMap || threeD}
                   label={orbiting ? 'Stop orbiting' : 'Orbit around the view'}
                   icon={<Orbit size={15} />}
                   text="Orbit"
@@ -833,7 +832,7 @@ export default function FactoryMapPage() {
                     setCamera({ kind: 'orbit', on: !orbiting, nonce: Date.now() });
                   }}
                 />
-                <ViewButton live={liveMap} label="Face north" icon={<Compass size={15} />} onClick={() => command({ kind: 'north' })} />
+                <ViewButton live={liveMap || threeD} label="Face north" icon={<Compass size={15} />} onClick={() => command({ kind: 'north' })} />
               </div>
             )}
             {liveMap && !satellite && (
@@ -860,8 +859,7 @@ export default function FactoryMapPage() {
             {offline && (
               <div role="status" className="flex items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-xs text-ink shadow-pop">
                 <WifiOff size={14} className="shrink-0 text-warning" />
-                <span className="hidden md:inline">Offline schematic map — not a cadastral map</span>
-                <span className="md:hidden">Offline schematic map</span>
+                <span>Offline map</span>
                 <button type="button" className="shrink-0 font-medium text-accent-strong underline" onClick={() => setForceOffline(false)}>
                   Use live map
                 </button>
@@ -976,7 +974,6 @@ function CreateProjectDialog({ site, onClose, onCreate }: { site: DrawnSite | nu
           ]}
           onChange={setMode}
         />
-        <p className="text-xs text-muted">No data is invented: the new site starts with every field unknown.</p>
       </div>
     </Dialog>
   );

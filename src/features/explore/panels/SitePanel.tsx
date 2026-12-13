@@ -52,7 +52,6 @@ export function SitePanel({
           badge={<EvidenceBadge compact evidence={{ quality: 'ESTIMATED', origin: 'USER', sourceLabel: 'Drawn on map by user', limitations: ['Planar approximation; not a cadastral survey.'] }} />}
         />
         <Row label="Vertices" value={String(drawn.ring.length - 1)} />
-        <p className="mt-2 text-xs text-muted">Ownership, zoning and flood status are unknown until you provide documents or an authorised GIS source.</p>
         <div className="mt-4 flex flex-col gap-2">
           <Button variant="primary" icon={<ArrowRight size={15} />} onClick={() => onCreateFromDrawn(drawn)}>
             Create project from this site

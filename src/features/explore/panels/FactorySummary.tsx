@@ -3,6 +3,7 @@
  * factory-bound "Open Studio" action. States are truthful: a factory without
  * a supported model says so instead of borrowing another factory's model.
  */
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useNavigate } from 'react-router-dom';
 import { Box, Building2, ChevronDown, ClipboardCheck, History, LandPlot, PencilRuler, RotateCcw, ScanEye, SunMedium, Trash2, View, X } from 'lucide-react';
 import { CAPACITY_METHOD, type SiteFigures } from '@/domain/sites/siteFigures';
@@ -110,7 +111,6 @@ export function FactorySummary({
                 />
               )}
             </div>
-            {!k && site.capacityKwp != null && <p className="mt-1.5 text-[10.5px] leading-snug text-subtle">{CAPACITY_METHOD}</p>}
           </section>
         )}
         {/* Shadow check: change the building height and watch its shadow on the map */}
@@ -119,6 +119,7 @@ export function FactorySummary({
             <div className="flex items-center justify-between gap-2">
               <h3 className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-subtle">
                 <SunMedium size={13} /> Shadow check
+                <InfoTip>{userDrawn ? 'Saved as this building’s height. ' : 'Scenario only: the recorded height is unchanged. '}Use the time bar to see where the shadow falls through the day.</InfoTip>
               </h3>
               {height.value !== height.base && (
                 <button type="button" onClick={height.onReset} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-medium text-accent-strong hover:bg-accent-soft">
@@ -140,10 +141,6 @@ export function FactorySummary({
                 className="mt-1 w-full accent-[#45977e]"
               />
             </label>
-            <p className="text-[11px] leading-snug text-subtle">
-              {userDrawn ? 'Saved as this building’s height. ' : 'Scenario only: the recorded height is unchanged. '}
-              Use the time bar to see where the shadow falls through the day.
-            </p>
           </section>
         )}
 
@@ -166,11 +163,10 @@ export function FactorySummary({
                 <Stat k="Solar access" v={design.access == null ? '—' : `${(design.access * 100).toFixed(1)}%`} hint="Modelled geometric sun-path access" />
               </dl>
             ) : (
-              <p className="mt-1.5 text-[12px] text-muted">3D model only: no roof geometry, so no panel layout or production.</p>
+              <p className="mt-1.5 text-[12px] text-muted">3D model only</p>
             )}
           </section>
         )}
-        {factory.studio !== 'INTERACTIVE' && !(site && !design) && <p className="mt-2 rounded-lg bg-surface-sunken px-2.5 py-2 text-[12px] text-muted">{factory.studioNote}</p>}
 
         {/* Monthly chart always visible; details folded away */}
         {k && k.panels > 0 && (
@@ -186,10 +182,14 @@ export function FactorySummary({
             {factory.projectId && <Item k="Record" v={`${factory.projectId}${factory.historyProjectIds.length ? ` · history ${factory.historyProjectIds.join(', ')}` : ''}`} />}
             {design?.panelSource && <Item k="Panels" v={design.panelSource} />}
           </dl>
-          <p className="mt-2 text-[11px] leading-snug text-subtle">
-            {factory.provenanceNote}
-            {k && ` ${design?.resource?.label ?? ''} Solar access is a geometric sun-path model; no weather, diffuse light or LIDAR.`}
-          </p>
+          <div className="mt-2 flex items-center gap-1 text-[11px] text-subtle">
+            Data source
+            <InfoTip>
+              {factory.provenanceNote}
+              {factory.studio !== 'INTERACTIVE' && ` ${factory.studioNote}`}
+              {k && ` ${design?.resource?.label ?? ''} Solar access is a geometric sun-path model; no weather, diffuse light or LIDAR.`}
+            </InfoTip>
+          </div>
         </Fold>
       </div>
 
