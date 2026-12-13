@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -b --noEmit"
+    "typecheck": "tsc -b --noEmit",
+    "test": "vitest run src/tests"
   },
   "dependencies": {
     "@react-three/drei": "^9.115.0",
@@ -32,6 +33,7 @@
     "@vitejs/plugin-react": "4.3.3",
     "tailwindcss": "4.1.11",
     "typescript": "5.6.3",
-    "vite": "5.4.11"
+    "vite": "5.4.11",
+    "vitest": "^2.1.8"
   }
 }

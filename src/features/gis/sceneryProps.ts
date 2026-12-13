@@ -399,6 +399,8 @@ export async function loadProps(kinds: Iterable<PropKey>): Promise<Map<PropKey, 
   return new Map(list.map((k, i) => [k, loaded[i]]));
 }
 
+const CAR_PALETTE = ['#ffffff', '#d3d8dc', '#8f9ca6', '#bdc4ce', '#a1adb7'] as const;
+
 /** One InstancedMesh per prop part; geometry/material are shared (userData.shared). */
 export function instancedProps(placements: Placement[], props: Map<PropKey, PropParts>, y = 0, tint?: THREE.Color): THREE.Group {
   const group = new THREE.Group();
@@ -426,8 +428,12 @@ export function instancedProps(placements: Placement[], props: Map<PropKey, Prop
         else scl.set(p.scale, p.scale, p.scale);
         if (!p.size && VEGETATION.has(p.kind)) {
           const shape = p.seed ?? hash01(Math.round(p.rot * 10000), Math.round(p.scale * 10000), 61);
-          scl.multiply(new THREE.Vector3(0.84 + shape * 0.32, 0.8 + hash01(Math.round(shape * 10000), 7, 63) * 0.4, 1.14 - shape * 0.28));
-          if (p.kind === 'palm') scl.multiply(new THREE.Vector3(1.18, 0.85, 1.18));
+          scl.set(
+            scl.x * (0.84 + shape * 0.32),
+            scl.y * (0.8 + hash01(Math.round(shape * 10000), 7, 63) * 0.4),
+            scl.z * (1.14 - shape * 0.28),
+          );
+          if (p.kind === 'palm') scl.set(scl.x * 1.18, scl.y * 0.85, scl.z * 1.18);
         }
         m.compose(pos.set(p.x, y, p.z), q, scl);
         inst.setMatrixAt(i, m);
@@ -442,8 +448,7 @@ export function instancedProps(placements: Placement[], props: Map<PropKey, Prop
           inst.setColorAt(i, col.set(part.role === 'roof' ? v.roof : v.walls));
         }
         else if (p.kind === 'cityCar' || p.kind === 'car') {
-          const palette = ['#ffffff', '#d3d8dc', '#8f9ca6', '#bdc4ce', '#a1adb7'];
-          inst.setColorAt(i, col.set(palette[Math.floor((p.seed ?? 0.5) * palette.length) % palette.length]));
+          inst.setColorAt(i, col.set(CAR_PALETTE[Math.floor((p.seed ?? 0.5) * CAR_PALETTE.length) % CAR_PALETTE.length]));
         }
       });
       inst.instanceMatrix.needsUpdate = true;
@@ -467,7 +472,11 @@ export function disposeObject(g: THREE.Object3D) {
     m.geometry?.dispose?.();
     const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
     for (const mat of mats) {
-      (mat as THREE.MeshBasicMaterial).map?.dispose();
+      const std = mat as THREE.MeshStandardMaterial;
+      for (const slot of ['map', 'bumpMap', 'roughnessMap', 'normalMap', 'emissiveMap'] as const) {
+        const tex = std[slot];
+        if (tex && !tex.userData?.shared) tex.dispose();
+      }
       mat.dispose();
     }
   });

@@ -14,11 +14,13 @@ const num = (raw: string, fallback: number): number => {
 export function FinanceInputsPanel({
   input,
   edited,
+  readOnly = false,
   onPatch,
   onReset,
 }: {
   input: FinanceInput;
   edited: boolean;
+  readOnly?: boolean;
   onPatch: (mutator: (next: FinanceInput) => void) => void;
   onReset: () => void;
 }) {
@@ -30,7 +32,7 @@ export function FinanceInputsPanel({
         title={t('p02.financialSimulator')}
         subtitle="Changes save to the shared scenario draft and re-evaluate energy, finance, policy, and blockers together."
         action={
-          edited ? (
+          edited && !readOnly ? (
             <Button size="sm" variant="secondary" icon={<RotateCcw size={13} />} onClick={onReset}>
               {t('p02.resetInputs')}
             </Button>
@@ -38,6 +40,7 @@ export function FinanceInputsPanel({
         }
       />
       <CardBody className="space-y-4">
+        <fieldset disabled={readOnly} className="space-y-4 disabled:opacity-75">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <SelectInput
             label="Financing model"
@@ -179,6 +182,7 @@ export function FinanceInputsPanel({
             </span>
           </span>
         </label>
+        </fieldset>
       </CardBody>
     </Card>
   );

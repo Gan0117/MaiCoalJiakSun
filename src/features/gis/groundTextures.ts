@@ -66,7 +66,12 @@ function noise(x: number, y: number, cell: number, seed: number) {
   return a + (b - a) * sy;
 }
 
+const groundTextureCache = new Map<string, { width: number; height: number; data: Uint8Array }>();
+
 export function textureImage(t: GroundTexture, seed = 1): { width: number; height: number; data: Uint8Array } {
+  const key = `${t.surface}:${t.grain}:${t.speckle}:${t.colors.join(',')}:${seed}`;
+  const cached = groundTextureCache.get(key);
+  if (cached) return cached;
   const pal = t.colors.map(hex);
   const data = new Uint8Array(SIZE * SIZE * 4);
   for (let y = 0; y < SIZE; y++) {
@@ -86,7 +91,9 @@ export function textureImage(t: GroundTexture, seed = 1): { width: number; heigh
       data[o + 3] = 255;
     }
   }
-  return { width: SIZE, height: SIZE, data };
+  const out = { width: SIZE, height: SIZE, data };
+  groundTextureCache.set(key, out);
+  return out;
 }
 
 /** Register all ground textures on the map (idempotent). */

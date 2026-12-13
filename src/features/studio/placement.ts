@@ -185,7 +185,7 @@ export function walkwayGrid(m: SceneModel): { everyCol: number; everyRow: number
 }
 
 /** Panels bucketed in 3 m cells, so overlap tests only look at neighbours (panels are at most 2 m long). */
-class PanelIndex {
+export class PanelIndex {
   private cells = new Map<string, PlacedPanel[]>();
   constructor(panels: PlacedPanel[]) { panels.forEach((p) => this.add(p)); }
   add(p: PlacedPanel) {

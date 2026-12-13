@@ -6,7 +6,7 @@
  */
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { registerReset } from '@/stores/reset';
+import { registerReset, safeStorage, STORAGE_PREFIX } from '@/stores/reset';
 import type { PanelLayout } from './layout';
 
 export interface LayoutDesign {
@@ -41,11 +41,12 @@ export const useDesigns = create<DesignState>()(
       rename: (id, name) => set((s) => ({ designs: s.designs.map((d) => (d.id === id ? { ...d, name: name.trim() || d.name } : d)) })),
       remove: (id) => set((s) => ({ designs: s.designs.filter((d) => d.id !== id) })),
     }),
-    { name: 'enerpath-studio-designs', storage: createJSONStorage(() => localStorage) },
+    { name: `${STORAGE_PREFIX}studio:designs`, storage: createJSONStorage(() => safeStorage) },
   ),
 );
 
 registerReset('studio:designs', () => {
+  safeStorage.removeItem('enerpath-studio-designs');
   useDesigns.setState({ designs: [] });
   useDesigns.persist.clearStorage();
 });

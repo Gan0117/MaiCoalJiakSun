@@ -71,13 +71,23 @@ export function streetNetwork(roads: ContextRoad[], origin: LonLat) {
   return { segments, at, contains, nearest };
 }
 
-export function streetJunctions(roads: ContextRoad[], origin: LonLat, radius = 750): StreetJunction[] {
-  const network = streetNetwork(roads.filter((r) => !r.bridge && !['motorway', 'trunk', 'service'].includes(r.cls)), origin);
+export function streetJunctions(
+  roads: ContextRoad[],
+  origin: LonLat,
+  radius = 750,
+  prebuilt?: ReturnType<typeof streetNetwork>,
+): StreetJunction[] {
+  const network = prebuilt ?? streetNetwork(roads.filter((r) => !r.bridge && !['motorway', 'trunk', 'service'].includes(r.cls)), origin);
   const nodes = new Map<string, { x: number; z: number; arms: JunctionArm[]; eligible: boolean }>();
   const kx = 111_320 * Math.cos(origin[1] * Math.PI / 180);
+  const eligibleSegments: StreetSegment[] = [];
   for (const s of network.segments) {
+    if (s.bridge || ['motorway', 'trunk', 'service'].includes(s.cls)) continue;
     const length = Math.hypot(s.bx - s.ax, s.bz - s.az);
     if (length < 5) continue;
+    if (Math.min(s.ax, s.bx) <= radius && Math.max(s.ax, s.bx) >= -radius && Math.min(s.az, s.bz) <= radius && Math.max(s.az, s.bz) >= -radius) {
+      eligibleSegments.push(s);
+    }
     for (const reverse of [false, true]) {
       const x = reverse ? s.bx : s.ax, z = reverse ? s.bz : s.az;
       if (x * x + z * z > radius * radius) continue;
@@ -89,32 +99,51 @@ export function streetJunctions(roads: ContextRoad[], origin: LonLat, radius = 7
       nodes.set(id, node);
     }
   }
-  // Vector tiles can simplify a straight road through a junction to one segment.
-  // Recover those intersections so a T-junction does not need a shared source vertex.
-  const segments = network.segments.filter((s) => Math.min(s.ax, s.bx) <= radius && Math.max(s.ax, s.bx) >= -radius && Math.min(s.az, s.bz) <= radius && Math.max(s.az, s.bz) >= -radius);
-  for (let i = 0; i < segments.length; i++) for (let k = 0; k < i; k++) {
-    const a = segments[i], b = segments[k];
-    if (Math.max(a.ax, a.bx) < Math.min(b.ax, b.bx) || Math.max(b.ax, b.bx) < Math.min(a.ax, a.bx) || Math.max(a.az, a.bz) < Math.min(b.az, b.bz) || Math.max(b.az, b.bz) < Math.min(a.az, a.bz)) continue;
-    const adx = a.bx - a.ax, adz = a.bz - a.az, bdx = b.bx - b.ax, bdz = b.bz - b.az;
-    const determinant = adx * bdz - adz * bdx;
-    if (Math.abs(determinant) < 1e-5) continue;
-    const qx = b.ax - a.ax, qz = b.az - a.az;
-    const t = (qx * bdz - qz * bdx) / determinant, u = (qx * adz - qz * adx) / determinant;
-    if (t < -1e-6 || t > 1.000001 || u < -1e-6 || u > 1.000001) continue;
-    const x = a.ax + t * adx, z = a.az + t * adz;
-    if (x * x + z * z > radius * radius) continue;
-    const id = `${Math.round((origin[0] + x / kx) * 1e5)}:${Math.round((origin[1] - z / 110_574) * 1e5)}`;
-    const node = nodes.get(id) ?? { x, z, arms: [], eligible: false };
-    for (const [s, fraction] of [[a, t], [b, u]] as const) {
-      const length = Math.hypot(s.bx - s.ax, s.bz - s.az);
-      for (const direction of [-1, 1]) {
-        if ((direction < 0 ? fraction : 1 - fraction) * length < 3) continue;
-        const dx = (s.bx - s.ax) / length * direction, dz = (s.bz - s.az) / length * direction;
-        if (!node.arms.some((arm) => arm.dx * dx + arm.dz * dz > 0.92)) node.arms.push({ dx, dz, width: s.width });
+  // Spatial cell hash (64m) avoids O(S^2) pair checks while finding T-junction intersections.
+  const segCells = new Map<string, number[]>();
+  const checkedPairs = new Set<string>();
+  for (let i = 0; i < eligibleSegments.length; i++) {
+    const s = eligibleSegments[i];
+    for (let cx = Math.floor(Math.min(s.ax, s.bx) / 64); cx <= Math.floor(Math.max(s.ax, s.bx) / 64); cx++) {
+      for (let cz = Math.floor(Math.min(s.az, s.bz) / 64); cz <= Math.floor(Math.max(s.az, s.bz) / 64); cz++) {
+        const k = `${cx}:${cz}`;
+        const list = segCells.get(k);
+        if (list) list.push(i);
+        else segCells.set(k, [i]);
       }
-      node.eligible ||= ['primary', 'secondary', 'tertiary', 'minor'].includes(s.cls);
     }
-    nodes.set(id, node);
+  }
+  for (const list of segCells.values()) {
+    for (let p = 0; p < list.length; p++) {
+      for (let q = p + 1; q < list.length; q++) {
+        const i = list[p], k = list[q];
+        const pairKey = i < k ? `${i}:${k}` : `${k}:${i}`;
+        if (checkedPairs.has(pairKey)) continue;
+        checkedPairs.add(pairKey);
+        const a = eligibleSegments[i], b = eligibleSegments[k];
+        if (Math.max(a.ax, a.bx) < Math.min(b.ax, b.bx) || Math.max(b.ax, b.bx) < Math.min(a.ax, a.bx) || Math.max(a.az, a.bz) < Math.min(b.az, b.bz) || Math.max(b.az, b.bz) < Math.min(a.az, a.bz)) continue;
+        const adx = a.bx - a.ax, adz = a.bz - a.az, bdx = b.bx - b.ax, bdz = b.bz - b.az;
+        const determinant = adx * bdz - adz * bdx;
+        if (Math.abs(determinant) < 1e-5) continue;
+        const qx = b.ax - a.ax, qz = b.az - a.az;
+        const t = (qx * bdz - qz * bdx) / determinant, u = (qx * adz - qz * adx) / determinant;
+        if (t < -1e-6 || t > 1.000001 || u < -1e-6 || u > 1.000001) continue;
+        const x = a.ax + t * adx, z = a.az + t * adz;
+        if (x * x + z * z > radius * radius) continue;
+        const id = `${Math.round((origin[0] + x / kx) * 1e5)}:${Math.round((origin[1] - z / 110_574) * 1e5)}`;
+        const node = nodes.get(id) ?? { x, z, arms: [], eligible: false };
+        for (const [s, fraction] of [[a, t], [b, u]] as const) {
+          const length = Math.hypot(s.bx - s.ax, s.bz - s.az);
+          for (const direction of [-1, 1]) {
+            if ((direction < 0 ? fraction : 1 - fraction) * length < 3) continue;
+            const dx = (s.bx - s.ax) / length * direction, dz = (s.bz - s.az) / length * direction;
+            if (!node.arms.some((arm) => arm.dx * dx + arm.dz * dz > 0.92)) node.arms.push({ dx, dz, width: s.width });
+          }
+          node.eligible ||= ['primary', 'secondary', 'tertiary', 'minor'].includes(s.cls);
+        }
+        nodes.set(id, node);
+      }
+    }
   }
   const result: StreetJunction[] = [];
   for (const n of [...nodes.values()].sort((a, b) => a.x * a.x + a.z * a.z - b.x * b.x - b.z * b.z)) {

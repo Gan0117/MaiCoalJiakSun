@@ -8,7 +8,8 @@
  * time. The 3D environment shows the Hi3D factory models and roof designs;
  * the offline schematic map is not built yet and shows an empty canvas.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -52,7 +53,9 @@ import { BasemapControl } from './map/BasemapControl';
 import { MapCanvasPlaceholder } from './map/MapCanvasPlaceholder';
 import { Environment3D } from './map/Environment3D';
 import { basemap, MAP_COLORS } from './map/mapStyle';
-import { MapView, type CameraCommand, type FactoryMarker, type FeatureEmphasis, type FlyTarget } from './map/MapView';
+import type { CameraCommand, FactoryMarker, FeatureEmphasis, FlyTarget } from './map/MapView';
+
+const MapView = lazy(() => import('./map/MapView').then((m) => ({ default: m.MapView })));
 import { SunControl } from './map/SunControl';
 import { daylightMinutes, instantFromMyt, mytNow, sunPosition, type MytTime } from './map/sun';
 import { FactorySummary } from './panels/FactorySummary';
@@ -99,7 +102,37 @@ const SITE_MIN_ZOOM = 16;
 export default function FactoryMapPage() {
   const t = useT();
   const navigate = useNavigate();
-  const gis = useGis();
+  const gis = useGis(useShallow((s) => ({
+    userSites: s.userSites,
+    heightOverrides: s.heightOverrides,
+    factoryFilter: s.factoryFilter,
+    selectedFactoryId: s.selectedFactoryId,
+    selectedFeatureId: s.selectedFeatureId,
+    drawnSites: s.drawnSites,
+    mapStyle: s.mapStyle,
+    multiSelectMode: s.multiSelectMode,
+    multiSelectIds: s.multiSelectIds,
+    layers: s.layers,
+    siteDesign: s.siteDesign,
+    selectFactory: s.selectFactory,
+    setMapStyle: s.setMapStyle,
+    clearSelection: s.clearSelection,
+    toggleMulti: s.toggleMulti,
+    select: s.select,
+    setMultiSelectMode: s.setMultiSelectMode,
+    updateUserSite: s.updateUserSite,
+    addUserSite: s.addUserSite,
+    setUserSiteHeight: s.setUserSiteHeight,
+    setHeight: s.setHeight,
+    setCamera: s.setCamera,
+    setFactoryFilter: s.setFactoryFilter,
+    resetFactoryFilter: s.resetFactoryFilter,
+    toggleLayer: s.toggleLayer,
+    setSiteDesign: s.setSiteDesign,
+    removeDrawnSite: s.removeDrawnSite,
+    removeUserSite: s.removeUserSite,
+  })));
+  const initialCameraRef = useRef(useGis.getState().camera);
   // Enterprise factories: the demo records plus those the user added in the Site Editor.
   const factories = useMemo(() => [...FACTORIES, ...gis.userSites.map(userFactory)], [gis.userSites]);
   // Adding a factory: the details and finished boundary; corners in progress live in `draft`.
@@ -167,7 +200,7 @@ export default function FactoryMapPage() {
   // Camera: fly targets, view commands, and whether the live map is tilted.
   const [fly, setFly] = useState<FlyTarget | null>(null);
   const [camera, setCamera] = useState<(CameraCommand & { nonce: number }) | null>(null);
-  const [tilted, setTilted] = useState(() => (gis.camera?.pitch ?? 0) > 5);
+  const [tilted, setTilted] = useState(() => (initialCameraRef.current?.pitch ?? 0) > 5);
   const [orbiting, setOrbiting] = useState(false);
   const command = (c: CameraCommand) => {
     if (c.kind !== 'orbit') setOrbiting(false);
@@ -397,35 +430,37 @@ export default function FactoryMapPage() {
         <div className="solar-map-canvas relative min-h-0 flex-1">
           {/* Map canvas */}
           {liveMap ? (
-            <MapView
-              initialCamera={gis.camera}
-              defaultCenter={MAP_DEFAULTS.center}
-              defaultZoom={MAP_DEFAULTS.zoom}
-              features={all}
-              drawnSites={gis.drawnSites}
-              layers={gis.layers}
-              emphasis={emphasis}
-              selectedIds={selectedIds}
-              markers={markers}
-              sunAt={sunAt}
-              shadows={showShadows}
-              imagery={satellite}
-              fly={fly}
-              camera={camera}
-              draft={draft}
-              measure={measure}
-              pointerMode={adding && adding.step !== 'details' ? 'draw' : measuring ? 'measure' : 'select'}
-              onFeatureClick={onFeatureClick}
-              onMapClick={(p) => (adding ? setDraft((r) => [...r, p]) : setMeasure((r) => [...r, p]))}
-              onMapDoubleClick={() => (adding?.step === 'boundary' ? finishBoundary() : adding?.step === 'building' ? saveAdding(true) : undefined)}
-              onCamera={gis.setCamera}
-              onPitchChange={setTilted}
-              onMarkerClick={(id) => {
-                const fac = factories.find((f) => f.id === id);
-                if (fac) focusFactory(fac);
-              }}
-              onUnavailable={() => setForceOffline(true)}
-            />
+            <Suspense fallback={<div className="absolute inset-0 bg-map" aria-hidden="true" />}>
+              <MapView
+                initialCamera={initialCameraRef.current}
+                defaultCenter={MAP_DEFAULTS.center}
+                defaultZoom={MAP_DEFAULTS.zoom}
+                features={all}
+                drawnSites={gis.drawnSites}
+                layers={gis.layers}
+                emphasis={emphasis}
+                selectedIds={selectedIds}
+                markers={markers}
+                sunAt={sunAt}
+                shadows={showShadows}
+                imagery={satellite}
+                fly={fly}
+                camera={camera}
+                draft={draft}
+                measure={measure}
+                pointerMode={adding && adding.step !== 'details' ? 'draw' : measuring ? 'measure' : 'select'}
+                onFeatureClick={onFeatureClick}
+                onMapClick={(p) => (adding ? setDraft((r) => [...r, p]) : setMeasure((r) => [...r, p]))}
+                onMapDoubleClick={() => (adding?.step === 'boundary' ? finishBoundary() : adding?.step === 'building' ? saveAdding(true) : undefined)}
+                onCamera={gis.setCamera}
+                onPitchChange={setTilted}
+                onMarkerClick={(id) => {
+                  const fac = factories.find((f) => f.id === id);
+                  if (fac) focusFactory(fac);
+                }}
+                onUnavailable={() => setForceOffline(true)}
+              />
+            </Suspense>
           ) : threeD ? (
             <Environment3D
               factories={factories}

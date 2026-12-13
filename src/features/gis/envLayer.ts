@@ -23,20 +23,28 @@ import { neighbourhoodDetails, vegetationShadows } from './sceneDetails';
 import { roadFurnitureDetails } from './industrialDetails';
 import { signalPlacements, streetJunctions, streetNetwork, type ContextRoad } from './trafficContext';
 import { junctionMarkings, neighbourhoodContext } from './urbanContext';
-import { daylightEnvironment } from './surfaceMaterials';
+import { daylightEnvironment } from '@/lib/daylightEnv';
 import { factoryLandscape } from './factoryLandscape';
 
 /** Real footprints (Overture) loaded once per session. */
 let buildingsPromise: Promise<{ data: BuildingData; list: Building[]; index: ReturnType<typeof buildingIndex> } | null> | null = null;
 function loadBuildings() {
-  buildingsPromise ??= fetch(BUILDINGS_URL)
-    .then((r) => (r.ok ? (r.json() as Promise<BuildingData>) : null))
-    .then((data) => {
-      if (!data) return null;
-      const list = decodeBuildings(data);
-      return { data, list, index: buildingIndex(list) };
-    })
-    .catch(() => null);
+  if (!buildingsPromise) {
+    buildingsPromise = fetch(BUILDINGS_URL)
+      .then((r) => (r.ok ? (r.json() as Promise<BuildingData>) : null))
+      .then((data) => {
+        if (!data) {
+          buildingsPromise = null;
+          return null;
+        }
+        const list = decodeBuildings(data);
+        return { data, list, index: buildingIndex(list) };
+      })
+      .catch(() => {
+        buildingsPromise = null;
+        return null;
+      });
+  }
   return buildingsPromise;
 }
 import { localToMercator, SITE_MIN_ZOOM, type SiteSpec } from './siteLayer';
@@ -57,7 +65,7 @@ function showcase(list: Building[], key: unknown, skip: (b: Building) => boolean
   return showcaseCache.map;
 }
 const MAX_NEAR_TREES = 7000;
-const MAX_FAR_TREES = 90_000;
+const MAX_FAR_TREES = 25_000;
 /** Scenery half-size (m): ~1.5 km close up, growing as the camera pulls back, up to the ~5 km area. */
 const radiusFor = (zoom: number) => Math.min(6000, Math.max(1500, 1500 * 2 ** (15.5 - zoom)));
 
@@ -85,8 +93,10 @@ export class EnvLayer implements CustomLayerInterface {
   private scene = new THREE.Scene();
   private group = new THREE.Group();
   private transform = new THREE.Matrix4();
+  private proj = new THREE.Matrix4();
   private enabled = true;
   private avoid: Box[] = [];
+  private avoidKey = '';
   private landscapeSite: SiteSpec | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private lastView = '';
@@ -100,9 +110,9 @@ export class EnvLayer implements CustomLayerInterface {
 
   constructor() {
     this.scene.environment = daylightEnvironment();
-    this.scene.environmentIntensity = 0.2;
-    this.scene.add(new THREE.HemisphereLight('#ffffff', '#8a948c', 1.7));
-    const sun = new THREE.DirectionalLight('#fffaf0', 2.0);
+    this.scene.environmentIntensity = 0.25;
+    this.scene.add(new THREE.HemisphereLight('#ffffff', '#8a948c', 1.2));
+    const sun = new THREE.DirectionalLight('#fffaf0', 1.65);
     sun.position.set(-60, 120, 90);
     this.scene.add(sun, this.group);
   }
@@ -131,7 +141,8 @@ export class EnvLayer implements CustomLayerInterface {
     this.renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
     this.renderer.autoClear = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.0;
     map.on('moveend', this.onMoveEnd);
     map.on('sourcedata', this.onSource);
     this.schedule();
@@ -160,8 +171,12 @@ export class EnvLayer implements CustomLayerInterface {
 
   /** Lon/lat boxes (factory yards) where no generated vegetation should stand. */
   setAvoid(boxes: Box[], sites: SiteSpec[] = []) {
+    const landscape = sites.find((s) => s.id === 'FAC-01') ?? null;
+    const key = `${boxes.map((b) => b.map((n) => n.toFixed(6)).join(',')).join('|')}::${landscape?.id ?? ''}:${landscape?.dressing ? 1 : 0}`;
+    if (key === this.avoidKey) return;
+    this.avoidKey = key;
     this.avoid = boxes;
-    this.landscapeSite = sites.find((s) => s.id === 'FAC-01') ?? null;
+    this.landscapeSite = landscape;
     this.schedule();
   }
 
@@ -212,18 +227,52 @@ export class EnvLayer implements CustomLayerInterface {
       return;
     }
     const avoidBoxes = this.avoid;
-    // Not inside factory yards, and not inside OSM buildings.
+    // Not inside factory yards, and not inside OSM buildings (indexed by ~55m spatial cells).
     const buildings: LonLat[][][] = [];
+    const bldCells = new Map<string, number[]>();
+    const BLD_CELL = 0.0005;
     try {
       for (const f of map.querySourceFeatures('osm3d', { sourceLayer: 'building' })) {
-        if (f.geometry.type === 'Polygon') buildings.push(f.geometry.coordinates as LonLat[][]);
-        else if (f.geometry.type === 'MultiPolygon') for (const poly of f.geometry.coordinates) buildings.push(poly as LonLat[][]);
+        const polys = f.geometry.type === 'Polygon'
+          ? [f.geometry.coordinates as LonLat[][]]
+          : f.geometry.type === 'MultiPolygon'
+            ? (f.geometry.coordinates as LonLat[][][])
+            : [];
+        for (const rings of polys) {
+          const idx = buildings.length;
+          buildings.push(rings);
+          let minLon = Infinity, minLat = Infinity, maxLon = -Infinity, maxLat = -Infinity;
+          for (const ring of rings) {
+            for (const [lon, lat] of ring) {
+              if (lon < minLon) minLon = lon;
+              if (lon > maxLon) maxLon = lon;
+              if (lat < minLat) minLat = lat;
+              if (lat > maxLat) maxLat = lat;
+            }
+          }
+          for (let cx = Math.floor(minLon / BLD_CELL); cx <= Math.floor(maxLon / BLD_CELL); cx++) {
+            for (let cy = Math.floor(minLat / BLD_CELL); cy <= Math.floor(maxLat / BLD_CELL); cy++) {
+              const k = `${cx}:${cy}`;
+              const bucket = bldCells.get(k);
+              if (bucket) bucket.push(idx);
+              else bldCells.set(k, [idx]);
+            }
+          }
+        }
       }
     } catch {
       /* no building layer */
     }
     const inFactoryYard = (p: LonLat) => avoidBoxes.some(([w, s, e, n]) => p[0] >= w && p[0] <= e && p[1] >= s && p[1] <= n);
-    const avoidBase = (p: LonLat) => inFactoryYard(p) || buildings.some((rings) => pointInRings(p, rings));
+    const inOsmBuilding = (p: LonLat) => {
+      const bucket = bldCells.get(`${Math.floor(p[0] / BLD_CELL)}:${Math.floor(p[1] / BLD_CELL)}`);
+      if (!bucket) return false;
+      for (let i = 0; i < bucket.length; i++) {
+        if (pointInRings(p, buildings[bucket[i]])) return true;
+      }
+      return false;
+    };
+    const avoidBase = (p: LonLat) => inFactoryYard(p) || inOsmBuilding(p);
     const roads: ContextRoad[] = [];
     try {
       for (const f of map.querySourceFeatures('osm3d', { sourceLayer: 'transportation' })) {
@@ -237,7 +286,6 @@ export class EnvLayer implements CustomLayerInterface {
       /* no roads */
     }
     // Generate widely, then keep the trees nearest the view centre (the cap must not fill from far away).
-    const avoid = (p: LonLat) => avoidBase(p) || inBuilding(p);
     const bld = await loadBuildings();
     if (v !== this.version || !this.map) return;
     const covered = !!bld && inCoverage(bld.data, origin);
@@ -246,6 +294,7 @@ export class EnvLayer implements CustomLayerInterface {
       this.onCoverage?.(covered);
     }
     const inBuilding = (p: LonLat) => !!bld && bld.index.contains(p, 1.5);
+    const avoid = (p: LonLat) => avoidBase(p) || inBuilding(p);
     const network = streetNetwork(roads, origin);
     const avoidTrees = (p: LonLat) => avoid(p) || network.contains(p, 0.9);
     const d2 = (p: { x: number; z: number }) => p.x * p.x + p.z * p.z;
@@ -253,7 +302,7 @@ export class EnvLayer implements CustomLayerInterface {
     // Close: full density, full detail. Far: sparser planting with low-poly models.
     const nearTrees = [...scatterVegetation(areas, near, origin, { max: 60_000, avoid: avoidTrees }), ...streetTrees(roads, near, origin, { max: 8000, avoid: avoidTrees }), ...vergeGroves(roads, near, origin, avoidTrees)].sort(byDist).slice(0, MAX_NEAR_TREES);
     const sparse = Math.max(1.5, radius / 3000);
-    const farTrees = [...scatterVegetation(areas, win, origin, { max: 400_000, spacingScale: sparse, avoid: (p) => inNear(p) || avoidTrees(p) }), ...streetTrees(roads, win, origin, { max: 20_000, spacingM: 18 * sparse, avoid: (p) => inNear(p) || avoidTrees(p) })]
+    const farTrees = [...scatterVegetation(areas, win, origin, { max: 100_000, spacingScale: sparse, avoid: (p) => inNear(p) || avoidTrees(p) }), ...streetTrees(roads, win, origin, { max: 15_000, spacingM: 18 * sparse, avoid: (p) => inNear(p) || avoidTrees(p) })]
       .sort(byDist)
       .slice(0, MAX_FAR_TREES)
       .map((p) => ({ ...p, kind: p.kind === 'canopyTree' ? 'rainTree' as const : p.kind, lod: true }));
@@ -329,7 +378,7 @@ export class EnvLayer implements CustomLayerInterface {
       placements.push(...landmarkPlacements(origin, Math.min(radius * 1.2, BUILDING_RADIUS_M)).map((p) => ({ ...p, hi: true })));
     }
     const lonLat = (x: number, z: number): LonLat => [origin[0] + x / (111_320 * Math.cos(origin[1] * Math.PI / 180)), origin[1] - z / 110_574];
-    const junctions = streetJunctions(roads, origin).filter((j) => !inFactoryYard(lonLat(j.x, j.z)));
+    const junctions = streetJunctions(roads, origin, 750, network).filter((j) => !inFactoryYard(lonLat(j.x, j.z)));
     placements.push(...signalPlacements(junctions, (x, z) => inFactoryYard(lonLat(x, z)) || network.at(x, z, 0.3)));
     const context = neighbourhoodContext(placements, (x, z, margin) => !network.at(x, z, margin) && !avoidBase(lonLat(x, z)) && !(bld?.index.contains(lonLat(x, z), 0.1)));
     placements.push(...context.props);
@@ -370,7 +419,8 @@ export class EnvLayer implements CustomLayerInterface {
     const r = this.renderer;
     const map = this.map;
     if (!r || !map || !this.enabled || map.getZoom() < SITE_MIN_ZOOM || !this.count) return;
-    this.camera.projectionMatrix = new THREE.Matrix4().fromArray(Array.from(matrix)).multiply(this.transform);
+    this.proj.fromArray(matrix as ArrayLike<number>);
+    this.camera.projectionMatrix.multiplyMatrices(this.proj, this.transform);
     r.resetState();
     r.render(this.scene, this.camera);
   }

@@ -4,7 +4,7 @@
  * (FR-065). Panels are separate modules: click to select (Shift adds),
  * drag to move, and in place mode click the roof to add one.
  */
-import { useEffect, useMemo, useRef, type PointerEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, type PointerEvent } from 'react';
 import type { SceneModel } from '@/features/gis/buildingModel';
 import { panelRect } from './layout';
 import { accessGrid, checkLayout, HEAVY_SHADE_BELOW, SHADED_BELOW } from './placement';
@@ -13,7 +13,7 @@ import { useStudio } from './studioStore';
 
 const PAD = 4;
 
-export default function RoofPlan({ model: m, hideProposed = false, showSun = false }: { model: SceneModel; hideProposed?: boolean; showSun?: boolean }) {
+const RoofPlan = memo(function RoofPlan({ model: m, hideProposed = false, showSun = false }: { model: SceneModel; hideProposed?: boolean; showSun?: boolean }) {
   const layout = useStudio((s) => s.layout);
   const preview = useStudio((s) => s.dragPreview);
   const selection = useStudio((s) => s.selection);
@@ -26,6 +26,21 @@ export default function RoofPlan({ model: m, hideProposed = false, showSun = fal
   const shown = preview ?? layout;
   const check = useMemo(() => (shown ? checkLayout(m, shown, lat) : null), [m, shown, lat]);
   const sun = useMemo(() => (showSun ? accessGrid(m, lat) : null), [showSun, m, lat]);
+  const sunDataUrl = useMemo(() => {
+    if (!sun || typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = sun.cols;
+    canvas.height = sun.rows;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    for (let k = 0; k < sun.values.length; k++) {
+      const v = sun.values[k];
+      if (v >= 0.97) continue;
+      ctx.fillStyle = v < HEAVY_SHADE_BELOW ? '#e5484d' : v < SHADED_BELOW ? '#f08a3c' : '#f2c94c';
+      ctx.fillRect(k % sun.cols, Math.floor(k / sun.cols), 1, 1);
+    }
+    return canvas.toDataURL();
+  }, [sun]);
   const selected = useMemo(() => new Set(selection), [selection]);
   const [rx0, rz0, rx1, rz1] = m.roofRect;
 
@@ -114,14 +129,19 @@ export default function RoofPlan({ model: m, hideProposed = false, showSun = fal
       <rect data-roof x={0} y={0} width={m.width} height={m.depth} fill="url(#seam)" stroke="#1f4fbf" strokeWidth={0.35} />
       {/* usable zone */}
       <rect data-roof x={rx0} y={rz0} width={rx1 - rx0} height={rz1 - rz0} fill="#34d399" fillOpacity={0.16} stroke="#059669" strokeWidth={0.18} strokeDasharray="0.8 0.5" />
-      {/* sun access: cells the parapet or plant shade */}
-      {sun && (
-        <g pointerEvents="none">
-          {sun.values.map((v, k) => v >= 0.97 ? null : (
-            <rect key={k} x={sun.x0 + (k % sun.cols) * sun.cellM} y={sun.z0 + Math.floor(k / sun.cols) * sun.cellM} width={sun.cellM} height={sun.cellM}
-              fill={v < HEAVY_SHADE_BELOW ? '#e5484d' : v < SHADED_BELOW ? '#f08a3c' : '#f2c94c'} fillOpacity={0.45} />
-          ))}
-        </g>
+      {/* sun access: cells the parapet or plant shade rendered as one raster overlay */}
+      {sun && sunDataUrl && (
+        <image
+          pointerEvents="none"
+          href={sunDataUrl}
+          x={sun.x0}
+          y={sun.z0}
+          width={sun.cols * sun.cellM}
+          height={sun.rows * sun.cellM}
+          preserveAspectRatio="none"
+          opacity={0.45}
+          style={{ imageRendering: 'pixelated' }}
+        />
       )}
       <text x={rx0 + 0.4} y={rz0 - 0.5} fontSize={1.3} fill="#047857">
         Usable roof {rx1 - rx0} × {rz1 - rz0} m
@@ -189,4 +209,6 @@ export default function RoofPlan({ model: m, hideProposed = false, showSun = fal
       </g>
     </svg>
   );
-}
+});
+
+export default RoofPlan;

@@ -4,10 +4,13 @@
  * enclosure, usable zone and PV array are drawn from GEOM-A so that panels
  * always sit on the visible deck and validation matches what is shown.
  */
-import { Component, Suspense, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Component, memo, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { ContactShadows, Edges, Html, OrbitControls, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import { daylightEnvironment } from '@/lib/daylightEnv';
+import { prefersReducedMotion } from '@/lib/webgl';
+import { factoryRoofTexture } from '@/features/gis/sceneDetails';
 import type { SceneModel } from '@/features/gis/buildingModel';
 import { panelSize, type PlacedPanel } from './layout';
 import { accessGrid, checkLayout, HEAVY_SHADE_BELOW, SHADED_BELOW } from './placement';
@@ -17,6 +20,16 @@ import { useStudio } from './studioStore';
 import { BuildingDims, UsableZone } from './Measurements';
 
 export type CameraView = 'iso' | 'top' | 'front';
+
+interface OrbitControlsLike {
+  target: THREE.Vector3;
+  enabled: boolean;
+  update: () => void;
+}
+
+if (typeof window !== 'undefined' && import.meta.env.MODE !== 'test') {
+  useGLTF.preload(FACTORY_A_SHELL.url);
+}
 
 class ShellBoundary extends Component<{ fallback: ReactNode; children: ReactNode; onError: () => void }, { failed: boolean }> {
   state = { failed: false };
@@ -31,8 +44,9 @@ class ShellBoundary extends Component<{ fallback: ReactNode; children: ReactNode
   }
 }
 
-function HiShell() {
+function HiShell({ onLoaded }: { onLoaded?: () => void }) {
   const { scene } = useGLTF(FACTORY_A_SHELL.url);
+  const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
     scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -41,7 +55,9 @@ function HiShell() {
         mesh.receiveShadow = true;
       }
     });
-  }, [scene]);
+    onLoaded?.();
+    invalidate();
+  }, [scene, invalidate, onLoaded]);
   return <primitive object={scene} />;
 }
 
@@ -62,6 +78,7 @@ function RoofDeck({ m, showAnnex }: { m: SceneModel; showAnnex: boolean }) {
   const o = 0.15; // overhang hides the cut wall tops
   const W = m.width + 2 * o;
   const D = m.depth + 2 * o;
+  const roofTex = useMemo(() => factoryRoofTexture(W, D), [W, D]);
   const [ax0, az0, ax1, az1] = FACTORY_A_SHELL.annexRect;
   const parapets: [number, number, number, number, number][] = [
     // cx, cz, sx, sz
@@ -76,13 +93,21 @@ function RoofDeck({ m, showAnnex }: { m: SceneModel; showAnnex: boolean }) {
         <boxGeometry args={[W, deckH, D]} />
         <meshStandardMaterial color="#c9ced3" roughness={0.6} metalness={0.25} />
       </mesh>
-      {/* standing-seam lines */}
-      {Array.from({ length: Math.floor(m.width / 2) }, (_, i) => (
-        <mesh key={i} position={[1 + i * 2, m.roofY + 0.012, m.depth / 2]}>
-          <boxGeometry args={[0.05, 0.02, m.depth]} />
-          <meshStandardMaterial color="#b4bac0" />
-        </mesh>
-      ))}
+      {/* Standing-seam texture sheet avoids sub-metre mesh flicker and 30+ seam draw calls */}
+      <mesh rotation-x={-Math.PI / 2} position={[m.width / 2, m.roofY + 0.004, m.depth / 2]} receiveShadow>
+        <planeGeometry args={[W, D]} />
+        <meshStandardMaterial
+          color="#d7dde2"
+          map={roofTex}
+          bumpMap={roofTex}
+          bumpScale={0.015}
+          roughness={0.62}
+          metalness={0.22}
+          polygonOffset
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-1}
+        />
+      </mesh>
       {parapets.map(([cx, cz, sx, sz], i) => (
         <group key={i}>
           <mesh position={[cx, m.roofY + PARAPET_H / 2, cz]} castShadow>
@@ -108,6 +133,22 @@ function RoofDeck({ m, showAnnex }: { m: SceneModel; showAnnex: boolean }) {
 function PlantEnclosure({ rect, roofY }: { rect: [number, number, number, number]; roofY: number }) {
   const [x0, z0, x1, z1] = rect;
   const h = 1.8;
+  const louverRef = useRef<THREE.InstancedMesh>(null);
+  useEffect(() => {
+    const mesh = louverRef.current;
+    if (!mesh) return;
+    const o = new THREE.Object3D();
+    const cx = (x0 + x1) / 2;
+    const width = Math.max(0.1, x1 - x0 - 0.4);
+    for (let i = 0; i < 8; i++) {
+      o.position.set(cx, roofY + 0.25 + i * 0.18, z1 + 0.01);
+      o.scale.set(width, 0.05, 0.02);
+      o.updateMatrix();
+      mesh.setMatrixAt(i, o.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [x0, x1, z1, roofY]);
   return (
     <group>
       <mesh position={[(x0 + x1) / 2, roofY + h / 2, (z0 + z1) / 2]} castShadow>
@@ -115,12 +156,10 @@ function PlantEnclosure({ rect, roofY }: { rect: [number, number, number, number
         <meshStandardMaterial color="#aab1b7" roughness={0.5} metalness={0.3} />
         <Edges color="#6c757d" />
       </mesh>
-      {Array.from({ length: 8 }, (_, i) => (
-        <mesh key={i} position={[(x0 + x1) / 2, roofY + 0.25 + i * 0.18, z1 + 0.01]}>
-          <boxGeometry args={[x1 - x0 - 0.4, 0.05, 0.02]} />
-          <meshStandardMaterial color="#7d858c" />
-        </mesh>
-      ))}
+      <instancedMesh ref={louverRef} args={[undefined, undefined, 8]}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial color="#7d858c" />
+      </instancedMesh>
     </group>
   );
 }
@@ -134,36 +173,39 @@ const COL_BAD = new THREE.Color('#ff6b6f');
 const COL_COND = new THREE.Color('#e7c37a');
 const TILT = 0.17; // ~10 deg, facing south
 
-/** Monocrystalline module face: dark cells, thin busbars, a silver frame. */
-function useModuleTexture(rot: 0 | 90) {
-  return useMemo(() => {
-    const c = document.createElement('canvas');
-    const w = rot === 0 ? 66 : 120, h = rot === 0 ? 120 : 66;
-    c.width = w; c.height = h;
-    const g = c.getContext('2d')!;
-    g.fillStyle = '#c9ced4'; g.fillRect(0, 0, w, h); // frame
-    g.fillStyle = '#16243d'; g.fillRect(3, 3, w - 6, h - 6);
-    const cols = rot === 0 ? 6 : 10, rows = rot === 0 ? 10 : 6;
-    const cw = (w - 6) / cols, ch = (h - 6) / rows;
-    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-      g.fillStyle = (i + j) % 2 ? '#1c2e4d' : '#1a2b48';
-      g.fillRect(3 + i * cw + 0.6, 3 + j * ch + 0.6, cw - 1.2, ch - 1.2);
-    }
-    g.fillStyle = 'rgba(200,210,225,0.35)';
-    for (let i = 1; i < cols; i++) g.fillRect(3 + i * cw - 0.3, 3, 0.6, h - 6);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-    return t;
-  }, [rot]);
+const MODULE_TEX_CACHE: Partial<Record<0 | 90, THREE.CanvasTexture>> = {};
+
+/** Monocrystalline module face: dark cells, thin busbars, a silver frame (cached per orientation). */
+function getModuleTexture(rot: 0 | 90): THREE.CanvasTexture {
+  const cached = MODULE_TEX_CACHE[rot];
+  if (cached) return cached;
+  const c = document.createElement('canvas');
+  const w = rot === 0 ? 66 : 120, h = rot === 0 ? 120 : 66;
+  c.width = w; c.height = h;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#c9ced4'; g.fillRect(0, 0, w, h); // frame
+  g.fillStyle = '#16243d'; g.fillRect(3, 3, w - 6, h - 6);
+  const cols = rot === 0 ? 6 : 10, rows = rot === 0 ? 10 : 6;
+  const cw = (w - 6) / cols, ch = (h - 6) / rows;
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+    g.fillStyle = (i + j) % 2 ? '#1c2e4d' : '#1a2b48';
+    g.fillRect(3 + i * cw + 0.6, 3 + j * ch + 0.6, cw - 1.2, ch - 1.2);
+  }
+  g.fillStyle = 'rgba(200,210,225,0.35)';
+  for (let i = 1; i < cols; i++) g.fillRect(3 + i * cw - 0.3, 3, 0.6, h - 6);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  MODULE_TEX_CACHE[rot] = t;
+  return t;
 }
 
 type PanelRow = { p: PlacedPanel; i: number };
 
 /** One instanced mesh per orientation, so the texture runs the right way. */
 function PanelMeshes({ m, rows, colour }: { m: SceneModel; rows: PanelRow[]; colour: (i: number) => THREE.Color }) {
-  const portrait = rows.filter((r) => r.p.rot === 0);
-  const landscape = rows.filter((r) => r.p.rot === 90);
+  const portrait = useMemo(() => rows.filter((r) => r.p.rot === 0), [rows]);
+  const landscape = useMemo(() => rows.filter((r) => r.p.rot === 90), [rows]);
   return (
     <>
       <PanelInstances m={m} rows={portrait} rot={0} colour={colour} />
@@ -172,15 +214,23 @@ function PanelMeshes({ m, rows, colour }: { m: SceneModel; rows: PanelRow[]; col
   );
 }
 
+const INSTANCE_BUCKET = 2048;
+
 function PanelInstances({ m, rows, rot, colour }: { m: SceneModel; rows: PanelRow[]; rot: 0 | 90; colour: (i: number) => THREE.Color }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const rails = useRef<THREE.InstancedMesh>(null);
-  const tex = useModuleTexture(rot);
+  const tex = useMemo(() => getModuleTexture(rot), [rot]);
   const n = rows.length;
+  const cap = n <= INSTANCE_BUCKET ? INSTANCE_BUCKET : Math.ceil(n / 1024) * 1024;
   const [sx, sz] = panelSize(m, rot);
   useEffect(() => {
     const mesh = ref.current, rail = rails.current;
     if (!mesh || !rail) return;
+    mesh.count = n;
+    rail.count = n * 2;
+    mesh.visible = n > 0;
+    rail.visible = n > 0;
+    if (!n) return;
     const o = new THREE.Object3D();
     rows.forEach(({ p, i }, k) => {
       // Lower (south) edge on the rails, upper edge raised by the tilt.
@@ -203,15 +253,14 @@ function PanelInstances({ m, rows, rot, colour }: { m: SceneModel; rows: PanelRo
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
     rail.computeBoundingSphere();
-  }, [m, rows, sx, sz, colour]);
-  if (!n) return null;
+  }, [m, rows, n, sx, sz, colour]);
   return (
     <group>
-      <instancedMesh key={`p${n}`} ref={ref} args={[undefined, undefined, n]} castShadow receiveShadow>
+      <instancedMesh key={`p${cap}`} ref={ref} args={[undefined, undefined, cap]} castShadow receiveShadow frustumCulled={false}>
         <boxGeometry args={[1, 0.04, 1]} />
         <meshStandardMaterial map={tex} metalness={0.35} roughness={0.32} />
       </instancedMesh>
-      <instancedMesh key={`r${n}`} ref={rails} args={[undefined, undefined, n * 2]} castShadow>
+      <instancedMesh key={`r${cap}`} ref={rails} args={[undefined, undefined, cap * 2]} castShadow frustumCulled={false}>
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial color="#9aa3ab" metalness={0.6} roughness={0.4} />
       </instancedMesh>
@@ -222,8 +271,40 @@ function PanelInstances({ m, rows, rot, colour }: { m: SceneModel; rows: PanelRo
 /** Ghost of the panel about to be placed, with what the check says about the spot. */
 function GhostPanel({ m }: { m: SceneModel }) {
   const ghost = useStudio((s) => s.ghost);
+  const invalidate = useThree((s) => s.invalidate);
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+  const cells = ghost?.cells;
+  const rot = ghost?.rot ?? 0;
+  const cap = Math.max(64, cells?.length ?? 0);
+  useEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    if (!cells?.length) {
+      mesh.count = 0;
+      mesh.visible = false;
+      invalidate();
+      return;
+    }
+    const [sx, sz] = panelSize(m, rot);
+    const o = new THREE.Object3D();
+    const col = new THREE.Color();
+    mesh.count = cells.length;
+    mesh.visible = true;
+    cells.forEach((c, i) => {
+      o.position.set(c.x, m.roofY + 0.3, c.z);
+      o.rotation.set(-TILT, 0, 0);
+      o.scale.set(sx, 0.06, sz);
+      o.updateMatrix();
+      mesh.setMatrixAt(i, o.matrix);
+      mesh.setColorAt(i, col.set(c.blocked ? '#e5484d' : c.access < SHADED_BELOW ? '#f0a020' : '#2fbf71'));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    invalidate();
+  }, [m, cells, rot, cap, invalidate]);
+
   if (!ghost) return null;
-  const [sx, sz] = panelSize(m, ghost.rot);
   const bad = !!ghost.reason;
   const shaded = !bad && ghost.access < SHADED_BELOW;
   const n = ghost.cells.length;
@@ -232,15 +313,10 @@ function GhostPanel({ m }: { m: SceneModel }) {
     : `${n > 1 ? `${n} modules · ` : ''}Sun access ${Math.round(ghost.access * 100)}%${shaded ? ' · partly shaded' : ''}`;
   return (
     <group>
-      {ghost.cells.map((c, i) => {
-        const colour = c.blocked ? '#e5484d' : c.access < SHADED_BELOW ? '#f0a020' : '#2fbf71';
-        return (
-          <mesh key={i} position={[c.x, m.roofY + 0.3, c.z]} rotation-x={-TILT}>
-            <boxGeometry args={[sx, 0.06, sz]} />
-            <meshBasicMaterial color={colour} transparent opacity={0.6} depthWrite={false} />
-          </mesh>
-        );
-      })}
+      <instancedMesh key={`ghost-${cap}`} ref={meshRef} args={[undefined, undefined, cap]} frustumCulled={false} raycast={() => null}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshBasicMaterial transparent opacity={0.6} depthWrite={false} />
+      </instancedMesh>
       <Html position={[ghost.x, m.roofY + 1.5, ghost.z]} center style={{ pointerEvents: 'none' }}>
         <div className="solar-ghost-tip" data-tone={bad ? 'bad' : shaded ? 'warn' : 'ok'}>{tip}</div>
       </Html>
@@ -287,12 +363,10 @@ function SunMap({ m }: { m: SceneModel }) {
 }
 
 function CameraRig({ view, m, nonce }: { view: CameraView; m: SceneModel; nonce: number }) {
-
-  const { camera, controls, size } = useThree() as unknown as {
-    camera: THREE.PerspectiveCamera;
-    controls: { target: THREE.Vector3; update: () => void } | null;
-    size: { width: number; height: number };
-  };
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const controls = useThree((s) => s.controls) as OrbitControlsLike | null;
+  const size = useThree((s) => s.size);
+  const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
     // Fit the whole building (hall + front annex south of the canonical
     // footprint) into view for the current viewport aspect.
@@ -319,14 +393,17 @@ function CameraRig({ view, m, nonce }: { view: CameraView; m: SceneModel; nonce:
       controls.target.set(cx, cy, cz);
       controls.update();
     }
+    invalidate();
     // Re-fit only on explicit view changes / mount, not on every resize.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, m, camera, controls, nonce]);
+  }, [view, m, camera, controls, nonce, invalidate]);
   return null;
 }
 
 function PanelLayer({ m }: { m: SceneModel }) {
-  const { controls, gl, camera } = useThree() as unknown as { controls: { enabled: boolean } | null; gl: THREE.WebGLRenderer; camera: THREE.Camera };
+  const controls = useThree((s) => s.controls) as OrbitControlsLike | null;
+  const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera);
   const layout = useStudio((s) => s.layout);
   const preview = useStudio((s) => s.dragPreview);
   const selection = useStudio((s) => s.selection);
@@ -431,9 +508,14 @@ function PanelLayer({ m }: { m: SceneModel }) {
 
   // Solid, thicker hit targets: the thin tilted modules alone are hard to grab.
   const hitRef = useRef<THREE.InstancedMesh>(null);
+  const hitCount = layout?.panels.length ?? 0;
+  const hitCap = hitCount <= INSTANCE_BUCKET ? INSTANCE_BUCKET : Math.ceil(hitCount / 1024) * 1024;
   useEffect(() => {
     const mesh = hitRef.current;
-    if (!mesh || !layout) return;
+    if (!mesh) return;
+    mesh.count = hitCount;
+    mesh.visible = hitCount > 0;
+    if (!layout || !hitCount) return;
     const o = new THREE.Object3D();
     layout.panels.forEach((p, i) => {
       const [sx, sz] = panelSize(m, p.rot);
@@ -444,18 +526,16 @@ function PanelLayer({ m }: { m: SceneModel }) {
     });
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
-  }, [m, layout]);
+  }, [m, layout, hitCount]);
 
   if (!shown) return null;
   return (
     <group>
       <PanelMeshes m={m} rows={rowsOf} colour={colour} />
-      {layout && layout.panels.length > 0 && (
-        <instancedMesh key={layout.panels.length} ref={hitRef} args={[undefined, undefined, layout.panels.length]} onPointerDown={onDown} onPointerOver={onOver} onPointerOut={onOut} onDoubleClick={(e) => { if (placeMode || e.instanceId === undefined) return; e.stopPropagation(); const id = layout.panels[e.instanceId]?.id; if (id) useStudio.getState().selectBlockOf(id); }}>
-          <boxGeometry args={[1, 1, 1]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
-        </instancedMesh>
-      )}
+      <instancedMesh key={`hit-${hitCap}`} ref={hitRef} args={[undefined, undefined, hitCap]} frustumCulled={false} onPointerDown={onDown} onPointerOver={onOver} onPointerOut={onOut} onDoubleClick={(e) => { if (placeMode || e.instanceId === undefined || !layout) return; e.stopPropagation(); const id = layout.panels[e.instanceId]?.id; if (id) useStudio.getState().selectBlockOf(id); }}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+      </instancedMesh>
       {/* Place mode: the whole roof takes clicks; a ghost shows whether the spot is allowed. */}
       {placeMode && (
         <mesh
@@ -486,25 +566,111 @@ export interface StudioSceneProps {
   /** Tint roof cells the sun reaches less (parapet / plant shade). */
   showSun?: boolean;
   onShellError?: () => void;
+  onContextLost?: () => void;
 }
 
-export default function StudioScene({ model: m, view, nonce, showUsable, showObstacles, showDims = true, showSun = false, onShellError, hideProposed = false }: StudioSceneProps) {
-  const clearSelection = useStudio((s) => s.setSelection);
+function SceneEnvironment() {
+  const scene = useThree((s) => s.scene);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    const prevEnv = scene.environment;
+    const prevInt = scene.environmentIntensity;
+    scene.environment = daylightEnvironment();
+    scene.environmentIntensity = 0.45;
+    invalidate();
+    return () => {
+      scene.environment = prevEnv;
+      scene.environmentIntensity = prevInt;
+    };
+  }, [scene, invalidate]);
+  return null;
+}
+
+function DemandInvalidator({ deps }: { deps: readonly unknown[] }) {
+  const invalidate = useThree((s) => s.invalidate);
+  const layout = useStudio((s) => s.layout);
+  const dragPreview = useStudio((s) => s.dragPreview);
+  const ghost = useStudio((s) => s.ghost);
+  const selection = useStudio((s) => s.selection);
+  const tenure = useStudio((s) => s.tenure);
+  const placeMode = useStudio((s) => s.placeMode);
+  const latitude = useStudio((s) => s.latitude);
+  useEffect(() => {
+    invalidate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invalidate, layout, dragPreview, ghost, selection, tenure, placeMode, latitude, ...deps]);
+  return null;
+}
+
+function StudioSunLight({ m }: { m: SceneModel }) {
+  const lightRef = useRef<THREE.DirectionalLight>(null);
+  const shadowSpan = Math.max(m.width, m.depth) * 0.95;
+  useEffect(() => {
+    const light = lightRef.current;
+    if (!light) return;
+    light.target.position.set(m.width / 2, 0, m.depth / 2);
+    light.target.updateMatrixWorld();
+  }, [m.width, m.depth]);
   return (
-    <Canvas shadows dpr={[1, 2]} camera={{ fov: 38, near: 0.5, far: 3000 }} gl={{ antialias: true, preserveDrawingBuffer: true }} aria-label="Energy Studio 3D site view" onPointerMissed={() => { if (!useStudio.getState().placeMode) clearSelection([]); }}>
+    <directionalLight
+      ref={lightRef}
+      position={[m.width / 2 - 60, 120, m.depth / 2 + 90]}
+      intensity={2.1}
+      castShadow
+      shadow-mapSize={[2048, 2048]}
+      shadow-camera-left={-shadowSpan}
+      shadow-camera-right={shadowSpan}
+      shadow-camera-top={shadowSpan}
+      shadow-camera-bottom={-shadowSpan}
+      shadow-camera-near={10}
+      shadow-camera-far={400}
+      shadow-bias={-0.0004}
+      shadow-normalBias={0.04}
+    />
+  );
+}
+
+const StudioScene = memo(function StudioScene({ model: m, view, nonce, showUsable, showObstacles, showDims = true, showSun = false, onShellError, onContextLost, hideProposed = false }: StudioSceneProps) {
+  const clearSelection = useStudio((s) => s.setSelection);
+  const [shellReady, setShellReady] = useState(false);
+  const reduceMotion = prefersReducedMotion();
+  const cleanupContextLoss = useRef<(() => void) | null>(null);
+  useEffect(() => () => { cleanupContextLoss.current?.(); }, []);
+  return (
+    <Canvas
+      frameloop="demand"
+      shadows
+      dpr={[1, 2]}
+      camera={{ fov: 38, near: 0.5, far: 3000 }}
+      gl={{ antialias: true }}
+      aria-label="Energy Studio 3D site view"
+      onCreated={({ gl }) => {
+        cleanupContextLoss.current?.();
+        const canvas = gl.domElement;
+        const onLost = (e: Event) => {
+          e.preventDefault();
+          onContextLost?.();
+        };
+        canvas.addEventListener('webglcontextlost', onLost, false);
+        cleanupContextLoss.current = () => canvas.removeEventListener('webglcontextlost', onLost, false);
+      }}
+      onPointerMissed={() => { if (!useStudio.getState().placeMode) clearSelection([]); }}
+    >
+      <SceneEnvironment />
+      <DemandInvalidator deps={[m, view, nonce, showUsable, showObstacles, showDims, showSun, hideProposed]} />
       <color attach="background" args={['#dfe7ee']} />
       <fog attach="fog" args={['#dfe7ee', 260, 700]} />
       <hemisphereLight args={['#ffffff', '#9aa79a', 0.9]} />
-      <directionalLight position={[-60, 120, 90]} intensity={2.1} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-120} shadow-camera-right={120} shadow-camera-top={120} shadow-camera-bottom={-120} />
+      <StudioSunLight m={m} />
       <mesh rotation-x={-Math.PI / 2} position={[m.width / 2, -0.05, m.depth / 2]} receiveShadow>
         <planeGeometry args={[900, 900]} />
         <meshStandardMaterial color="#c9d1c4" roughness={1} />
       </mesh>
-      <ContactShadows position={[m.width / 2, 0.01, m.depth / 2]} scale={160} opacity={0.35} blur={2.4} far={20} />
+      <ContactShadows key={`${m.geometryId}-${shellReady ? 1 : 0}`} frames={1} resolution={256} position={[m.width / 2, 0.01, m.depth / 2]} scale={160} opacity={0.35} blur={2.4} far={20} />
 
       <ShellBoundary fallback={<ProceduralBody m={m} />} onError={() => onShellError?.()}>
         <Suspense fallback={<ProceduralBody m={m} />}>
-          <HiShell />
+          <HiShell onLoaded={() => setShellReady(true)} />
         </Suspense>
       </ShellBoundary>
       <RoofDeck m={m} showAnnex />
@@ -525,8 +691,10 @@ export default function StudioScene({ model: m, view, nonce, showUsable, showObs
       {showSun && <SunMap m={m} />}
       {!hideProposed && <PanelLayer m={m} />}
 
-      <OrbitControls makeDefault enableDamping maxPolarAngle={Math.PI / 2.08} minDistance={15} maxDistance={420} target={[m.width / 2, m.height / 2, m.depth / 2]} />
+      <OrbitControls makeDefault enableDamping={!reduceMotion} maxPolarAngle={Math.PI / 2.08} minDistance={15} maxDistance={420} />
       <CameraRig view={view} m={m} nonce={nonce} />
     </Canvas>
   );
-}
+});
+
+export default StudioScene;

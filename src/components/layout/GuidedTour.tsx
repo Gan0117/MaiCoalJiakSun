@@ -69,8 +69,8 @@ export const TOUR_STEPS: TourStep[] = [
   {
     route: MAP,
     stage: 'Welcome',
-    title: 'Plan solar for your factory',
-    body: 'This 1-minute tour shows you where everything is. Use Next and Back, or close it any time.',
+    title: 'Welcome to MaiCoalJiakSun',
+    body: 'This 2-minute tour walks from the factory map and 3D Energy Studio through Finance, Adoption, Monitoring and Reports. Use Next and Back, or close it any time.',
   },
   {
     route: MAP,
@@ -188,13 +188,52 @@ export const TOUR_STEPS: TourStep[] = [
     title: 'Results: Bill savings',
     body: 'How much you save on your electricity bill.',
   },
+  // ── Finance, Adoption, Monitoring & Reports ──────────────────────────────
+  {
+    route: `${P}/finance`,
+    target: '[data-tour="finance-areas"]',
+    stage: 'Finance Hub',
+    title: 'Costs, returns and funding',
+    body: 'Model payback and cashflow, compare supplier quotations, and track your loan readiness checklist.',
+    tips: ['Confirming a quotation updates only your draft — approved baselines stay immutable.'],
+  },
+  {
+    route: `${P}/adoption`,
+    target: '[data-tour="procurement"]',
+    stage: 'Adoption',
+    title: 'Choose a solar supplier',
+    body: 'Shortlist suppliers, preview redacted RFQs, compare quotes, and confirm your funding path.',
+  },
+  {
+    route: `${P}/adoption`,
+    target: '[data-tour="adoption-roadmap"]',
+    stage: 'Adoption',
+    title: 'From decision to installation',
+    body: 'Track internal approval, landlord consent, site inspection, regulatory steps and commissioning.',
+    tips: ['Click any milestone or the Next Action card to open its workstream panel.'],
+  },
+  {
+    route: `${P}/monitor`,
+    target: '[data-tour="monitor"]',
+    stage: 'Energy Monitor',
+    title: 'After installation',
+    body: 'Compare actual generation against the original baseline and weather-adjusted expectations.',
+    tips: ['This project is not commissioned yet — click Open installed system (PROJ-C) to see live examples.'],
+  },
+  {
+    route: `${P}/reports`,
+    target: '[data-tour="report"]',
+    stage: 'Reports',
+    title: 'Share version-bound reports',
+    body: 'Preview redactions, switch templates for board, landlord or lender, and export printable briefs.',
+  },
   // ── Help ─────────────────────────────────────────────────────────────────
   {
-    route: STUDIO,
+    route: `${P}/reports`,
     target: '[data-tour="help-menu"]',
     stage: 'You’re ready',
     title: 'Need this tour again?',
-    body: 'Click ? and choose Guided tour.',
+    body: 'Click ? and choose Guided tour. Copilot sits at the bottom right whenever you need help.',
   },
 ];
 

@@ -49,7 +49,8 @@ export function validateFixture(data: unknown): CanonicalFixture {
     }
   }
   if (issues.length) throw new FixtureValidationError(issues);
-  return deepFreeze(data as CanonicalFixture);
+  const typed = data as CanonicalFixture;
+  return import.meta.env.DEV || import.meta.env.MODE === 'test' ? deepFreeze(typed) : typed;
 }
 
 function deepFreeze<T>(obj: T): T {
