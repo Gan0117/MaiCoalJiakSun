@@ -209,4 +209,5 @@ export type AppEvent =
   | { type: 'SCENARIO_EVALUATED'; projectId: string; scenarioId: string; revision: number }
   | { type: 'POLICY_VERSION_PUBLISHED'; priorVersionId: string; successorVersionId: string }
   | { type: 'DEMO_RESET'; generation: number }
-  | { type: 'CONSENT_CHANGED'; projectId: string };
+  | { type: 'CONSENT_CHANGED'; projectId: string }
+  | { type: 'REGIONAL_CONSENT_REVOKED'; at: string };

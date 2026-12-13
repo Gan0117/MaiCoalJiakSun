@@ -34,9 +34,10 @@ import type {
   ShareRecipientRole,
 } from '@/contracts/p04';
 import rawFixture from '@/fixtures/enerpath.v1.json';
-import { buildReportRecord, REPORT_TEMPLATES } from '@/domain/adoption/reports';
+import { buildReportHtml, buildReportRecord, REPORT_TEMPLATES } from '@/domain/adoption/reports';
 import { downloadHtml, useSnapshots } from '@/features/studio/snapshots';
 import { services } from '@/services';
+import { subscribe } from '@/stores/events';
 import { useP04Adoption } from '@/stores/p04Adoption';
 import { useP04Monitoring } from '@/stores/p04Monitoring';
 import { useP04Sharing } from '@/stores/p04Sharing';
@@ -190,20 +191,32 @@ export default function ReportsPage() {
 
   useEffect(() => {
     let active = true;
-    services
-      .getRegionalAggregates({ role })
-      .then((rows) => {
-        if (!active) return;
-        setRegionalAggregates(rows);
-        if (rows.length > 0 && !selectedZoneId) {
-          setSelectedZoneId(rows[0].zoneId);
+    const loadRegional = () => {
+      services
+        .getRegionalAggregates({ role })
+        .then((rows) => {
+          if (!active) return;
+          setRegionalAggregates(rows);
+          if (rows.length > 0 && !selectedZoneId) {
+            setSelectedZoneId(rows[0].zoneId);
+          }
+        })
+        .catch(() => {
+          if (active) setRegionalAggregates([]);
+        });
+    };
+    loadRegional();
+    const unsub = subscribe((ev) => {
+      if (ev.type === 'REGIONAL_CONSENT_REVOKED' || ev.type === 'CONSENT_CHANGED') {
+        if (ev.type === 'REGIONAL_CONSENT_REVOKED') {
+          setViewingHistoryReport(null);
         }
-      })
-      .catch(() => {
-        if (active) setRegionalAggregates([]);
-      });
+        loadRegional();
+      }
+    });
     return () => {
       active = false;
+      unsub();
     };
   }, [role, selectedZoneId]);
 
@@ -319,15 +332,19 @@ export default function ReportsPage() {
   ]);
 
   const previewReport = viewingHistoryReport ?? liveReport;
-  const historyReports = adoptionByProject[selectedSnapshot?.projectId ?? resolvedProjectId]?.reports ?? [];
+  const historyKey = templateId === 'REGIONAL' ? 'REGIONAL-AGGREGATE' : (selectedSnapshot?.projectId ?? resolvedProjectId);
+  const historyReports = adoptionByProject[historyKey]?.reports ?? [];
 
   const handleSaveToHistory = () => {
+    const id = `RPT-${liveReport.templateId}-${Date.now()}`;
+    const generatedAt = new Date().toISOString();
     const stamped: ReportRecord = {
       ...liveReport,
-      id: `RPT-${liveReport.templateId}-${Date.now()}`,
-      generatedAt: new Date().toISOString(),
+      id,
+      generatedAt,
     };
-    addReportRecord(selectedSnapshot?.projectId ?? resolvedProjectId, stamped);
+    stamped.htmlPreview = buildReportHtml(stamped, activeTemplate.onePagePrintable);
+    addReportRecord(historyKey, stamped);
     setStatusNotice(`Saved ${stamped.id} (${stamped.title}) to session report history.`);
   };
 

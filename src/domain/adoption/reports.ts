@@ -278,6 +278,34 @@ export function buildReportRecord(input: BuildReportInput): ReportRecord {
     });
   }
 
+  if (res && input.templateId === 'TECHNICAL' && isFieldAllowed('layoutSummary', incSet, excSet)) {
+    sections.push({
+      heading: 'Roof Geometry & Array Layout Summary',
+      rows: [
+        { label: 'Scenario pathway', value: res.scenarioId },
+        { label: 'Proposed DC array capacity', value: formatNum(res.capacityKwp.value, 'kWp'), provenance: res.capacityKwp.evidence.quality },
+        { label: 'Roof & setback geometry', value: 'GEOM-A roof polygon (parapet & plant clearances enforced)', provenance: 'ASSUMED' },
+        { label: 'Export vs curtailment split', value: `${formatNum(res.exportKwh.value, 'kWh/yr')} export / ${formatNum(res.curtailmentKwh.value, 'kWh/yr')} curtailed` },
+      ],
+    });
+  }
+
+  if (res && input.templateId === 'TECHNICAL' && isFieldAllowed('loadEvidence', incSet, excSet)) {
+    const estTotalLoad =
+      res.selfUseKwh.value != null && res.gridImportKwh.value != null
+        ? res.selfUseKwh.value + res.gridImportKwh.value
+        : null;
+    sections.push({
+      heading: 'Electricity Demand & Load Evidence',
+      rows: [
+        { label: 'Estimated annual demand', value: formatNum(estTotalLoad, 'kWh/yr'), provenance: res.gridImportKwh.evidence.quality },
+        { label: 'On-site solar self-use', value: formatNum(res.selfUseKwh.value, 'kWh/yr'), provenance: res.selfUseKwh.evidence.quality },
+        { label: 'Remaining grid import', value: formatNum(res.gridImportKwh.value, 'kWh/yr'), provenance: res.gridImportKwh.evidence.quality },
+        { label: 'Physical renewable share', value: formatNum(res.renewableSharePct.value, '%'), provenance: res.renewableSharePct.evidence.quality },
+      ],
+    });
+  }
+
   if (res && isFieldAllowed('energyMetrics', incSet, excSet)) {
     sections.push({
       heading: 'Energy & Capacity Summary',
@@ -409,6 +437,25 @@ export function buildReportRecord(input: BuildReportInput): ReportRecord {
   }
 
   if (
+    res &&
+    input.templateId === 'FINANCE' &&
+    isFieldAllowed('stressTestSummary', incSet, excSet)
+  ) {
+    const stressedYear1Net = res.annualNetRm.value != null ? res.annualNetRm.value * 0.8 : null;
+    sections.push({
+      heading: 'Downside Sensitivity & Debt Resilience Summary',
+      rows: [
+        { label: 'Stress scenario reference', value: 'Prolonged low-weather (-20% yield, P-LOAN-WORST benchmark)', provenance: 'ESTIMATED' },
+        { label: 'Stressed Year 1 equity cashflow (est.)', value: formatRm(stressedYear1Net), provenance: 'ESTIMATED' },
+        { label: 'Monthly debt service obligation', value: formatRm(res.monthlyDebtRm.value), provenance: res.monthlyDebtRm.evidence.quality },
+        ...(input.financeApplication
+          ? [{ label: 'Minimum operating reserve preserved', value: formatRm(input.financeApplication.minOperatingReserveRm), provenance: 'ASSUMED' as const }]
+          : []),
+      ],
+    });
+  }
+
+  if (
     input.templateId === 'COMPLIANCE' &&
     res &&
     (isFieldAllowed('ruleChecks', incSet, excSet) || isFieldAllowed('policyStatus', incSet, excSet))
@@ -420,6 +467,27 @@ export function buildReportRecord(input: BuildReportInput): ReportRecord {
         value: `${rc.status} — ${rc.explanation}`,
       })),
       notes: ['Policy screening is illustrative only; official eligibility requires SEDA / ST / TNB verification.'],
+    });
+  }
+
+  if (
+    input.templateId === 'COMPLIANCE' &&
+    isFieldAllowed('requiredDocuments', incSet, excSet)
+  ) {
+    const openBlockers = (res?.blockers ?? []).filter((b) => b.status !== 'RESOLVED');
+    sections.push({
+      heading: 'Required External Approvals & Evidence Documents',
+      rows: [
+        { label: 'SEDA Malaysia (Solar ATAP)', value: 'Programme eligibility & quota confirmation required externally' },
+        { label: 'Suruhanjaya Tenaga (ST)', value: 'SELCO licensing & Registered Electrical Engineer endorsement' },
+        { label: 'Tenaga Nasional Berhad (TNB)', value: 'Bi-directional meter & technical connection study approval' },
+        ...(openBlockers.length > 0
+          ? openBlockers.map((b) => ({
+              label: `Open blocker evidence (${b.id})`,
+              value: b.nextActions[0] ?? b.category,
+            }))
+          : [{ label: 'Open project blockers', value: 'No open blockers remaining for this snapshot revision' }]),
+      ],
     });
   }
 
@@ -449,17 +517,45 @@ export function buildReportRecord(input: BuildReportInput): ReportRecord {
 
   if (
     input.templateId === 'MONITOR' &&
-    input.observations &&
-    (isFieldAllowed('monitoringObservations', incSet, excSet) ||
-      isFieldAllowed('deviationAnalysis', incSet, excSet) ||
-      isFieldAllowed('baselineSummary', incSet, excSet))
+    isFieldAllowed('baselineSummary', incSet, excSet)
   ) {
     sections.push({
+      heading: 'Immutable Approved Baseline Summary',
+      rows: [
+        { label: 'Baseline scenario & revision', value: `${scenarioId} · rev ${scenarioRevision}` },
+        { label: 'Approved capacity baseline', value: res ? formatNum(res.capacityKwp.value, 'kWp') : '200 kWp (SNAP-C-001)', provenance: res?.capacityKwp.evidence.quality ?? 'ASSUMED' },
+        { label: 'Expected annual baseline generation', value: res ? formatNum(res.annualGenerationKwh.value, 'kWh/yr') : '270,000 kWh/yr', provenance: res?.annualGenerationKwh.evidence.quality ?? 'ESTIMATED' },
+        { label: 'Baseline immutability rule', value: 'Locked SNAP-C-001 baseline is never mutated by monitoring observations or draft revisions.' },
+      ],
+    });
+  }
+
+  if (
+    input.templateId === 'MONITOR' &&
+    input.observations &&
+    (isFieldAllowed('monitoringObservations', incSet, excSet) ||
+      isFieldAllowed('deviationAnalysis', incSet, excSet))
+  ) {
+    const showObs = isFieldAllowed('monitoringObservations', incSet, excSet);
+    const showDev = isFieldAllowed('deviationAnalysis', incSet, excSet);
+    sections.push({
       heading: 'Observed Performance vs Immutable Approved Baseline',
-      rows: input.observations.map((o) => ({
-        label: `${o.id} (${o.periodStart.slice(0, 7)})`,
-        value: `Baseline ${formatNum(o.baselineKwh, 'kWh')} | Weather-adj ${formatNum(o.weatherAdjustedKwh, 'kWh')} | Actual ${formatNum(o.actualKwh, 'kWh')} | Adj Dev ${o.adjustedDeviationPct != null ? `${NUM.format(o.adjustedDeviationPct)}%` : 'N/A'} | Coverage ${o.coveragePct}%`,
-      })),
+      rows: input.observations.map((o) => {
+        const parts: string[] = [];
+        if (showObs) {
+          parts.push(`Baseline ${formatNum(o.baselineKwh, 'kWh')}`, `Actual ${formatNum(o.actualKwh, 'kWh')}`, `Coverage ${o.coveragePct}%`);
+        }
+        if (showDev) {
+          parts.push(
+            `Weather-adj ${formatNum(o.weatherAdjustedKwh, 'kWh')}`,
+            `Adj Dev ${o.adjustedDeviationPct != null ? `${NUM.format(o.adjustedDeviationPct)}%` : 'N/A'}`,
+          );
+        }
+        return {
+          label: `${o.id} (${o.periodStart.slice(0, 7)})`,
+          value: parts.join(' | '),
+        };
+      }),
       notes: ['Approved baseline snapshot remains immutable. Weather-adjusted deviations are diagnostic hypotheses, not causal proof.'],
     });
   }

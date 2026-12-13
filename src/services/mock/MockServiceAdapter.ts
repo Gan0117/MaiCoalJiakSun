@@ -25,7 +25,10 @@ import type {
 } from '@/contracts/p04';
 import { lookupQuoteBSensitivity, type CanonicalFinancialRow } from '@/domain/adoption/quotes';
 import { buildReportRecord, type BuildReportInput } from '@/domain/adoption/reports';
+import { buildNonExpansionAlternatives } from '@/domain/monitoring/revisions';
 import { generateCopilotResponse } from '@/domain/adoption/copilot';
+import { usePrivacy } from '@/features/privacy/privacyStore';
+import { getDemoRegionalAggregate } from '@/features/regional/demoRegionalService';
 import { emit } from '@/stores/events';
 import { getFixture } from '@/fixtures/loader';
 import type {
@@ -1017,28 +1020,7 @@ export class MockServiceAdapter implements ServiceAdapter {
       declinePreservesOriginal: true,
       decision: 'PENDING',
       alternatives: [
-        {
-          id: 'ALT-MAINTAIN',
-          kind: 'MAINTAIN',
-          title: 'Maintain current 200 kWp installation',
-          incrementalCapexRm: 0,
-          incrementalAnnualNetRm: 0,
-          incrementalPaybackYears: null,
-          summary: 'Keep installed 200 kWp (16.83% share at 1.5 GWh demand) with zero new CAPEX.',
-          policyReviewRequired: false,
-          recommended: true,
-        },
-        {
-          id: 'ALT-INSPECT',
-          kind: 'INSPECT_REPAIR',
-          title: 'Inspect / clean / repair existing array first',
-          incrementalCapexRm: 0,
-          incrementalAnnualNetRm: null,
-          incrementalPaybackYears: null,
-          summary: 'Resolve April/May persistent residual alerts before committing expansion capital.',
-          policyReviewRequired: false,
-          recommended: true,
-        },
+        ...buildNonExpansionAlternatives({ persistentAnomaly: true }),
         {
           id: 'ALT-EXPAND-50',
           kind: 'EXPAND',
@@ -1081,7 +1063,7 @@ export class MockServiceAdapter implements ServiceAdapter {
       coverageThresholdPct: raw?.coverageThresholdPct ?? 90,
       weatherAdjustedAlarmPct: raw?.weatherAdjustedAlarmPct ?? -10,
       consecutivePeriodsForPersistentAlert: raw?.consecutivePeriodsForPersistentAlert ?? 2,
-      dailyIntervalAlarmPct: -15,
+      dailyIntervalAlarmPct: -20,
       thresholdOrigin: raw?.thresholdOrigin ?? 'Prototype design assumptions, not industry standard',
       shortWeatherEventAction: raw?.shortWeatherEventAction ?? 'Maintain/observe if no persistent residual; no guarantee',
       modelUpdate: raw?.modelUpdate ?? 'Offline validation/review before publication; no auto-learning claim',
@@ -1093,7 +1075,47 @@ export class MockServiceAdapter implements ServiceAdapter {
     await this.gate(null, signal, 0.2);
     // Returns aggregate-only DTOs — never raw enterprise records or cohort IDs (FR-096, NFR-023).
     const rows = (this.fx.regionalAggregates as RegionalAggregateDto[]) ?? [];
-    return rows.map((r) => ({ ...r, barrierCounts: { ...r.barrierCounts } }));
+    const { receipt, history } = usePrivacy.getState();
+    if (history.length === 0) {
+      return rows.map((r) => ({ ...r, barrierCounts: { ...r.barrierCounts } }));
+    }
+    // Recompute permitted aggregates when consent has been explicitly granted or revoked (§9.4, FR-098).
+    return rows.map((r) => {
+      if (r.zoneId !== 'ALL' && r.zoneId !== 'ZONE-KULAI' && r.zoneId !== 'ZONE-SEDENAK') {
+        return { ...r, barrierCounts: { ...r.barrierCounts } };
+      }
+      const agg = getDemoRegionalAggregate({ zoneId: r.zoneId, segment: 'ALL' }, receipt);
+      if (agg.status === 'suppressed') {
+        return {
+          ...r,
+          suppressed: true,
+          groupCount: null,
+          assessed: null,
+          feasible: null,
+          rfq: null,
+          financingArranged: null,
+          signed: null,
+          implemented: null,
+          potentialCapacityKwp: null,
+          verifiedCapacityKwp: null,
+          barrierCounts: {},
+        };
+      }
+      return {
+        ...r,
+        suppressed: false,
+        groupCount: agg.groupCount,
+        assessed: agg.stages?.denominator ?? null,
+        feasible: agg.stages?.feasible ?? null,
+        rfq: agg.stages?.rfq ?? null,
+        financingArranged: agg.stages?.financingArranged ?? null,
+        signed: agg.stages?.signed ?? null,
+        implemented: agg.stages?.implemented ?? null,
+        potentialCapacityKwp: agg.potentialCapacityKwp,
+        verifiedCapacityKwp: agg.implementedCapacityKwp,
+        barrierCounts: agg.barriers ? { ...agg.barriers.counts } : {},
+      };
+    });
   }
 
   async sendCopilotMessage(

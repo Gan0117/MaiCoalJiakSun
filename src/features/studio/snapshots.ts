@@ -6,9 +6,9 @@
  * Restoring copies it into the draft; nothing ever writes back into a snapshot.
  */
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ScenarioResult } from '@/contracts/domain';
-import { registerReset } from '@/stores/reset';
+import { subscribe } from '@/stores/events';
+import { registerReset, safeStorage } from '@/stores/reset';
 import { ASSUMPTIONS, type AssumptionValues } from './assumptions';
 import type { ScenarioEvaluationBundle } from '@/services/contracts/ServiceAdapter';
 import { useStudio, type DraftEdit, type StudioPathway, type TenureMode } from './studioStore';
@@ -44,6 +44,7 @@ export interface DecisionReviewDraft {
 interface SnapshotState {
   snapshots: StudioSnapshot[];
   reviews: DecisionReviewDraft[];
+  downstreamNoticesByProject: Record<string, string>;
   save: (s: Omit<StudioSnapshot, 'id' | 'createdAt'>) => StudioSnapshot;
   startReview: (snapshotId: string) => DecisionReviewDraft | null;
 }
@@ -68,46 +69,61 @@ export function readSavedEvaluationInput(snapshotId: string): SavedEvaluationInp
   return source && structuredClone(source);
 }
 
-export const useSnapshots = create<SnapshotState>()(
-  persist(
-    (set, get) => ({
-      snapshots: [],
-      reviews: [],
-      save: (input) => {
-        const evaluation = useStudio.getState().evaluation;
-        const bundle = evaluation.bundle;
-        const captured = evaluation.result === input.result && bundle?.projectId === input.projectId &&
-          bundle.scenarioId === input.scenarioId && bundle.revision === input.revision ? structuredClone({
-            projectId: bundle.projectId, scenarioId: bundle.scenarioId, revision: bundle.revision, scenarioInput: bundle.scenarioInput,
-          }) : undefined;
-        // A restored copy must never inherit an unrelated version's evaluation input.
-        const { evaluationInput: _previousCapture, ...snapshotInput } = input;
-        const snap = deepFreeze({ ...structuredClone(snapshotInput), ...(captured ? { evaluationInput: captured } : {}), id: newId('SNAP'), createdAt: new Date().toISOString() });
-        if (captured) savedEvaluationInputs.set(snap.id, captured);
-        set((s) => ({ snapshots: [...s.snapshots, snap] }));
-        return snap;
-      },
-      startReview: (snapshotId) => {
-        const snap = get().snapshots.find((s) => s.id === snapshotId);
-        if (!snap) return null;
-        const existing = get().reviews.find((r) => r.snapshotId === snapshotId);
-        if (existing) return existing;
-        const review: DecisionReviewDraft = { id: newId('REVIEW'), snapshotId, projectId: snap.projectId, createdAt: new Date().toISOString(), status: 'DRAFT' };
-        set((s) => ({ reviews: [...s.reviews, review] }));
-        return review;
-      },
-    }),
-    {
-      name: 'enerpath-studio-snapshots',
-      storage: createJSONStorage(() => localStorage),
-      onRehydrateStorage: () => (state) => state?.snapshots.forEach(deepFreeze),
-    },
-  ),
-);
+// NFR-022: Keep scenario snapshots and financial/evaluation inputs strictly in memory.
+safeStorage.removeItem('enerpath-studio-snapshots');
+
+export const useSnapshots = create<SnapshotState>((set, get) => ({
+  snapshots: [],
+  reviews: [],
+  downstreamNoticesByProject: {},
+  save: (input) => {
+    const evaluation = useStudio.getState().evaluation;
+    const bundle = evaluation.bundle;
+    const captured = evaluation.result === input.result && bundle?.projectId === input.projectId &&
+      bundle.scenarioId === input.scenarioId && bundle.revision === input.revision ? structuredClone({
+        projectId: bundle.projectId, scenarioId: bundle.scenarioId, revision: bundle.revision, scenarioInput: bundle.scenarioInput,
+      }) : undefined;
+    // A restored copy must never inherit an unrelated version's evaluation input.
+    const { evaluationInput: _previousCapture, ...snapshotInput } = input;
+    const snap = deepFreeze({ ...structuredClone(snapshotInput), ...(captured ? { evaluationInput: captured } : {}), id: newId('SNAP'), createdAt: new Date().toISOString() });
+    if (captured) savedEvaluationInputs.set(snap.id, captured);
+    set((s) => ({ snapshots: [...s.snapshots, snap] }));
+    return snap;
+  },
+  startReview: (snapshotId) => {
+    const snap = get().snapshots.find((s) => s.id === snapshotId);
+    if (!snap) return null;
+    const existing = get().reviews.find((r) => r.snapshotId === snapshotId);
+    if (existing) return existing;
+    const review: DecisionReviewDraft = { id: newId('REVIEW'), snapshotId, projectId: snap.projectId, createdAt: new Date().toISOString(), status: 'DRAFT' };
+    set((s) => ({ reviews: [...s.reviews, review] }));
+    return review;
+  },
+}));
+
+subscribe((event) => {
+  if (
+    event.type !== 'FINANCE_DECLINED' &&
+    event.type !== 'QUOTE_CONFIRMED' &&
+    event.type !== 'REVISION_APPROVED'
+  ) {
+    return;
+  }
+  const summary =
+    event.type === 'FINANCE_DECLINED'
+      ? `Financing declined (${event.scenarioId}): ${event.action}`
+      : event.type === 'QUOTE_CONFIRMED'
+        ? `Quote confirmed (${event.scenarioId}): ${event.action}`
+        : `Internal expansion revision approved (${event.snapshotId}): ${event.action}`;
+  useSnapshots.setState((s) => ({
+    downstreamNoticesByProject: { ...s.downstreamNoticesByProject, [event.projectId]: summary },
+  }));
+});
 
 registerReset('studio:snapshots', () => {
   savedEvaluationInputs.clear();
-  useSnapshots.setState({ snapshots: [], reviews: [] });
+  safeStorage.removeItem('enerpath-studio-snapshots');
+  useSnapshots.setState({ snapshots: [], reviews: [], downstreamNoticesByProject: {} });
 });
 
 // ---------------------------------------------------------------------------

@@ -160,8 +160,27 @@ export const useAssessment = create<AssessmentState>()(
           }),
       };
     },
-    { name: `${STORAGE_PREFIX}p01:assessment`, storage: createJSONStorage(() => safeStorage), version: 1 },
+    {
+      name: `${STORAGE_PREFIX}p01:assessment`,
+      storage: createJSONStorage(() => safeStorage),
+      version: 1,
+      // NFR-022: Keep raw OCR bill extraction, bill history, and private financial answers in memory only.
+      partialize: (state) => ({
+        drafts: Object.fromEntries(
+          Object.entries(state.drafts).map(([id, d]) => {
+            const safeAnswers = { ...d.answers };
+            for (const key of ['availableCashRm', 'reserveRm', 'budgetRm', 'annualDemandKwh', 'maxDemandKw', 'monthlyBillRm']) {
+              delete safeAnswers[key];
+            }
+            return [id, { ...d, answers: safeAnswers, extraction: null, billHistory: [] }];
+          }),
+        ),
+      }),
+    },
   ),
 );
 
-registerReset('p01:assessment', () => useAssessment.setState({ drafts: {} }));
+registerReset('p01:assessment', () => {
+  useAssessment.setState({ drafts: {} });
+  useAssessment.persist.clearStorage();
+});

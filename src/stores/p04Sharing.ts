@@ -162,15 +162,41 @@ export const useP04Sharing = create<P04SharingState>((set, get) => ({
   },
 }));
 
-// Keep expired check fresh when consent changes
+// Keep expired check fresh when consent changes, and revoke regional grants on REGIONAL_CONSENT_REVOKED (§9.4, FR-098)
 subscribe((event) => {
-  if (event.type !== 'CONSENT_CHANGED') return;
-  const nowIso = new Date().toISOString();
-  useP04Sharing.setState((state) => ({
-    grants: state.grants.map((g) =>
-      g.status === 'ACTIVE_DEMO' && g.expiresAt < nowIso ? { ...g, status: 'EXPIRED' } : g,
-    ),
-  }));
+  if (event.type === 'CONSENT_CHANGED') {
+    const nowIso = new Date().toISOString();
+    useP04Sharing.setState((state) => ({
+      grants: state.grants.map((g) =>
+        g.status === 'ACTIVE_DEMO' && g.expiresAt < nowIso ? { ...g, status: 'EXPIRED' } : g,
+      ),
+    }));
+    return;
+  }
+  if (event.type === 'REGIONAL_CONSENT_REVOKED') {
+    useP04Sharing.setState((state) => {
+      const revokedGrants = state.grants.filter(
+        (g) => g.status === 'ACTIVE_DEMO' && (g.templateId === 'REGIONAL' || g.projectId === 'REGIONAL-AGGREGATE' || g.recipientRole === 'REGIONAL'),
+      );
+      if (revokedGrants.length === 0) return state;
+      const newAudits: AuditEntry[] = revokedGrants.map((g, idx) => ({
+        id: `SAUD-REGREV-${Date.now()}-${idx}`,
+        at: event.at,
+        actorRole: 'BUSINESS',
+        actorName: 'Privacy Gateway',
+        action: 'SHARE_GRANT_REVOKED',
+        targetId: g.id,
+        versionRef: `${g.scenarioId} rev ${g.scenarioRevision}`,
+        detail: `Auto-revoked regional share grant (${g.recipientLabel}) following REGIONAL_CONSENT_REVOKED.`,
+      }));
+      return {
+        grants: state.grants.map((g) =>
+          revokedGrants.some((r) => r.id === g.id) ? { ...g, status: 'REVOKED', revokedAt: event.at } : g,
+        ),
+        auditLog: [...newAudits, ...state.auditLog],
+      };
+    });
+  }
 });
 
 registerReset('p04:sharing', () => {
