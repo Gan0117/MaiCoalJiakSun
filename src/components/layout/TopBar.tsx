@@ -1,58 +1,77 @@
 /**
  * Compact single-row header: navigation trigger, enterprise name, centred
- * breadcrumb, language switch, help menu (with Guided Tour restart) and
- * account menu (with Demo Role Switcher, fixture freshness date, and Reset demo).
+ * breadcrumb (Factory map / Factory 03 · System design once a factory is
+ * chosen), language switch, help menu (guided tour) and account menu
+ * (demo role switch and demo reset), matching EnerPath AI.
  */
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, Calendar, CircleHelp, Compass, Menu as MenuIcon, RotateCcw, Shield } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ChevronDown, CircleHelp, Compass, Menu as MenuIcon, RotateCcw } from 'lucide-react';
 import { BRAND } from '@/app/brand';
 import { HOME_PATH, activeNavItem } from '@/app/navigation';
 import type { Role } from '@/contracts/domain';
-import { useT } from '@/i18n';
+import { FACTORIES, factoryForProject } from '@/domain/enterprise/factories';
+import { userFactory } from '@/features/explore/data/userSites';
+import { useGis } from '@/stores/gis';
+import { useFormat, useT } from '@/i18n';
 import { resetDemo } from '@/stores/reset';
 import { ROLE_LABELS, useSession, type Lang } from '@/stores/session';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from '../ui/Menu';
 
+/** Languages offered in the header, each named in its own language. */
+const LANGUAGES: { id: Lang; code: string; label: string }[] = [
+  { id: 'en', code: 'EN', label: 'English' },
+  { id: 'ms', code: 'BM', label: 'Bahasa Melayu' },
+];
+
 const iconBtn = 'grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-surface-sunken hover:text-ink';
 
-const FIXTURE_AS_OF = '2026-12-05';
+/** Date of the canonical demo data (asOf in src/fixtures/enerpath.v1.json). */
+const DATA_AS_OF = '2026-12-05';
 
+/** Initials shown on the account button, e.g. BO for Business Owner. */
 const ROLE_INITIALS: Record<Role, string> = {
   BUSINESS: 'BO',
-  APPROVER: 'AP',
+  APPROVER: 'BA',
+  DEVELOPER: 'DP',
   LANDLORD: 'LL',
-  FINANCE: 'FN',
-  PROVIDER: 'PR',
-  REGIONAL: 'IR',
-  DEVELOPER: 'DV',
+  PROVIDER: 'EP',
+  FINANCE: 'FP',
   POLICY_ADMIN: 'PA',
+  REGIONAL: 'RA',
 };
-
-const DEMO_ROLES: { role: Role; hint: string }[] = [
-  { role: 'BUSINESS', hint: 'Full project workspace (default)' },
-  { role: 'APPROVER', hint: 'Internal version-bound approval' },
-  { role: 'LANDLORD', hint: 'Limited consent & roof proposal scope' },
-  { role: 'FINANCE', hint: 'Lender & financing readiness scope' },
-  { role: 'PROVIDER', hint: 'RFQ & quotation scope' },
-  { role: 'REGIONAL', hint: 'Consented aggregates only (groups ≥ 5)' },
-  { role: 'DEVELOPER', hint: 'Future development portfolio' },
-  { role: 'POLICY_ADMIN', hint: 'Policy version administration' },
-];
 
 export function TopBar({ onMenu }: { onMenu: () => void }) {
   const t = useT();
+  const f = useFormat();
+  const navigate = useNavigate();
   const { pathname } = useLocation();
   const lang = useSession((s) => s.lang);
   const setLang = useSession((s) => s.setLang);
   const role = useSession((s) => s.role);
   const setRole = useSession((s) => s.setRole);
-  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
-
+  const startTour = useSession((s) => s.startTour);
+  const [confirmReset, setConfirmReset] = useState(false);
   const current = activeNavItem(pathname);
   const atHome = current?.path === HOME_PATH;
+  const userSites = useGis((s) => s.userSites);
+  const mapFactoryId = useGis((s) => s.selectedFactoryId);
+
+  // The factory in view: the one open in the Studio, or the one chosen on the map.
+  const studioFactoryId = pathname.match(/^\/app\/factories\/([^/]+)\/studio/)?.[1];
+  const studioProjectId = pathname.match(/^\/app\/projects\/([^/]+)\/studio/)?.[1];
+  const inStudio = !!(studioFactoryId || studioProjectId);
+  const allFactories = [...FACTORIES, ...userSites.map(userFactory)];
+  const factory = studioFactoryId
+    ? allFactories.find((f) => f.id === studioFactoryId)
+    : studioProjectId
+      ? factoryForProject(FACTORIES, studioProjectId)
+      : atHome
+        ? allFactories.find((f) => f.id === mapFactoryId)
+        : undefined;
+  const crumbBtn = 'max-w-[180px] truncate hover:text-accent';
 
   return (
     <header className="relative z-40 flex h-9 shrink-0 items-center gap-2 border-b border-border bg-surface px-3">
@@ -62,10 +81,23 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
       <span className="min-w-0 truncate text-[15px] font-medium text-ink">{BRAND.enterprise}</span>
 
       <nav aria-label="Breadcrumb" className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-3 whitespace-nowrap text-[13px] text-ink md:flex">
-        <Link to={HOME_PATH} aria-current={atHome ? 'page' : undefined} className="hover:text-accent">
+        <Link to={HOME_PATH} aria-current={atHome && !factory ? 'page' : undefined} className={crumbBtn}>
           {t('nav.factoryMap')}
         </Link>
-        {current && !atHome && (
+        {factory ? (
+          <>
+            <span className="text-[#b0b0b0]" aria-hidden="true">/</span>
+            {inStudio ? (
+              <span aria-current="page" className="max-w-[220px] truncate">
+                {factory.code} · {t('top.systemDesign')}
+              </span>
+            ) : (
+              <Link to={`/app/factories/${factory.id}/studio`} className="max-w-[220px] truncate hover:text-accent" title={`Open ${factory.code} in the Studio`}>
+                {factory.code} · {t('top.systemDesign')}
+              </Link>
+            )}
+          </>
+        ) : current && !atHome && (
           <>
             <span className="text-[#b0b0b0]" aria-hidden="true">/</span>
             <span aria-current="page">{t(current.labelKey)}</span>
@@ -74,37 +106,46 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
       </nav>
 
       <div className="ml-auto flex shrink-0 items-center gap-0.5">
-        <label>
-          <span className="sr-only">{t('top.language')}</span>
-          <select
-            value={lang}
-            onChange={(e) => setLang(e.target.value as Lang)}
-            className="h-7 cursor-pointer appearance-none rounded-md bg-transparent px-2.5 text-[13px] font-medium text-muted hover:bg-surface-sunken hover:text-ink focus:outline-none"
-          >
-            <option value="en">EN</option>
-            <option value="ms">BM</option>
-          </select>
-        </label>
-
         <Menu
-          label={t('top.help')}
-          dataTour="help-menu"
-          triggerClassName={iconBtn}
-          trigger={<CircleHelp size={18} aria-hidden="true" />}
+          label={t('top.language')}
+          width="w-44"
+          triggerClassName="flex h-7 items-center gap-1 rounded-md px-2 text-[13px] font-medium text-muted hover:bg-surface-sunken hover:text-ink aria-expanded:bg-surface-sunken aria-expanded:text-ink [&[aria-expanded=true]>svg]:rotate-180"
+          trigger={
+            <>
+              <span>{LANGUAGES.find((l) => l.id === lang)?.code}</span>
+              <ChevronDown size={14} className="text-subtle transition-transform" aria-hidden="true" />
+            </>
+          }
         >
           {(close) => (
             <>
-              <div className="flex gap-2.5 px-3 py-2 text-xs text-muted">
-                <BookOpen size={14} className="mt-0.5 shrink-0 text-subtle" aria-hidden="true" />
-                <span>{t('top.helpBody')}</span>
-              </div>
-              <MenuSeparator />
+              <MenuLabel>{t('top.language')}</MenuLabel>
+              {LANGUAGES.map((l) => (
+                <MenuItem
+                  key={l.id}
+                  checked={lang === l.id}
+                  icon={<span className="w-5 text-left text-[11px] font-semibold text-muted">{l.code}</span>}
+                  onSelect={() => {
+                    setLang(l.id);
+                    close();
+                  }}
+                >
+                  {l.label}
+                </MenuItem>
+              ))}
+            </>
+          )}
+        </Menu>
+
+        <Menu label={t('top.help')} dataTour="help-menu" triggerClassName="grid h-7 w-9 place-items-center rounded-md text-muted hover:bg-surface-sunken hover:text-ink" trigger={<CircleHelp size={18} aria-hidden="true" />}>
+          {(close) => (
+            <>
               <MenuItem
-                icon={<Compass size={14} aria-hidden="true" />}
-                hint="Walk through the full factory-to-report journey"
+                icon={<Compass size={15} />}
+                hint={t('top.guidedTourHint')}
                 onSelect={() => {
                   close();
-                  useSession.getState().startTour();
+                  startTour();
                 }}
               >
                 {t('top.guidedTour')}
@@ -115,56 +156,45 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
 
         <Menu
           label={t('top.account')}
-          width="w-80"
-          triggerClassName="ml-1.5 grid h-7 w-7 place-items-center rounded-full bg-accent/10 text-[11px] font-bold tracking-wide text-accent ring-1 ring-accent/30 transition-colors hover:bg-accent/15 hover:ring-accent/50 aria-expanded:bg-accent aria-expanded:text-accent-ink aria-expanded:ring-accent"
+          width="w-72"
+          dataTour="role-switcher"
+          triggerClassName="ml-1 grid h-7 w-7 place-items-center rounded-full bg-brand-dark text-[11px] font-semibold text-brand-lime ring-offset-2 hover:ring-2 hover:ring-border-strong"
           trigger={<span aria-hidden="true">{ROLE_INITIALS[role]}</span>}
         >
           {(close) => (
             <>
-              <div className="px-3 py-1.5">
+              <div className="border-b border-border px-3 pb-2.5 pt-1.5">
                 <div className="truncate text-[13px] font-semibold text-ink">{ROLE_LABELS[role]}</div>
-                <div className="text-xs text-muted">{t('top.dataNote')}</div>
-                <div className="mt-1 flex items-center gap-1.5 text-[11px] text-subtle">
-                  <Calendar size={11} aria-hidden="true" />
-                  <span>
-                    {t('top.freshness')}: <strong className="font-medium text-ink">{FIXTURE_AS_OF}</strong>
-                  </span>
+                <div className="text-xs text-muted">
+                  {t('top.dataNote')} · {f.date(DATA_AS_OF)}
                 </div>
               </div>
-
-              <MenuSeparator />
-
-              <MenuLabel>{t('top.demoRoleSwitcher')}</MenuLabel>
-              <div className="px-3 pb-1 text-[11px] text-subtle">{t('top.roleScopeNote')}</div>
-              <div className="max-h-56 overflow-y-auto">
-                {DEMO_ROLES.map((item) => (
+              <MenuLabel>{t('top.switchRole')}</MenuLabel>
+              <div className="max-h-[40vh] overflow-y-auto">
+                {(Object.keys(ROLE_LABELS) as Role[]).map((r) => (
                   <MenuItem
-                    key={item.role}
-                    icon={<Shield size={13} aria-hidden="true" />}
-                    hint={item.hint}
-                    checked={role === item.role}
+                    key={r}
+                    checked={role === r}
                     onSelect={() => {
-                      setRole(item.role);
+                      setRole(r);
                       close();
                     }}
                   >
-                    {ROLE_LABELS[item.role]}
+                    {ROLE_LABELS[r]}
                   </MenuItem>
                 ))}
               </div>
-
+              <p className="px-3 pb-1 pt-0.5 text-[11px] text-subtle">{t('top.roleNote')}</p>
               <MenuSeparator />
-
               <MenuItem
-                icon={<RotateCcw size={14} aria-hidden="true" />}
-                hint="Clears drafts, edits & copilot threads"
                 danger
+                icon={<RotateCcw size={15} />}
                 onSelect={() => {
                   close();
-                  setConfirmResetOpen(true);
+                  setConfirmReset(true);
                 }}
               >
-                {t('top.resetDemo')}
+                {t('top.resetDemo')}…
               </MenuItem>
             </>
           )}
@@ -172,26 +202,22 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
       </div>
 
       <Dialog
-        open={confirmResetOpen}
-        onClose={() => setConfirmResetOpen(false)}
-        size="sm"
+        open={confirmReset}
+        onClose={() => setConfirmReset(false)}
         title={t('reset.title')}
         description={t('reset.body')}
         footer={
           <>
-            <Button size="sm" variant="secondary" onClick={() => setConfirmResetOpen(false)}>
-              {t('common.cancel')}
-            </Button>
+            <Button onClick={() => setConfirmReset(false)}>{t('common.cancel')}</Button>
             <Button
-              size="sm"
               variant="danger"
-              icon={<RotateCcw size={13} aria-hidden="true" />}
               onClick={() => {
                 resetDemo();
-                setConfirmResetOpen(false);
+                setConfirmReset(false);
+                navigate(HOME_PATH);
               }}
             >
-              {t('top.resetDemo')}
+              <RotateCcw size={15} aria-hidden="true" /> {t('top.resetDemo')}
             </Button>
           </>
         }

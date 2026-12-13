@@ -13,12 +13,13 @@
  *
  * Pure module: no React, no network.
  */
+import { BRAND } from '@/app/brand';
 import type { LonLat } from '@/domain/geometry/polygon';
 import type { Role } from '@/contracts/domain';
 
 export const ENTERPRISE = {
   id: 'ORG-DEMO',
-  name: 'Kulai',
+  name: BRAND.enterprise,
   note: 'Synthetic demo enterprise. Not a real company record.',
 } as const;
 
@@ -110,6 +111,9 @@ export const CANONICAL_FACTORIES: Factory[] = [
     provenanceNote: 'Synthetic record added to demonstrate filtering. Not a real or Beyonics facility.',
   },
 ];
+
+/** All enterprise factories (the factory map's list). */
+export const FACTORIES = CANONICAL_FACTORIES;
 
 const BUSINESS_ROLES: Role[] = ['BUSINESS', 'APPROVER', 'DEVELOPER'];
 

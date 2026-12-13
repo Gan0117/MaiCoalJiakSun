@@ -1,169 +1,72 @@
-/**
- * Package 04 Finance Hub Page (§6.08, FR-072–078, FR-096).
- * - Works on both /app/finance (defaulting to active project or PROJ-A) and /app/projects/:projectId/finance
- * - Blocks REGIONAL role with <UnauthorisedState />
- * - Top Scenario & Liquidity Summary bar consuming P02 evaluateSharedScenario
- *   (strictly distinguishes Avoided electricity bill, Net operating benefit, and Annual equity cashflow)
- * - Clean labelled slot for P02 modelling panels alongside P4's 4 Execution tabs:
- *   Quotes, Readiness & Bank Pack, Loan Workflow, Funding Sources
- */
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useOutletContext, useParams } from 'react-router-dom';
-import { ArrowUpRight, Calculator, ShieldCheck, Wallet } from 'lucide-react';
-import type { ProjectSummary } from '@/contracts/domain';
-import type { FundingSourceRecord, Quote } from '@/contracts/p04';
-import { GOLDEN_INPUT_HASH } from '@/services/contracts/ServiceAdapter';
-import { services } from '@/services';
-import { useSession } from '@/stores/session';
-import { useProjects } from '@/stores/projects';
-import { useP04Adoption } from '@/stores/p04Adoption';
-import { useP04Sharing } from '@/stores/p04Sharing';
-import {
-  evaluateSharedScenario,
-  hashScenarioInputs,
-  scenarioEvaluationKey,
-  useP02Evaluation,
-} from '@/stores/p02Evaluation';
-import { readScenarioDraft, saveScenarioDraft, useP02Drafts } from '@/stores/p02Drafts';
-import { useProjectList } from '@/features/projects/useProjectList';
+import { useState } from 'react';
+import type { FinanceInput } from '@/domain/finance/calculations';
+import type { RankingObjective } from '@/domain/optimisation/ranking';
 import { Page } from '@/components/layout/Page';
-import { Tabs } from '@/components/ui/Tabs';
+import { SimulationBanner } from '@/components/evidence/SimulationBanner';
+import { EmptyState, ErrorState, LoadingBlock, UnauthorisedState } from '@/components/feedback/States';
 import { Badge } from '@/components/ui/Badge';
 import { ButtonLink } from '@/components/ui/Button';
-import { EmptyState, LoadingBlock, UnauthorisedState } from '@/components/feedback/States';
-import { ProjectContextHeader } from '@/components/p04/ProjectContextHeader';
-import { EvidenceBadge } from '@/components/evidence/EvidenceBadge';
-import { useT } from '@/i18n';
-import { QuoteComparisonPanel } from './workflow/QuoteComparisonPanel';
-import { FinanceReadinessPanel } from './workflow/FinanceReadinessPanel';
-import { LoanWorkflowPanel } from './workflow/LoanWorkflowPanel';
-import { FundingSourcesPanel } from './workflow/FundingSourcesPanel';
+import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/Card';
+import { SelectInput } from '@/components/ui/Field';
+import { Tabs } from '@/components/ui/Tabs';
+import { useAsync } from '@/hooks/useAsync';
+import { useP02Project } from '@/hooks/useP02Project';
+import { useP02ScenarioDraft } from '@/hooks/useP02ScenarioDraft';
+import { useFormat, useT } from '@/i18n';
+import { services } from '@/services';
+import { useAssessment } from '@/stores/assessment';
+import { useProjects } from '@/stores/projects';
+import { useSession } from '@/stores/session';
+import { clearScenarioDraft, saveScenarioDraft } from '@/stores/p02Drafts';
+import { PolicyImpactNotice } from '@/features/policy/PolicyImpactNotice';
+import { FinanceDataTable } from './FinanceDataTable';
+import { FinanceForecast } from './FinanceForecast';
+import { FinanceInputsPanel } from './FinanceInputsPanel';
+import { FinancingExecutionSection } from './workflow/FinancingExecutionSection';
 
-type FinanceTab = 'quotes' | 'readiness' | 'loan' | 'sources' | 'modelling';
+type FinanceTab = 'overview' | 'comparison' | 'data' | 'sensitivity';
 
-const SCENARIO_OPTIONS = [
-  { id: 'P-LOAN', label: 'P-LOAN · 200 kWp Solar Loan' },
-  { id: 'P-PPA', label: 'P-PPA · 200 kWp Zero-Upfront PPA' },
-  { id: 'P-LOAN-150', label: 'P-LOAN-150 · 150 kWp Staged Loan' },
-  { id: 'P-CASH', label: 'P-CASH · 200 kWp Cash Purchase' },
-];
-
-const fmtRm = (v: number | null | undefined) =>
-  v == null ? 'N/A' : `RM ${Math.round(v).toLocaleString('en-MY')}`;
-
-export default function FinanceHubPage() {
+export default function FinanceHubPage({ showHeader = true }: { showHeader?: boolean }) {
   const t = useT();
+  const f = useFormat();
   const role = useSession((s) => s.role);
-  const { projectId: paramProjectId } = useParams();
-  const outletProject = useOutletContext<ProjectSummary | null>();
-  const { projects } = useProjectList();
-  const activeProjectId = useProjects((s) => s.activeProjectId);
-  const scenarioSelections = useProjects((s) => s.scenarioSelections);
   const selectScenario = useProjects((s) => s.selectScenario);
+  const { project, scenarioId, projects, status: projectStatus, error: projectError, reload: reloadProjects, setActive } = useP02Project();
+  const assessmentDraft = useAssessment((s) => (project ? s.drafts[project.id] : undefined));
+  const draft = useP02ScenarioDraft(project?.id ?? '', scenarioId, assessmentDraft);
 
-  const projectId = paramProjectId ?? outletProject?.id ?? activeProjectId ?? 'PROJ-A';
-  const projectSummary = useMemo(
-    () => outletProject ?? projects.find((p) => p.id === projectId) ?? null,
-    [outletProject, projects, projectId],
+  const [tab, setTab] = useState<FinanceTab>('overview');
+  const [objective, setObjective] = useState<RankingObjective>('LIFECYCLE_VALUE');
+  const [retryCount, setRetryCount] = useState(0);
+
+  const bundle = draft.evaluation.response?.evaluation;
+  const pathways = useAsync(
+    () =>
+      services.enumeratePathways(
+        project?.id ?? '',
+        objective,
+        draft.scenarioInput ? { scenarioId, input: draft.scenarioInput } : undefined,
+      ),
+    [project?.id, scenarioId, objective, draft.request?.inputHash, retryCount],
+    role !== 'REGIONAL' && Boolean(project?.id && scenarioId),
   );
-  const scenarioId = scenarioSelections[projectId] || projectSummary?.selectedScenarioId || 'P-LOAN';
 
-  const [tab, setTab] = useState<FinanceTab>('quotes');
-  const [fundingSources, setFundingSources] = useState<FundingSourceRecord[]>([]);
-  const [uploadedQuotes, setUploadedQuotes] = useState<Quote[]>([]);
+  function patchFinance(mutator: (next: FinanceInput) => void) {
+    if (!project || !draft.scenarioInput) return;
+    const next = structuredClone(draft.scenarioInput);
+    mutator(next.financeInput);
+    next.policyInput.acCapacityKw = next.financeInput.energy.generation.capacityKwp;
+    saveScenarioDraft(project.id, scenarioId, next);
+  }
 
-  // P04 stores
-  const slice = useP04Adoption((s) => s.byProject[projectId]);
-  const loadingAdoption = useP04Adoption((s) => s.loading);
-  const loadProjectAdoption = useP04Adoption((s) => s.loadProjectAdoption);
-  const updateQuote = useP04Adoption((s) => s.updateQuote);
-  const confirmQuoteForDraft = useP04Adoption((s) => s.confirmQuoteForDraft);
-  const runQuoteBSensitivity = useP04Adoption((s) => s.runQuoteBSensitivity);
-  const updateFinanceDocument = useP04Adoption((s) => s.updateFinanceDocument);
-  const transitionLoan = useP04Adoption((s) => s.transitionLoan);
-  const recordDisbursement = useP04Adoption((s) => s.recordDisbursement);
+  function resetDraft() {
+    if (!project) return;
+    clearScenarioDraft(project.id, scenarioId);
+  }
 
-  const grants = useP04Sharing((s) => s.grants);
-  const createShareGrant = useP04Sharing((s) => s.createShareGrant);
-  const revokeShareGrant = useP04Sharing((s) => s.revokeShareGrant);
-
-  // P02 shared evaluation & drafts
-  const draftRecord = useP02Drafts((s) => s.records[`${projectId}::${scenarioId}`]);
-  const evalRecords = useP02Evaluation((s) => s.records);
-
-  const evalKey = useMemo(() => {
-    if (draftRecord) {
-      return scenarioEvaluationKey({
-        projectId,
-        scenarioId,
-        revision: draftRecord.revision,
-        inputHash: hashScenarioInputs(draftRecord.input),
-      });
-    }
-    return scenarioEvaluationKey({
-      projectId,
-      scenarioId,
-      revision: 1,
-      inputHash: GOLDEN_INPUT_HASH,
-    });
-  }, [projectId, scenarioId, draftRecord]);
-
-  const evalState = evalRecords[evalKey];
-  const evaluation = evalState?.response?.evaluation;
-  const result = evalState?.response?.result;
-
-  // Load P4 adoption slice and funding sources
-  useEffect(() => {
-    if (role === 'REGIONAL') return;
-    void loadProjectAdoption(projectId);
-    let cancelled = false;
-    services
-      .listFundingSources()
-      .then((list) => {
-        if (!cancelled) setFundingSources(list);
-      })
-      .catch(() => {
-        if (!cancelled) setFundingSources([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [projectId, role, loadProjectAdoption]);
-
-  // Evaluate active scenario via P02 shared evaluation
-  useEffect(() => {
-    if (role === 'REGIONAL') return;
-    const ac = new AbortController();
-    const draft = readScenarioDraft(projectId, scenarioId);
-    if (draft) {
-      void evaluateSharedScenario(
-        {
-          projectId,
-          scenarioId,
-          revision: draft.revision,
-          inputHash: hashScenarioInputs(draft.input),
-          scenarioInput: draft.input,
-        },
-        ac.signal,
-      );
-    } else {
-      void evaluateSharedScenario(
-        {
-          projectId,
-          scenarioId,
-          revision: 1,
-          inputHash: GOLDEN_INPUT_HASH,
-        },
-        ac.signal,
-      );
-    }
-    return () => ac.abort();
-  }, [projectId, scenarioId, draftRecord?.revision, role]);
-
-  // Role guard (FR-096): REGIONAL cannot view individual factory financial records
-  if (role === 'REGIONAL') {
-    return (
-      <Page title={t('nav.finance')}>
+  const content = (() => {
+    if (role === 'REGIONAL') {
+      return (
         <UnauthorisedState
           action={
             <ButtonLink to="/app/reports" variant="primary" size="sm">
@@ -171,300 +74,277 @@ export default function FinanceHubPage() {
             </ButtonLink>
           }
         />
-      </Page>
-    );
-  }
-
-  const allQuotes = useMemo(() => {
-    const base = slice?.quotes ?? [];
-    return [...base, ...uploadedQuotes];
-  }, [slice?.quotes, uploadedQuotes]);
-
-  const handleUpdateQuote = (quoteId: string, patch: Partial<Quote>) => {
-    if (uploadedQuotes.some((q) => q.id === quoteId)) {
-      setUploadedQuotes((prev) => prev.map((q) => (q.id === quoteId ? { ...q, ...patch } : q)));
-    } else {
-      updateQuote(projectId, quoteId, patch);
+      );
     }
-  };
-
-  const handleConfirmQuoteForDraft = async (quote: Quote) => {
-    confirmQuoteForDraft(projectId, scenarioId, quote.id, role);
-    const baseDraft =
-      readScenarioDraft(projectId, scenarioId)?.input ??
-      (await services.getScenarioDraft(projectId, scenarioId));
-    if (baseDraft && quote.capexRm != null) {
-      const nextInput = structuredClone(baseDraft);
-      nextInput.financeInput.systemCapexRm = quote.capexRm;
-      if (quote.capacityKwp > 0) {
-        nextInput.financeInput.assumptions.capexRmPerKwp = Math.round(quote.capexRm / quote.capacityKwp);
-        if (quote.annualOmAfterIncludedRm != null && quote.capexRm > 0) {
-          nextInput.financeInput.assumptions.annualOmFraction =
-            quote.annualOmAfterIncludedRm / quote.capexRm;
-        }
-      }
-      const saved = saveScenarioDraft(projectId, scenarioId, nextInput);
-      await evaluateSharedScenario({
-        projectId,
-        scenarioId,
-        revision: saved.revision,
-        inputHash: hashScenarioInputs(saved.input),
-        scenarioInput: saved.input,
-      });
-    }
-  };
-
-  // Distinct financial metrics (never vague "Savings")
-  const year1 = evaluation?.finance.timeline[0];
-  const avoidedBillRm = year1?.avoidedRm ?? null;
-  const omRm = year1?.omRm ?? 0;
-  const ppaRm = year1?.ppaPaymentRm ?? 0;
-  const netOperatingBenefitRm =
-    avoidedBillRm != null ? avoidedBillRm - (omRm ?? 0) - (ppaRm ?? 0) : null;
-  const annualEquityCashflowRm =
-    evaluation?.finance.yearOneNetBenefitRm ?? result?.annualNetRm.value ?? null;
-  const deployableCapitalRm = evaluation?.finance.deployableCapitalRm ?? null;
-  const fundingGapRm = evaluation?.finance.fundingGapRm ?? null;
-  const targetCapacityKwp = result?.capacityKwp.value ?? 200;
-
-  return (
-    <Page title={t('nav.finance')}>
-      <div data-tour="finance-areas" className="space-y-5">
-        <ProjectContextHeader
-          projectId={projectId}
-          projectName={projectSummary?.name ?? `Factory ${projectId}`}
-          scenarioId={scenarioId}
-          scenarioRevision={draftRecord?.revision ?? result?.revision ?? 1}
-          scenarioStatus={projectId === 'PROJ-C' ? 'INSTALLED_SIMULATED' : 'DRAFT'}
-          availableScenarios={SCENARIO_OPTIONS}
-          onSelectScenario={(nextId) => selectScenario(projectId, nextId)}
-          role={role}
-          hasUnsavedDraft={Boolean(draftRecord)}
-          staleNotice={slice?.staleNotice ?? (evalState?.stale ? 'Upstream assessment or policy version changed — re-evaluate draft before committing.' : null)}
+    if (projectStatus === 'loading' || projectStatus === 'idle') return <LoadingBlock rows={5} />;
+    if (projectError) return <ErrorState error={projectError} onRetry={reloadProjects} />;
+    if (!project) {
+      return (
+        <EmptyState
+          title="No project selected"
+          body="Select or create a project from the Factory Map to model capital, loans, PPA, and lifecycle cashflow."
+          action={<ButtonLink to="/app/explore" variant="primary">{t('nav.factoryMap')}</ButtonLink>}
         />
+      );
+    }
 
-        {/* Top Scenario & Liquidity Summary Bar (P02 evaluateSharedScenario) */}
-        <section
-          aria-label="Scenario and liquidity summary"
-          className="rounded-2xl border border-border bg-surface p-4 space-y-3"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Wallet size={16} className="text-accent-strong" />
-              <h2 className="text-sm font-semibold text-ink">
-                Scenario Economics &amp; Liquidity Summary ({scenarioId})
-              </h2>
-              {result && (
-                <Badge tone={result.screening === 'ELIGIBLE' ? 'success' : result.screening === 'CONDITIONAL' ? 'warning' : 'danger'}>
-                  {result.screening}
-                </Badge>
-              )}
-              <EvidenceBadge
-                evidence={{
-                  quality: 'ESTIMATED',
-                  origin: 'MODEL',
-                  sourceLabel: `P02 shared evaluation (${evaluation?.calculationVersion ?? 'p02-1.0.0'})`,
-                  date: result?.evaluatedAt?.slice(0, 10) ?? '2026-12-05',
-                  limitations: ['Indicative model output; distinguishes bill avoidance from net operating benefit and equity cashflow.'],
-                }}
+    const fin = bundle?.finance;
+
+    return (
+      <div data-tour="finance-areas" className="space-y-5">
+        {showHeader && (
+          <PageHeader
+            meta={
+              <>
+                <Badge tone="sim">DEMO · Illustrative economics</Badge>
+                <Badge tone="neutral">{project.name}</Badge>
+                {bundle && <Badge tone="info">Revision #{bundle.revision}</Badge>}
+              </>
+            }
+            title={t('nav.finance')}
+            subtitle="Working-capital guardrails, loan/PPA/cash comparison, 25-year cashflow projection, and financing execution."
+            actions={
+              projects.length > 1 ? (
+                <SelectInput
+                  label=""
+                  aria-label="Active project"
+                  value={project.id}
+                  onChange={(e) => setActive(e.target.value)}
+                  options={projects.map((p) => ({ value: p.id, label: p.name }))}
+                />
+              ) : undefined
+            }
+          />
+        )}
+
+        <PolicyImpactNotice updates={draft.policyUpdates} stale={draft.evaluation.stale} onApply={draft.applyPolicyUpdates} />
+
+        {draft.evaluation.status === 'error' && draft.evaluation.error && (
+          <ErrorState error={draft.evaluation.error} onRetry={() => setRetryCount((n) => n + 1)} />
+        )}
+
+        {draft.evaluation.status === 'loading' && !bundle && <LoadingBlock rows={4} />}
+
+        {bundle && fin && (
+          <>
+            {/* Six key investment outcomes */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+              <MetricBox label="System CAPEX" value={f.rm(fin.systemCapexRm, 0)} sub={fin.financingModel} />
+              <MetricBox
+                label="Deployable capital"
+                value={f.rm(fin.deployableCapitalRm, 0)}
+                sub={fin.fundingGapRm && fin.fundingGapRm > 0 ? `Gap: ${f.rm(fin.fundingGapRm, 0)}` : 'Within capital reserve'}
+                tone={fin.fundingGapRm && fin.fundingGapRm > 0 ? 'danger' : 'success'}
+              />
+              <MetricBox label="Upfront equity" value={fin.upfrontRm === null ? 'Unknown' : f.rm(fin.upfrontRm, 0)} sub={`Monthly debt: ${f.rm(fin.monthlyDebtRm, 0)}`} />
+              <MetricBox label="Year 1 net benefit" value={f.rm(fin.yearOneNetBenefitRm, 0)} sub="After O&M & debt/PPA" />
+              <MetricBox label="Project NPV" value={f.rm(fin.npvRm, 0)} sub={`${bundle.scenarioInput.financeInput.assumptions.horizonYears}-year horizon`} />
+              <MetricBox
+                label="Simple payback"
+                value={fin.paybackYears !== null ? `${f.number(fin.paybackYears, 1)} yrs` : 'N/A'}
+                sub={fin.paybackNotAvailableReason ?? (fin.irrPercent !== null ? `IRR ${f.pct(fin.irrPercent, 1)}` : fin.irrNotAvailableReason ?? '')}
               />
             </div>
-            <div className="flex items-center gap-2">
-              <ButtonLink to="/app/adoption" size="sm" variant="secondary" icon={<ArrowUpRight size={13} />}>
-                Adoption roadmap
-              </ButtonLink>
-              <ButtonLink to="/app/studio" size="sm" variant="ghost" icon={<Calculator size={13} />}>
-                Open Energy Studio
-              </ButtonLink>
-            </div>
-          </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="rounded-xl border border-border bg-surface-sunken/60 p-3">
-              <div className="text-[11px] font-medium text-muted">Avoided electricity bill (Yr 1)</div>
-              <div className="mt-1 text-base font-semibold text-ink">{fmtRm(avoidedBillRm)}/yr</div>
-              <div className="mt-0.5 text-[11px] text-subtle">Gross grid bill reduction before O&amp;M &amp; debt</div>
-            </div>
+            <Tabs
+              value={tab}
+              onChange={setTab}
+              label="Finance Hub sections"
+              tabs={[
+                { value: 'overview', label: 'Simulator & Forecast' },
+                { value: 'comparison', label: t('p02.comparison'), count: pathways.data?.recommendations.length },
+                { value: 'data', label: 'Year 0–25 Data' },
+                { value: 'sensitivity', label: t('p02.sensitivity'), count: bundle.sensitivities.length },
+              ]}
+            />
 
-            <div className="rounded-xl border border-border bg-surface-sunken/60 p-3">
-              <div className="text-[11px] font-medium text-muted">Net operating benefit (Yr 1)</div>
-              <div className="mt-1 text-base font-semibold text-ink">{fmtRm(netOperatingBenefitRm)}/yr</div>
-              <div className="mt-0.5 text-[11px] text-subtle">Avoided bill less O&amp;M &amp; PPA payments</div>
-            </div>
-
-            <div className="rounded-xl border border-border bg-surface-sunken/60 p-3">
-              <div className="text-[11px] font-medium text-muted">Annual equity cashflow (Yr 1)</div>
-              <div className="mt-1 text-base font-semibold text-accent-strong">{fmtRm(annualEquityCashflowRm)}/yr</div>
-              <div className="mt-0.5 text-[11px] text-subtle">Net operating benefit after debt service</div>
-            </div>
-
-            <div className="rounded-xl border border-border bg-surface-sunken/60 p-3">
-              <div className="text-[11px] font-medium text-muted">Upfront equity &amp; NPV</div>
-              <div className="mt-1 text-base font-semibold text-ink">{fmtRm(result?.upfrontRm.value)}</div>
-              <div className="mt-0.5 text-[11px] text-subtle">NPV: {fmtRm(result?.npvRm.value)}</div>
-            </div>
-
-            <div className="rounded-xl border border-border bg-surface-sunken/60 p-3">
-              <div className="text-[11px] font-medium text-muted">Deployable capital &amp; gap</div>
-              <div className="mt-1 text-base font-semibold text-ink">{fmtRm(deployableCapitalRm)}</div>
-              <div className="mt-0.5 text-[11px] text-subtle">
-                {fundingGapRm != null && fundingGapRm > 0
-                  ? `Funding gap: ${fmtRm(fundingGapRm)}`
-                  : 'Operating reserve preserved'}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* P4 Execution Tabs + Labelled P02 Modelling Slot */}
-        <Tabs<FinanceTab>
-          label="Finance Hub sections"
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { value: 'quotes', label: 'Quote Comparison', count: allQuotes.length },
-            {
-              value: 'readiness',
-              label: 'Readiness & Bank Pack',
-              count: slice?.financeApplication?.documents.filter((d) => d.state === 'MISSING').length,
-            },
-            { value: 'loan', label: 'Loan Workflow' },
-            { value: 'sources', label: 'Funding Sources', count: fundingSources.length },
-            { value: 'modelling', label: 'P02 Modelling Slot' },
-          ]}
-        />
-
-        {loadingAdoption && !slice?.loaded ? (
-          <LoadingBlock rows={4} label="Loading Finance Hub workflow data" />
-        ) : (
-          <div>
-            {tab === 'quotes' && (
-              allQuotes.length > 0 ? (
-                <QuoteComparisonPanel
-                  projectId={projectId}
-                  scenarioId={scenarioId}
-                  targetCapacityKwp={targetCapacityKwp}
-                  quotes={allQuotes}
-                  selectedQuoteId={slice?.selectedQuoteId ?? null}
-                  quoteBSensitivity={slice?.quoteBSensitivity ?? null}
-                  role={role}
-                  onUpdateQuote={handleUpdateQuote}
-                  onAddMockQuote={(q) => setUploadedQuotes((prev) => [...prev, q])}
-                  onRunQuoteBSensitivity={() => runQuoteBSensitivity(projectId)}
-                  onConfirmQuoteForDraft={handleConfirmQuoteForDraft}
-                />
-              ) : (
-                <EmptyState
-                  title="No supplier quotes loaded for this project"
-                  body="Switch to PROJ-A to inspect normalised demo quotes (QUOTE-A, QUOTE-B, QUOTE-C) or upload a mock quotation."
-                />
-              )
-            )}
-
-            {tab === 'readiness' && (
-              slice?.financeApplication ? (
-                <FinanceReadinessPanel
-                  projectId={projectId}
-                  application={slice.financeApplication}
-                  role={role}
-                  grants={grants}
-                  onUpdateDocument={(docId, patch) => updateFinanceDocument(projectId, docId, patch)}
-                  onCreateBankShare={(payload) =>
-                    createShareGrant({
-                      projectId,
-                      scenarioId,
-                      scenarioRevision: draftRecord?.revision ?? 1,
-                      templateId: 'FINANCE',
-                      recipientRole: payload.recipientRole,
-                      recipientLabel: payload.recipientLabel,
-                      purpose: payload.purpose,
-                      includedFields: payload.includedFields,
-                      excludedFields: payload.excludedFields,
-                      expiresInDays: payload.expiresInDays,
-                      grantedByRole: role,
-                      staticExportDisclaimerAccepted: payload.staticExportDisclaimerAccepted,
-                    })
-                  }
-                  onRevokeGrant={(grantId) => revokeShareGrant(grantId, role)}
-                />
-              ) : (
-                <EmptyState
-                  title="No financing application active for this project"
-                  body="Select PROJ-A to track the 7-item FIN-A readiness checklist and consent-gated Bank Pack."
-                />
-              )
-            )}
-
-            {tab === 'loan' && (
-              slice?.financeApplication ? (
-                <LoanWorkflowPanel
-                  application={slice.financeApplication}
-                  role={role}
-                  calculationVersion={evaluation?.calculationVersion ?? 'p02-1.0.0'}
-                  policyVersionIds={evaluation?.scenarioInput.policyVersionIds ?? ['POL-ATAP-2026-01']}
-                  onTransitionLoan={(target, opts) => transitionLoan(projectId, target, opts)}
-                  onRecordDisbursement={(actor) => recordDisbursement(projectId, actor)}
-                  onExploreAlternativeScenario={(altScenarioId) => {
-                    selectScenario(projectId, altScenarioId);
-                  }}
-                />
-              ) : (
-                <EmptyState
-                  title="No loan workflow active for this project"
-                  body="Switch to PROJ-A to step through the 12-state financing workflow and decline recovery paths."
-                />
-              )
-            )}
-
-            {tab === 'sources' && <FundingSourcesPanel sources={fundingSources} />}
-
-            {tab === 'modelling' && (
-              <div
-                data-slot="p02-finance-modelling"
-                className="rounded-2xl border border-dashed border-border-strong bg-surface-sunken/50 p-6 space-y-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck size={16} className="text-accent-strong" />
-                    <h3 className="text-sm font-semibold text-ink">
-                      P02 Financial Modelling &amp; Sensitivity Slot
-                    </h3>
-                    <Badge tone="info">P02 Integration Surface</Badge>
-                  </div>
-                  <Link
-                    to="/app/studio"
-                    className="text-xs font-medium text-accent-strong underline"
-                  >
-                    Adjust assumptions in Energy Studio →
-                  </Link>
+            {tab === 'overview' && (
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                <div className="lg:col-span-5">
+                  <FinanceInputsPanel
+                    input={bundle.scenarioInput.financeInput}
+                    edited={draft.edited}
+                    onPatch={patchFinance}
+                    onReset={resetDraft}
+                  />
                 </div>
-                <p className="text-xs text-muted">
-                  This labelled slot hosts P02’s interactive financial simulator, pathway comparison, and weather/resource sensitivity panels. Current active evaluation: <strong>{scenarioId}</strong> (rev {draftRecord?.revision ?? 1}) · Payback:{' '}
-                  <strong>{result?.paybackYears.value != null ? `${result.paybackYears.value.toFixed(1)} yrs` : 'N/A'}</strong> · IRR:{' '}
-                  <strong>{result?.irRPercent.value != null ? `${result.irRPercent.value.toFixed(1)}%` : 'N/A'}</strong>.
-                </p>
-                {evaluation?.sensitivities && evaluation.sensitivities.length > 0 && (
-                  <div className="grid gap-3 pt-2 sm:grid-cols-3">
-                    {evaluation.sensitivities.map((s) => (
-                      <div key={s.label} className="rounded-xl border border-border bg-surface p-3 text-xs">
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-ink">{s.label}</span>
-                          <Badge tone="neutral">{Math.round(s.weatherFactor * 100)}% yield</Badge>
-                        </div>
-                        <div className="mt-2 space-y-1 text-muted">
-                          <div>Annual equity cashflow: <strong className="text-ink">{fmtRm(s.result.yearOneNetBenefitRm)}/yr</strong></div>
-                          <div>NPV: <strong className="text-ink">{fmtRm(s.result.npvRm)}</strong></div>
-                          <div>Payback: <strong className="text-ink">{s.result.paybackYears != null ? `${s.result.paybackYears.toFixed(1)} yrs` : 'N/A'}</strong></div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <div className="space-y-4 lg:col-span-7">
+                  <FinanceForecast finance={fin} assumptions={bundle.scenarioInput.financeInput.assumptions} />
+                  <SimulationBanner kind="demo">
+                    Financing comparisons and indicative loan figures are deterministic prototype calculations. External lender approval and bank disbursement are tracked separately in Financing Readiness.
+                  </SimulationBanner>
+                </div>
               </div>
             )}
-          </div>
+
+            {tab === 'comparison' && (
+              <Card>
+                <CardHeader
+                  title={t('p02.comparison')}
+                  subtitle="Live ranking across feasible pathways respecting working-capital guardrails and policy constraints"
+                  action={
+                    <SelectInput
+                      label=""
+                      aria-label="Ranking objective"
+                      value={objective}
+                      onChange={(e) => setObjective(e.target.value as RankingObjective)}
+                      options={[
+                        { value: 'LIFECYCLE_VALUE', label: 'Best overall lifecycle value' },
+                        { value: 'LOW_UPFRONT', label: 'Lowest upfront capital' },
+                        { value: 'TARGET', label: 'Highest RE target share' },
+                        { value: 'LOW_RISK', label: 'Lowest risk' },
+                      ]}
+                    />
+                  }
+                />
+                <CardBody className="space-y-4">
+                  {pathways.status === 'loading' && <LoadingBlock rows={3} />}
+                  {pathways.status === 'error' && <ErrorState error={pathways.error} onRetry={pathways.reload} />}
+                  {pathways.status === 'success' && (
+                    <>
+                      <div className="overflow-x-auto">
+                        <table className="w-full border-collapse text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-border text-muted">
+                              <th className="py-2 pr-3 font-semibold">Pathway</th>
+                              <th className="px-3 py-2 font-semibold">Status</th>
+                              <th className="px-3 py-2 text-right font-semibold">Upfront</th>
+                              <th className="px-3 py-2 text-right font-semibold">Year 1 net</th>
+                              <th className="px-3 py-2 text-right font-semibold">NPV</th>
+                              <th className="px-3 py-2 text-right font-semibold">RE share</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-border">
+                            {pathways.data.baseline && (
+                              <tr className="bg-surface-sunken/50">
+                                <td className="py-2.5 pr-3 font-medium text-ink">Baseline: {pathways.data.baseline.label}</td>
+                                <td className="px-3 py-2.5"><Badge tone="neutral">BASELINE</Badge></td>
+                                <td className="px-3 py-2.5 text-right font-mono">{f.rm(pathways.data.baseline.upfrontRm, 0)}</td>
+                                <td className="px-3 py-2.5 text-right font-mono">{f.rm(pathways.data.baseline.yearOneNetBenefitRm, 0)}</td>
+                                <td className="px-3 py-2.5 text-right font-mono">{f.rm(pathways.data.baseline.npvRm, 0)}</td>
+                                <td className="px-3 py-2.5 text-right font-mono">{f.pct(pathways.data.baseline.targetClaimPct, 1)}</td>
+                              </tr>
+                            )}
+                            {pathways.data.recommendations.map((rec) => (
+                              <tr key={rec.scenarioId}>
+                                <td className="py-2.5 pr-3">
+                                  <p className="font-semibold text-ink">#{rec.rank} {rec.label}</p>
+                                  <p className="text-[11px] text-muted">{rec.reason}</p>
+                                </td>
+                                <td className="px-3 py-2.5">
+                                  <Badge tone={rec.readyToCommit ? 'success' : 'warning'}>{rec.screening}</Badge>
+                                </td>
+                                <td className="px-3 py-2.5 text-right font-mono">{f.rm(rec.upfrontRm, 0)}</td>
+                                <td className="px-3 py-2.5 text-right font-mono">{f.rm(rec.yearOneNetBenefitRm, 0)}</td>
+                                <td className="px-3 py-2.5 text-right font-mono">{f.rm(rec.npvRm, 0)}</td>
+                                <td className="px-3 py-2.5 text-right font-mono">{f.pct(rec.targetClaimPct, 1)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {pathways.data.otherOptions.length > 0 && (
+                        <div className="border-t border-border pt-3">
+                          <h3 className="mb-2 text-xs font-semibold text-ink">Other assessed / excluded pathways</h3>
+                          <div className="space-y-1.5 text-xs">
+                            {pathways.data.otherOptions.map((opt) => (
+                              <div key={opt.scenarioId} className="flex flex-wrap items-center justify-between gap-2 rounded border border-border px-3 py-2">
+                                <span className="font-medium text-ink">{opt.label}</span>
+                                <span className="text-muted">{opt.explanation}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </CardBody>
+              </Card>
+            )}
+
+            {tab === 'data' && (
+              <Card>
+                <CardHeader title="Year 0–25 Financial & Energy Records" subtitle="Traceable projection matching the active scenario revision" />
+                <CardBody>
+                  <FinanceDataTable projectId={project.id} scenarioId={scenarioId} revision={bundle.revision} finance={fin} />
+                </CardBody>
+              </Card>
+            )}
+
+            {tab === 'sensitivity' && (
+              <Card>
+                <CardHeader title={t('p02.sensitivity')} subtitle="Stress tests across irradiation, demand shifts, tariff changes, and CAPEX overruns" />
+                <CardBody>
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-border text-muted">
+                          <th className="py-2 pr-3 font-semibold">Case</th>
+                          <th className="px-3 py-2 text-right font-semibold">Year 1 net</th>
+                          <th className="px-3 py-2 text-right font-semibold">NPV</th>
+                          <th className="px-3 py-2 text-right font-semibold">Payback</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {bundle.sensitivities.map((s) => (
+                          <tr key={s.label}>
+                            <td className="py-2.5 pr-3">
+                              <p className="font-semibold text-ink">{s.label} (weather factor {s.weatherFactor}×)</p>
+                              <p className="text-[11px] text-muted">{s.explanation}</p>
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono">{f.rm(s.result.yearOneNetBenefitRm, 0)}</td>
+                            <td className="px-3 py-2.5 text-right font-mono">{f.rm(s.result.npvRm, 0)}</td>
+                            <td className="px-3 py-2.5 text-right font-mono">
+                              {s.result.paybackYears !== null ? `${f.number(s.result.paybackYears, 1)} yrs` : 'N/A'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardBody>
+              </Card>
+            )}
+          </>
         )}
+
+        {/* Package 04 Financing Readiness, Quotations & Loan Execution */}
+        <div data-p04-slot="funding-readiness">
+          <FinancingExecutionSection
+            projectId={project.id}
+            scenarioId={scenarioId}
+            scenarioRevision={bundle?.revision ?? 1}
+            targetCapacityKwp={bundle?.result.capacityKwp.value ?? 200}
+            onSelectScenario={(nextId) => selectScenario(project.id, nextId)}
+          />
+        </div>
       </div>
-    </Page>
+    );
+  })();
+
+  return showHeader ? <Page title={t('nav.finance')}>{content}</Page> : content;
+}
+
+function MetricBox({
+  label,
+  value,
+  sub,
+  tone = 'neutral',
+}: {
+  label: string;
+  value: string;
+  sub: string;
+  tone?: 'neutral' | 'success' | 'danger';
+}) {
+  const border = tone === 'danger' ? 'border-[#f8c4c4] bg-danger-soft/40' : tone === 'success' ? 'border-[#bbf0cc] bg-success-soft/30' : 'border-border bg-surface';
+  return (
+    <div className={`rounded-lg border p-3.5 shadow-[var(--shadow-card)] ${border}`}>
+      <p className="text-[11.5px] font-medium text-muted">{label}</p>
+      <p className="mt-1 font-mono text-lg font-bold text-ink">{value}</p>
+      <p className="mt-0.5 truncate text-[11px] text-muted" title={sub}>
+        {sub}
+      </p>
+    </div>
   );
 }

@@ -24,19 +24,31 @@ const PAGES: Record<string, LazyExoticComponent<ComponentType>> = {
 
 const DiagnosisReviewPage = lazy(() => import('@/features/monitor/DiagnosisReviewPage'));
 const SharedProposalPage = lazy(() => import('@/features/shared/SharedProposalPage'));
+const PolicyAdminListPage = lazy(() =>
+  import('@/features/policy-admin/PolicyAdminPage').then((m) => ({ default: m.PolicyAdminListPage })),
+);
+const PolicyAdminDetailPage = lazy(() =>
+  import('@/features/policy-admin/PolicyAdminPage').then((m) => ({ default: m.PolicyAdminDetailPage })),
+);
 
 /** Every navigation entry must have a page; fail loudly during development. */
 for (const item of NAV_ITEMS) {
   if (!PAGES[item.key]) throw new Error(`No page registered for nav item "${item.key}"`);
 }
 
-const FinanceHubPage = PAGES.finance;
-const AdoptionPage = PAGES.adoption;
-const EnergyMonitorPage = PAGES.monitor;
-const ReportsPage = PAGES.reports;
-
 export const routes: RouteObject[] = [
   { path: '/', element: <Navigate to={HOME_PATH} replace /> },
+  // Isolated bare layout for external stakeholders: no sidebar, Copilot, or Reset Demo.
+  {
+    path: '/shared/:shareId',
+    element: (
+      <div className="min-h-full bg-canvas">
+        <Suspense fallback={null}>
+          <SharedProposalPage />
+        </Suspense>
+      </div>
+    ),
+  },
   {
     element: <AppShell />,
     children: [
@@ -58,14 +70,16 @@ export const routes: RouteObject[] = [
         element: <ProjectContext />,
         children: [
           { path: 'studio', element: <div className="solar-workspace h-full"><Suspense fallback={null}><StudioSlot /></Suspense></div> },
-          { path: 'finance', element: <Suspense fallback={null}><FinanceHubPage /></Suspense> },
-          { path: 'adoption', element: <Suspense fallback={null}><AdoptionPage /></Suspense> },
-          { path: 'monitor', element: <Suspense fallback={null}><EnergyMonitorPage /></Suspense> },
+          { path: 'policy', element: <Suspense fallback={null}><PAGES.policy /></Suspense> },
+          { path: 'finance', element: <Suspense fallback={null}><PAGES.finance /></Suspense> },
+          { path: 'adoption', element: <Suspense fallback={null}><PAGES.adoption /></Suspense> },
+          { path: 'monitor', element: <Suspense fallback={null}><PAGES.monitor /></Suspense> },
           { path: 'monitor/review/:eventId', element: <Suspense fallback={null}><DiagnosisReviewPage /></Suspense> },
-          { path: 'reports', element: <Suspense fallback={null}><ReportsPage /></Suspense> },
+          { path: 'reports', element: <Suspense fallback={null}><PAGES.reports /></Suspense> },
         ],
       },
-      { path: '/shared/:shareId', element: <Suspense fallback={null}><SharedProposalPage /></Suspense> },
+      { path: '/admin/policies', element: <Suspense fallback={null}><PolicyAdminListPage /></Suspense> },
+      { path: '/admin/policies/:id', element: <Suspense fallback={null}><PolicyAdminDetailPage /></Suspense> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
