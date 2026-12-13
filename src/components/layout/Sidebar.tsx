@@ -6,14 +6,17 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
-import { HOME_PATH, NAV_GROUPS, NAV_ITEMS, activeNavItem, type NavGroupId, type NavItem } from '@/app/navigation';
+import { NAV_GROUPS, activeNavItem, homeForRole, navItemsForRole, type NavGroupId, type NavItem } from '@/app/navigation';
 import { useT } from '@/i18n';
+import { useSession } from '@/stores/session';
 import { BrandMark } from '../brand/BrandMark';
 import { cn } from '../ui/cn';
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const t = useT();
   const { pathname } = useLocation();
+  const role = useSession((s) => s.role);
+  const items = navItemsForRole(role);
   const active = activeNavItem(pathname);
   const [open, setOpen] = useState<Partial<Record<NavGroupId, boolean>>>({});
 
@@ -45,14 +48,14 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     );
   };
 
-  const groups = NAV_GROUPS.map((g) => ({ ...g, list: NAV_ITEMS.filter((i) => i.group === g.id) })).filter((g) => g.list.length);
+  const groups = NAV_GROUPS.map((g) => ({ ...g, list: items.filter((i) => i.group === g.id) })).filter((g) => g.list.length);
   const main = groups.filter((g) => g.id !== 'account');
   const account = groups.find((g) => g.id === 'account');
 
   return (
     <nav aria-label="Main" className="flex h-full flex-col">
       <div className="flex h-14 shrink-0 items-center border-b border-border px-4">
-        <Link to={HOME_PATH} onClick={onNavigate} aria-label={t('app.name')} className="rounded-lg">
+        <Link to={homeForRole(role)} onClick={onNavigate} aria-label={t('app.name')} className="rounded-lg">
           <BrandMark />
         </Link>
       </div>

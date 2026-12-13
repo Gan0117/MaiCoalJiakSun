@@ -10,6 +10,7 @@ import { LoadingBlock } from '@/components/feedback/States';
 import { RouteErrorBoundary } from '@/components/feedback/RouteErrorBoundary';
 import NotFoundPage from '@/features/not-found/NotFoundPage';
 import ProjectContext from '@/features/project/ProjectContext';
+import StartRedirect from './StartRedirect';
 import { HOME_PATH, NAV_ITEMS } from './navigation';
 
 const FactoryStudioRoute = lazy(() =>
@@ -32,6 +33,7 @@ const PAGES: Record<string, LazyExoticComponent<ComponentType>> = {
   regional: lazy(() => import('@/features/regional/RegionalOverviewPage')),
 };
 
+const DemoLauncherPage = lazy(() => import('@/features/landing/DemoLauncherPage'));
 const EvidenceReviewPage = lazy(() => import('@/features/assessment/EvidenceReviewPage'));
 const DiagnosisReviewPage = lazy(() => import('@/features/monitor/DiagnosisReviewPage'));
 const SharedProposalPage = lazy(() => import('@/features/shared/SharedProposalPage'));
@@ -54,7 +56,8 @@ const routeFallback = (
 );
 
 export const routes: RouteObject[] = [
-  { path: '/', element: <Navigate to={HOME_PATH} replace /> },
+  { path: '/', errorElement: <RouteErrorBoundary />, element: <StartRedirect /> },
+  { path: '/demo', errorElement: <RouteErrorBoundary />, element: <Suspense fallback={routeFallback}><DemoLauncherPage /></Suspense> },
   // Isolated bare layout for external stakeholders: no sidebar, Copilot, or Reset Demo.
   {
     path: '/shared/:shareId',
@@ -88,12 +91,14 @@ export const routes: RouteObject[] = [
         };
       }),
       { path: '/app/factories/:factoryId/studio', element: <div className="solar-workspace h-full"><Suspense fallback={routeFallback}><FactoryStudioRoute /></Suspense></div> },
+      { path: '/app/projects', element: <Navigate to={HOME_PATH} replace /> },
       { path: '/app/assessment/review', element: <Suspense fallback={routeFallback}><EvidenceReviewPage /></Suspense> },
       {
         path: '/app/projects/:projectId',
         element: <ProjectContext />,
         errorElement: <RouteErrorBoundary />,
         children: [
+          { path: 'assessment', element: <Suspense fallback={routeFallback}><PAGES.assessment /></Suspense> },
           { path: 'assessment/review', element: <Suspense fallback={routeFallback}><EvidenceReviewPage /></Suspense> },
           { path: 'studio', element: <div className="solar-workspace h-full"><Suspense fallback={routeFallback}><StudioSlot /></Suspense></div> },
           { path: 'policy', element: <Suspense fallback={routeFallback}><PAGES.policy /></Suspense> },

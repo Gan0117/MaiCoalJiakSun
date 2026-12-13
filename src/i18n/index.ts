@@ -38,12 +38,12 @@ const en = {
   'page.backHome': 'Open factory map',
   'a11y.skip': 'Skip to content',
 
-  // Ported from EnerPathAI (3D map + Energy Studio)
+  // Ported from MaiCoalJiakSun (3D map + Energy Studio)
   'p02.financialSimulator': 'Interactive financial simulator',
   'p02.resetInputs': 'Reset to scenario inputs',
   'p02.forecast': 'Lifecycle forecast',
-  'p02.comparison': 'Financing pathway comparison',
-  'p02.sensitivity': 'Weather/resource sensitivity',
+  'p02.comparison': 'Compare options',
+  'p02.sensitivity': 'Sensitivity',
   'p02.changes': 'Assumptions and changes',
   'p02.returns': 'Returns and financing details',
   'p02.capacity': 'PV capacity (kWp DC)',
@@ -61,7 +61,7 @@ const en = {
   'p02.blockers': 'Commitment blockers',
   'p02.energyResults': 'Energy and decision results',
   'p02.recalculate': 'Re-run assessment',
-  'p02.counterfactual': 'Counterfactual exploration',
+  'p02.counterfactual': 'What-if',
   'p02.resetExploration': 'Reset exploration',
   'app.tagline': 'From Land to Low Carbon',
   'demo.badge': 'DEMO',
@@ -124,7 +124,7 @@ const en = {
   'reset.title': 'Reset demo session?',
   'reset.body': 'This clears demo drafts, created projects, map selections and uploaded files in this browser. Canonical fixtures stay unchanged.',
   'unauth.title': 'Not available for this role',
-  'unauth.body': 'Switch demo role to view this page. Prototype role checks are UX only, not production security.',
+  'unauth.body': 'Your current role cannot open this page.',
 
   // Package 04: Copilot, TopBar role/reset, Finance, Adoption, Monitor, Reports
   'copilot.title': 'AI Copilot',
@@ -193,7 +193,7 @@ const ms: Partial<Dict> = {
   'page.backHome': 'Buka peta kilang',
   'a11y.skip': 'Langkau ke kandungan',
 
-  // Ported from EnerPathAI (3D map + Energy Studio)
+  // Ported from MaiCoalJiakSun (3D map + Energy Studio)
   'p02.financialSimulator': 'Simulator kewangan interaktif',
   'p02.resetInputs': 'Set semula kepada input senario',
   'p02.forecast': 'Unjuran kitar hayat',
@@ -282,7 +282,7 @@ const ms: Partial<Dict> = {
   'reset.title': 'Set semula sesi demo?',
   'reset.body': 'Ini mengosongkan draf demo, projek dicipta, pilihan peta dan fail dimuat naik dalam pelayar ini. Fixture kanonik kekal.',
   'unauth.title': 'Tidak tersedia untuk peranan ini',
-  'unauth.body': 'Tukar peranan demo untuk melihat halaman ini. Semakan peranan prototaip hanya UX, bukan keselamatan produksi.',
+  'unauth.body': 'Peranan semasa anda tidak boleh membuka halaman ini.',
 
   // Package 04: Copilot, TopBar role/reset, Finance, Adoption, Monitor, Reports
   'copilot.title': 'Kopilot AI',
