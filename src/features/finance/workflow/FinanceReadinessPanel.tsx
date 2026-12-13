@@ -5,6 +5,7 @@
  * - Attach mock evidence / toggle document status
  * - Consent-gated Bank Pack export via ConfirmShareDialog (sensitive raw docs excluded unless explicitly ticked)
  */
+import { humanize } from '@/lib/humanize';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, FileCheck2, FileWarning, Lock, Share2, Upload, XCircle } from 'lucide-react';
@@ -71,8 +72,8 @@ export function FinanceReadinessPanel({
 
   return (
     <div className="space-y-4">
-      <SimulationBanner kind="warning">
-        <strong>Non-universal bank checklist (FR-075):</strong> Lender documentation requirements vary by Malaysian bank, credit committee, and facility structure. This {totalCount}-item checklist is a configurable readiness aid — never universal bank eligibility or pre-approval.
+      <SimulationBanner kind="warning" title="Not a bank pre-approval">
+        A {totalCount}-item readiness aid. Each bank asks for different documents.
       </SimulationBanner>
 
       {/* Readiness summary bar */}
@@ -89,8 +90,8 @@ export function FinanceReadinessPanel({
           </div>
           <p className="text-xs text-muted">
             {missingCount > 0
-              ? `${missingCount} required item(s) still missing before the application can move to READY_FOR_SUBMISSION.`
-              : 'All required checklist items are recorded in demo. Review sensitive exclusions before creating a Bank Pack.'}
+              ? `${missingCount} required item(s) missing`
+              : 'All required items recorded'}
           </p>
         </div>
 
@@ -139,7 +140,7 @@ export function FinanceReadinessPanel({
                   </td>
                   <td className="px-3 py-2.5">
                     <Badge tone={isMissing ? 'danger' : doc.state === 'VERIFIED_DEMO' ? 'success' : 'info'}>
-                      {doc.state}
+                      {humanize(doc.state)}
                     </Badge>
                   </td>
                   <td className="px-3 py-2.5">
@@ -254,7 +255,7 @@ export function FinanceReadinessPanel({
                 <div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-medium text-ink">{g.recipientLabel}</span>
-                    <Badge tone={g.status === 'ACTIVE_DEMO' ? 'success' : 'danger'}>{g.status}</Badge>
+                    <Badge tone={g.status === 'ACTIVE_DEMO' ? 'success' : 'danger'}>{humanize(g.status)}</Badge>
                     <Link to={g.shareUrl} className="font-mono text-[11px] text-accent-strong underline">
                       {g.shareUrl}
                     </Link>

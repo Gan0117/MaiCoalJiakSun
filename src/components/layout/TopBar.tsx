@@ -2,13 +2,13 @@
  * Compact single-row header: navigation trigger, enterprise name, centred
  * breadcrumb (Factory map / Factory 03 · System design once a factory is
  * chosen), language switch, help menu (guided tour) and account menu
- * (demo role switch and demo reset), matching EnerPath AI.
+ * (demo role switch and demo reset), matching MaiCoalJiakSun.
  */
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown, CircleHelp, Compass, Menu as MenuIcon, RotateCcw } from 'lucide-react';
 import { BRAND } from '@/app/brand';
-import { HOME_PATH, activeNavItem } from '@/app/navigation';
+import { HOME_PATH, activeNavItem, homeForRole } from '@/app/navigation';
 import type { Role } from '@/contracts/domain';
 import { FACTORIES, factoryForProject } from '@/domain/enterprise/factories';
 import { userFactory } from '@/features/explore/data/userSites';
@@ -28,7 +28,7 @@ const LANGUAGES: { id: Lang; code: string; label: string }[] = [
 
 const iconBtn = 'grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-surface-sunken hover:text-ink';
 
-/** Date of the canonical demo data (asOf in src/fixtures/enerpath.v1.json). */
+/** Date of the canonical demo data (asOf in src/fixtures/maicoaljiaksun.v1.json). */
 const DATA_AS_OF = '2026-12-05';
 
 /** Initials shown on the account button, e.g. BO for Business Owner. */
@@ -75,14 +75,14 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
 
   return (
     <header className="relative z-40 flex h-9 shrink-0 items-center gap-2 border-b border-border bg-surface px-3">
-      <button type="button" className={iconBtn} onClick={onMenu} aria-label={t('nav.open')}>
+      <button type="button" className={`${iconBtn} lg:hidden`} onClick={onMenu} aria-label={t('nav.open')}>
         <MenuIcon size={18} />
       </button>
-      <span className="min-w-0 truncate text-[15px] font-medium text-ink">{BRAND.enterprise}</span>
+      <span className="min-w-0 truncate text-[15px] font-medium text-ink">{role === 'REGIONAL' ? 'IRDA · Iskandar Malaysia' : BRAND.enterprise}</span>
 
       <nav aria-label="Breadcrumb" className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-3 whitespace-nowrap text-[13px] text-ink md:flex">
-        <Link to={HOME_PATH} aria-current={atHome && !factory ? 'page' : undefined} className={crumbBtn}>
-          {t('nav.factoryMap')}
+        <Link to={homeForRole(role)} aria-current={atHome && !factory ? 'page' : undefined} className={crumbBtn}>
+          {role === 'REGIONAL' ? t('nav.regional') : t('nav.factoryMap')}
         </Link>
         {factory ? (
           <>
@@ -97,7 +97,7 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
               </Link>
             )}
           </>
-        ) : current && !atHome && (
+        ) : current && !atHome && current.path !== homeForRole(role) && (
           <>
             <span className="text-[#b0b0b0]" aria-hidden="true">/</span>
             <span aria-current="page">{t(current.labelKey)}</span>
@@ -178,6 +178,8 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
                     onSelect={() => {
                       setRole(r);
                       close();
+                      // Each role starts on its own home: IRDA never lands on enterprise pages.
+                      if ((r === 'REGIONAL') !== (role === 'REGIONAL')) navigate(homeForRole(r));
                     }}
                   >
                     {ROLE_LABELS[r]}
@@ -214,7 +216,7 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
               onClick={() => {
                 resetDemo();
                 setConfirmReset(false);
-                navigate(HOME_PATH);
+                navigate(homeForRole(role));
               }}
             >
               <RotateCcw size={15} aria-hidden="true" /> {t('top.resetDemo')}

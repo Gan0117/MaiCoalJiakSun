@@ -3,6 +3,7 @@
  * Versioned per-project alert thresholds (coverage %, weather-adjusted residual %,
  * consecutive periods, daily/interval %) + diagnosis snooze-with-reason controls.
  */
+import { humanize } from '@/lib/humanize';
 import { useState } from 'react';
 import { BellOff, CheckCircle2, History, SlidersHorizontal } from 'lucide-react';
 import { DEFAULT_MONITORING_SETTINGS } from '@/domain/monitoring/calculations';
@@ -66,7 +67,7 @@ export function AlertSettingsDialog({ open, onClose, projectId }: AlertSettingsD
       return;
     }
     if (!snoozeReason.trim()) {
-      setSnoozeError('Snoozing an alert requires a documented reason (FR-094).');
+      setSnoozeError('Snoozing an alert requires a documented reason.');
       return;
     }
     const ok = snoozeDiagnosisEvent(selectedDiagId, snoozeReason.trim(), snoozeUntil || undefined);
@@ -82,7 +83,7 @@ export function AlertSettingsDialog({ open, onClose, projectId }: AlertSettingsD
       onClose={onClose}
       size="lg"
       title="Monitoring Alert Thresholds & Snooze Controls"
-      description="Thresholds are versioned per project. Changes re-evaluate trigger states without mutating the immutable baseline SNAP-C-001."
+      description="Thresholds are versioned per project. Changes re-evaluate trigger states without changing the locked baseline."
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -199,7 +200,7 @@ export function AlertSettingsDialog({ open, onClose, projectId }: AlertSettingsD
               >
                 {diagnosisEvents.map((d) => (
                   <option key={d.id} value={d.id}>
-                    {d.id} ({d.periodLabel}) — {d.status}
+                    {d.id} ({d.periodLabel}) — {humanize(d.status)}
                   </option>
                 ))}
               </select>

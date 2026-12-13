@@ -50,8 +50,10 @@ export const useSession = create<SessionState>()(
       setRole: (role) => set({ role }),
       setLang: (lang) => set({ lang }),
       setForceOfflineMap: (forceOfflineMap) => set({ forceOfflineMap }),
-      // The tour walks the factory owner's journey, so it runs in that role.
-      startTour: () => set({ tourActive: true, tourStep: 0, tourSeen: true, role: 'BUSINESS' }),
+      // The tour walks the factory owner's journey, so it runs in that role. It
+      // only counts as seen once it is finished or closed (endTour), so a
+      // first-time visitor who reloads mid-tour gets it again.
+      startTour: () => set({ tourActive: true, tourStep: 0, role: 'BUSINESS' }),
       setTourStep: (tourStep) => set({ tourStep }),
       endTour: () => set({ tourActive: false, tourSeen: true }),
       setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),

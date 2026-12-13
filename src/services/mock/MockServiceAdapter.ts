@@ -1,5 +1,5 @@
 /**
- * Deterministic mock adapter over ENERPATH-FIXTURE-1.0.0 (canonical §12).
+ * Deterministic mock adapter over MAICOALJIAKSUN-FIXTURE-1.0.0 (canonical §12).
  * - Configurable latency, abort support and per-method fault injection.
  * - Never invents extraction results for arbitrary files.
  * - evaluateScenario returns frozen results for canonical inputs and a
@@ -462,7 +462,7 @@ export class MockServiceAdapter implements ServiceAdapter {
     const scenarioInput = projectCanonicalScenario(this.fx, req.projectId, req.scenarioId);
     const evaluation = scenarioInput ? evaluateP02Scenario(this.fx, req.projectId, req.scenarioId, req.revision, req.inputHash, scenarioInput, getPublishedPolicyAdminVersions()) : undefined;
     if (evaluation) evaluation.result.evaluatedAt = result.evaluatedAt;
-    return { projectId: req.projectId, scenarioId: req.scenarioId, revision: req.revision, inputHash: req.inputHash, source: 'FIXTURE', result: evaluation?.result ?? result, evaluation, note: 'Canonical fixture result (ENERPATH-FIXTURE-1.0.0); shared P02 detail bundle is computed from its typed inputs.' };
+    return { projectId: req.projectId, scenarioId: req.scenarioId, revision: req.revision, inputHash: req.inputHash, source: 'FIXTURE', result: evaluation?.result ?? result, evaluation, note: 'Canonical fixture result (MAICOALJIAKSUN-FIXTURE-1.0.0); shared P02 detail bundle is computed from its typed inputs.' };
   }
 
   async getScenarioDraft(projectId: string, scenarioId: string): Promise<ScenarioDraftInput | null> {
@@ -655,7 +655,7 @@ export class MockServiceAdapter implements ServiceAdapter {
   }
 
   /* ------------------------------------------------------------------------ */
-  /* Package 04 typed mock methods (backed by ENERPATH-FIXTURE-1.0.0)         */
+  /* Package 04 typed mock methods (backed by MAICOALJIAKSUN-FIXTURE-1.0.0)         */
   /* ------------------------------------------------------------------------ */
 
   async getQuotes(projectId: string, signal?: AbortSignal): Promise<Quote[]> {
@@ -776,7 +776,7 @@ export class MockServiceAdapter implements ServiceAdapter {
         institution: 'Demo Bank A (fictional)',
         category: 'LOAN',
         isDemo: true,
-        sourceLabel: 'ENERPATH-FIXTURE-1.0.0 — fictional lender',
+        sourceLabel: 'MAICOALJIAKSUN-FIXTURE-1.0.0 — fictional lender',
         updatedAt: this.fx.asOf,
         summary: 'Illustrative 80% financing, 5% p.a., 10-year tenure. Not a real bank product or offer.',
         disclaimer: 'Fictional demo institution — no bank partnership or pre-approval implied.',
@@ -787,7 +787,7 @@ export class MockServiceAdapter implements ServiceAdapter {
         institution: 'Demo Solar Investor A (fictional)',
         category: 'PPA',
         isDemo: true,
-        sourceLabel: 'ENERPATH-FIXTURE-1.0.0 — fictional PPA',
+        sourceLabel: 'MAICOALJIAKSUN-FIXTURE-1.0.0 — fictional PPA',
         updatedAt: this.fx.asOf,
         summary: 'Illustrative RM 0.35/kWh rate, 10-year term, RM 0 upfront. Subject to landlord consent & lease term.',
         disclaimer: 'Fictional demo PPA — terms illustrative only.',
@@ -862,7 +862,7 @@ export class MockServiceAdapter implements ServiceAdapter {
         id: 'PROV-DEMO-A',
         name: 'Demo Installer A (fictional)',
         kind: 'FICTIONAL_DEMO',
-        directorySource: 'ENERPATH-FIXTURE-1.0.0',
+        directorySource: 'MAICOALJIAKSUN-FIXTURE-1.0.0',
         sourceDate: this.fx.asOf,
         scope: '200 kWp turnkey EPC (QUOTE-A: RM 600,000 CAPEX, RM 6,000/yr O&M).',
         disclaimer: 'Fictional demo provider — not a real company or partner.',
@@ -871,7 +871,7 @@ export class MockServiceAdapter implements ServiceAdapter {
         id: 'PROV-DEMO-B',
         name: 'Demo Installer B (fictional)',
         kind: 'FICTIONAL_DEMO',
-        directorySource: 'ENERPATH-FIXTURE-1.0.0',
+        directorySource: 'MAICOALJIAKSUN-FIXTURE-1.0.0',
         sourceDate: this.fx.asOf,
         scope: '200 kWp turnkey EPC (QUOTE-B: RM 550,000 CAPEX, O&M missing).',
         disclaimer: 'Fictional demo provider — not a real company or partner.',
@@ -880,7 +880,7 @@ export class MockServiceAdapter implements ServiceAdapter {
         id: 'PROV-DEMO-C',
         name: 'Demo Installer C (fictional)',
         kind: 'FICTIONAL_DEMO',
-        directorySource: 'ENERPATH-FIXTURE-1.0.0',
+        directorySource: 'MAICOALJIAKSUN-FIXTURE-1.0.0',
         sourceDate: this.fx.asOf,
         scope: '200 kWp turnkey EPC (QUOTE-C: RM 630,000 CAPEX, 5 yrs O&M included).',
         disclaimer: 'Fictional demo provider — not a real company or partner.',
@@ -913,7 +913,7 @@ export class MockServiceAdapter implements ServiceAdapter {
       demandKwh: null,
       billRm: null,
       source: 'DEMO_FIXTURE',
-      sourceLabel: 'Synthetic future monitoring observation (ENERPATH-FIXTURE-1.0.0)',
+      sourceLabel: 'Synthetic future monitoring observation (MAICOALJIAKSUN-FIXTURE-1.0.0)',
       cadence: 'MONTHLY',
       isSimulated: true,
     }));

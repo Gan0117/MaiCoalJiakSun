@@ -12,6 +12,8 @@
  * - Human review actions via ApprovalDialog + Snooze-with-reason, preserving
  *   SNAP-C-001 and actualInstalledKwp = 200 until commissioning evidence.
  */
+import { humanize } from '@/lib/humanize';
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -158,7 +160,7 @@ export default function DiagnosisReviewPage() {
     setCalibrationRationale('');
     setActionBanner({
       tone: 'success',
-      text: `Offline calibration request ${req.id} logged. No auto-self-training is performed and SNAP-C-001 remains unchanged.`,
+      text: `Offline calibration request ${req.id} logged. The locked baseline is unchanged.`,
     });
   };
 
@@ -316,6 +318,7 @@ export default function DiagnosisReviewPage() {
         </div>
 
         <ProjectContextHeader
+          title={"Diagnosis review"}
           projectId={projectId}
           projectName="Installed Reference Site — Johor (Simulated)"
           scenarioId={baseline.scenarioId}
@@ -327,9 +330,7 @@ export default function DiagnosisReviewPage() {
         />
 
         {!canMutate && (
-          <SimulationBanner kind="conditional">
-            {roleReadOnlyNotice(role)}
-          </SimulationBanner>
+          <SimulationBanner kind="conditional" title="View only">{roleReadOnlyNotice(role)}</SimulationBanner>
         )}
 
         {actionBanner && (
@@ -413,7 +414,7 @@ export default function DiagnosisReviewPage() {
             {/* Offline Calibration Request Form / Receipt */}
             {calibrationOpen && (
               <div className="mt-4 rounded-xl border border-warning/40 bg-warning-soft p-3.5 text-xs">
-                <p className="font-semibold text-warning">Offline Model Calibration Request (No Auto-Self-Training)</p>
+                <p className="font-semibold text-warning">Model calibration request</p>
                 <p className="mt-1 text-ink">
                   Submitting this request queues held-out offline validation against verified meter and irradiance records. The original approved baseline <strong>{baseline.id}</strong> is never overwritten.
                 </p>
@@ -439,9 +440,9 @@ export default function DiagnosisReviewPage() {
               <div className="mt-4 rounded-xl border border-[#d9cffc] bg-sim-soft p-3.5 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone="sim">{eventCalibration.id}</Badge>
-                  <Badge tone="info">{eventCalibration.status}</Badge>
+                  <Badge tone="info">{humanize(eventCalibration.status)}</Badge>
                   <Badge tone="neutral">Auto-self-training: Disabled</Badge>
-                  <Badge tone="success">SNAP-C-001 preserved</Badge>
+                  <Badge tone="success">Baseline preserved</Badge>
                 </div>
                 <p className="mt-1.5 text-ink">{eventCalibration.rationale}</p>
                 <ul className="mt-2 list-disc space-y-0.5 pl-4 text-[11px] text-muted">
@@ -494,10 +495,7 @@ export default function DiagnosisReviewPage() {
             <div className="rounded-xl border border-border bg-surface p-4 lg:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-semibold text-ink">Evidence-Ranked Candidate Causes (7 Categories)</h3>
-                  <p className="text-xs text-muted">
-                    Ranked by evidence quality only (Verified / Estimated / Assumed / Missing). Fabricated percentage probabilities are never shown (FR-085).
-                  </p>
+                  <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink">Likely causes<InfoTip>Ranked by evidence quality only (Verified / Estimated / Assumed / Missing). Fabricated percentage probabilities are never shown.</InfoTip></h3>
                 </div>
               </div>
 
@@ -563,10 +561,7 @@ export default function DiagnosisReviewPage() {
         <div className="rounded-xl border border-border bg-surface p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-ink">What-If Stress Tests &amp; Demand-Growth Scenarios (FR-087)</h3>
-              <p className="text-xs text-muted">
-                Compare prolonged low-weather sensitivity (P-LOAN-WORST) and 2028 +25% demand growth without modifying the installed baseline.
-              </p>
+              <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink">Stress tests<InfoTip>Compare prolonged low-weather sensitivity (P-LOAN-WORST) and 2028 +25% demand growth without modifying the installed baseline.</InfoTip></h3>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -606,7 +601,7 @@ export default function DiagnosisReviewPage() {
                     Prolonged {activeStressCase.persistentYieldDeltaPct}% yield stress ({activeStressCase.capacityKwp} kWp)
                   </span>
                 </div>
-                <span className="text-[11px] text-muted">Baseline SNAP-C-001 unchanged</span>
+                <span className="text-[11px] text-muted">Baseline unchanged</span>
               </div>
               <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="rounded-lg bg-surface p-2.5 border border-border">
@@ -701,10 +696,7 @@ export default function DiagnosisReviewPage() {
         <div className="rounded-xl border border-border bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-ink">Mandatory Non-Expansion Alternatives (FR-088)</h3>
-              <p className="text-xs text-muted">
-                MaiCoalJiakSun never defaults to upselling additional panels. Evaluate these 7 non-expansion pathways before committing new CAPEX.
-              </p>
+              <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink">Alternatives to expansion<InfoTip>MaiCoalJiakSun never defaults to upselling additional panels. Evaluate these 7 non-expansion pathways before committing new CAPEX.</InfoTip></h3>
             </div>
             <Badge tone="neutral">{activeExpansionCases.alternatives.length} alternatives</Badge>
           </div>
@@ -738,12 +730,9 @@ export default function DiagnosisReviewPage() {
                     Actual installed stays {matchedRevision.actualInstalledKwp} kWp
                   </Badge>
                 </div>
-                <h3 className="mt-2 text-sm font-semibold text-ink">
-                  Human Revision Decision &amp; Studio Draft Handoff (FR-089, FR-090)
-                </h3>
-                <p className="mt-0.5 text-xs text-muted">
-                  Opening a proposed revision in Energy Studio creates a non-mutating draft. Even internal approval never changes installed capacity ({matchedRevision.actualInstalledKwp} kWp) until verified commissioning evidence is recorded.
-                </p>
+                <h3 className="flex items-center gap-1.5 mt-2 text-sm font-semibold text-ink">
+                  Human Revision Decision &amp; Studio Draft Handoff
+                <InfoTip>Opening a proposed revision in Energy Studio creates a non-mutating draft. Even internal approval never changes installed capacity ({matchedRevision.actualInstalledKwp} kWp) until verified commissioning evidence is recorded.</InfoTip></h3>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -793,8 +782,8 @@ export default function DiagnosisReviewPage() {
               </div>
             </div>
 
-            <SimulationBanner kind="conditional">
-              <strong>Governance invariants:</strong> Approving for internal review sets <code>acceptChangesInstalledState = false</code> (actual installed stays <strong>{matchedRevision.actualInstalledKwp} kWp</strong> until commissioning evidence). Declining preserves original approved baseline <strong>{matchedRevision.parentSnapshotId}</strong>.
+            <SimulationBanner kind="conditional" title="Approving keeps the installed system unchanged">
+              Approving for internal review sets <code>acceptChangesInstalledState = false</code> (actual installed stays <strong>{matchedRevision.actualInstalledKwp} kWp</strong> until commissioning evidence). Declining preserves original approved baseline <strong>{matchedRevision.parentSnapshotId}</strong>.
             </SimulationBanner>
 
             {modifyOpen && (
@@ -900,7 +889,7 @@ export default function DiagnosisReviewPage() {
                           <span className="text-[10px] text-muted">{entry.at.slice(0, 16).replace('T', ' ')}</span>
                         </div>
                         <p className="text-[11px] text-muted">
-                          {entry.actorName} ({entry.actorRole}) · Installed: {entry.actualInstalledKwp} kWp · {entry.reason}
+                          {entry.actorName} ({humanize(entry.actorRole)}) · Installed: {entry.actualInstalledKwp} kWp · {entry.reason}
                         </p>
                       </li>
                     ))}

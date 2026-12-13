@@ -1,5 +1,7 @@
+import { humanize } from '@/lib/humanize';
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useEffect, useMemo, useState } from 'react';
-import { CircleHelp, RotateCcw, ShieldCheck } from 'lucide-react';
+import { RotateCcw, ShieldCheck } from 'lucide-react';
 import { Page } from '@/components/layout/Page';
 import { SimulationBanner } from '@/components/evidence/SimulationBanner';
 import { EmptyState, ErrorState, LoadingBlock } from '@/components/feedback/States';
@@ -14,6 +16,7 @@ import { useP02ScenarioDraft } from '@/hooks/useP02ScenarioDraft';
 import { useFormat, useT } from '@/i18n';
 import { services } from '@/services';
 import type { ScenarioDraftInput } from '@/services/contracts/ServiceAdapter';
+import { PolicyVisualSummary } from './PolicyVisualSummary';
 import { useAssessment } from '@/stores/assessment';
 import { useSession } from '@/stores/session';
 import { CapacitySummary, PolicyChecks } from './PolicyChecks';
@@ -155,13 +158,13 @@ export default function PolicyCentrePage() {
       <PageHeader
         meta={
           <>
-            <Badge tone="sim">DEMO · Synthetic rules</Badge>
+            <Badge tone="sim">Demo data</Badge>
             <Badge tone="neutral">{project.name}</Badge>
             {bundle && <Badge tone="info">Revision #{bundle.revision}</Badge>}
           </>
         }
         title={t('nav.policy')}
-        subtitle="Versioned programme eligibility, rule-by-rule evidence trace, spatial conflict checks, and isolated counterfactual exploration."
+        subtitle="Programme eligibility, rule checks and site conflicts."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {projects.length > 1 && (
@@ -195,8 +198,8 @@ export default function PolicyCentrePage() {
         />
 
         {counterfactual && (
-          <SimulationBanner kind="conditional">
-            <span className="font-semibold">{t('p02.counterfactual')}:</span> You are previewing isolated what-if assumptions. Real project consent, capacity, and approved snapshots remain unchanged.
+          <SimulationBanner kind="conditional" title={t('p02.counterfactual')}>
+            You are previewing isolated what-if assumptions. Real project consent, capacity, and approved snapshots remain unchanged.
           </SimulationBanner>
         )}
 
@@ -215,13 +218,19 @@ export default function PolicyCentrePage() {
               onKeepProgramme={keepProgramme}
             />
 
+            <PolicyVisualSummary
+              results={bundle.policyResults}
+              blockers={bundle.blockers}
+              programmeName={(id) => catalogue.find((c) => c.id === id)?.programme ?? id}
+            />
+
             <Tabs
               value={tab}
               onChange={setTab}
               label="Policy Centre views"
               tabs={[
-                { value: 'eligibility', label: 'Eligibility & Rule Trace', count: selectedIds.length },
-                { value: 'conflicts', label: 'Spatial & Site Conflicts', count: bundle.spatial?.layers.filter((l) => l.status !== 'NO_CONFLICT_REPORTED').length ?? 0 },
+                { value: 'eligibility', label: 'Eligibility', count: selectedIds.length },
+                { value: 'conflicts', label: 'Site conflicts', count: bundle.spatial?.layers.filter((l) => l.status !== 'NO_CONFLICT_REPORTED').length ?? 0 },
               ]}
             />
 
@@ -321,8 +330,8 @@ export default function PolicyCentrePage() {
                         </Button>
                       </div>
                       <p className="text-xs text-muted">
-                        Current input ownership: <span className="font-medium text-ink">{bundle.scenarioInput.policyInput.ownership}</span> · Consent:{' '}
-                        <span className="font-medium text-ink">{bundle.scenarioInput.policyInput.consent}</span>
+                        Ownership <span className="font-medium text-ink">{humanize(bundle.scenarioInput.policyInput.ownership)}</span> · Consent{' '}
+                        <span className="font-medium text-ink">{humanize(bundle.scenarioInput.policyInput.consent)}</span>
                       </p>
                     </CardBody>
                   </Card>
@@ -334,10 +343,21 @@ export default function PolicyCentrePage() {
                     <Card>
                       <CardHeader
                         title={focusedRecord.programme}
-                        subtitle={`${focusedRecord.id} · ${focusedRecord.authority}`}
+                        subtitle={(() => {
+                          const guide = programmeGuide(focusedRecord.id, focusedRecord.ruleSetId);
+                          return (
+                            <span className="block space-y-1.5">
+                              <span className="block"><strong>What it is:</strong> {guide.what}</span>
+                              <span className="block"><strong>Benefit:</strong> {guide.benefit}</span>
+                              <span className="block"><strong>Who:</strong> {guide.applicability}</span>
+                              <span className="block"><strong>Prepare:</strong> {guide.preparation}</span>
+                            </span>
+                          );
+                        })()}
+                        detail={`${focusedRecord.id} · ${focusedRecord.authority}`}
                         action={
                           <div className="flex flex-wrap gap-1.5">
-                            <Badge tone="neutral">{focusedRecord.verificationState}</Badge>
+                            <Badge tone="neutral">{humanize(focusedRecord.verificationState)}</Badge>
                             {focusedRecord.effectiveFrom && (
                               <Badge tone="info">
                                 Effective {f.date(focusedRecord.effectiveFrom)}
@@ -348,31 +368,6 @@ export default function PolicyCentrePage() {
                         }
                       />
                       <CardBody className="space-y-4">
-                        {(() => {
-                          const guide = programmeGuide(focusedRecord.id, focusedRecord.ruleSetId);
-                          return (
-                            <div className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-surface-sunken p-3.5 text-xs sm:grid-cols-2">
-                              <div>
-                                <p className="flex items-center gap-1 font-semibold text-ink">
-                                  <CircleHelp size={13} className="text-accent-strong" /> What it is
-                                </p>
-                                <p className="mt-1 text-muted">{guide.what}</p>
-                              </div>
-                              <div>
-                                <p className="font-semibold text-ink">Key benefit</p>
-                                <p className="mt-1 text-muted">{guide.benefit}</p>
-                              </div>
-                              <div>
-                                <p className="font-semibold text-ink">Applicability</p>
-                                <p className="mt-1 text-muted">{guide.applicability}</p>
-                              </div>
-                              <div>
-                                <p className="font-semibold text-ink">Preparation</p>
-                                <p className="mt-1 text-muted">{guide.preparation}</p>
-                              </div>
-                            </div>
-                          );
-                        })()}
 
                         <CapacitySummary
                           acCapacityKw={bundle.scenarioInput.policyInput.acCapacityKw}
@@ -384,9 +379,7 @@ export default function PolicyCentrePage() {
                           {focusedEval ? (
                             <PolicyChecks rules={focusedEval.ruleTrace} />
                           ) : (
-                            <p className="text-[13px] text-muted">
-                              Enable “Active” on this programme in the register to run its rule trace against the current scenario.
-                            </p>
+                            <p className="text-[13px] text-muted">Not active</p>
                           )}
                         </div>
                       </CardBody>
@@ -396,7 +389,7 @@ export default function PolicyCentrePage() {
                   <Card>
                     <CardHeader
                       title={t('p02.blockers')}
-                      subtitle="Prioritised action checklist across policy, consent, and technical prerequisites"
+                      subtitle="What to fix first"
                     />
                     <CardBody>
                       <PolicyActionChecklist blockers={bundle.blockers} />
@@ -410,7 +403,7 @@ export default function PolicyCentrePage() {
               <Card>
                 <CardHeader
                   title="Spatial & Site Conflict Intelligence"
-                  subtitle="Geometry bounds, setbacks, shading, zoning, and environmental evidence layers"
+                  subtitle="Setbacks, shading, zoning and environment"
                 />
                 <CardBody className="space-y-3">
                   {bundle.spatial && bundle.spatial.layers.length > 0 ? (
@@ -427,7 +420,7 @@ export default function PolicyCentrePage() {
                                     : 'success'
                               }
                             >
-                              {layer.status}
+                              {humanize(layer.status)}
                             </Badge>
                             <span className="text-[13px] font-semibold text-ink">{layer.kind}</span>
                           </div>
@@ -439,8 +432,9 @@ export default function PolicyCentrePage() {
                       </div>
                     ))
                   ) : (
-                    <p className="text-[13px] text-muted">
-                      No hard geometric or spatial conflicts reported for the current evaluated layers. Missing authorised layers remain unverified rather than certified safe.
+                    <p className="flex items-center gap-1 text-[13px] text-muted">
+                      No spatial conflicts
+                      <InfoTip>Missing authorised layers remain unverified rather than certified safe.</InfoTip>
                     </p>
                   )}
                 </CardBody>

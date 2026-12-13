@@ -7,7 +7,8 @@
  * - Explicit user-triggered P-QUOTE-B assumed-1%-O&M sensitivity toggle
  * - "Confirm Quote & Recalculate Draft" updates P02 draft only; approved snapshots stay immutable
  */
-import { useMemo, useState } from 'react';
+import { InfoTip } from '@/components/ui/InfoTip';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -25,7 +26,6 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { EvidenceBadge } from '@/components/evidence/EvidenceBadge';
-import { SimulationBanner } from '@/components/evidence/SimulationBanner';
 
 export interface QuoteComparisonPanelProps {
   projectId: string;
@@ -42,13 +42,10 @@ export interface QuoteComparisonPanelProps {
 }
 
 const fmtRm = (v: number | null | undefined) =>
-  v == null ? 'Missing / N/A' : `RM ${Math.round(v).toLocaleString('en-MY')}`;
-
-const fmtNum = (v: number | null | undefined, suffix = '') =>
-  v == null ? 'Missing / N/A' : `${v.toLocaleString('en-MY')}${suffix}`;
+  v == null ? '—' : `RM ${Math.round(v).toLocaleString('en-MY')}`;
 
 export function QuoteComparisonPanel({
-  projectId,
+  projectId: _projectId,
   scenarioId,
   targetCapacityKwp,
   quotes,
@@ -90,7 +87,7 @@ export function QuoteComparisonPanel({
     try {
       await onConfirmQuoteForDraft(quote);
       setConfirmMessage(
-        `Selected ${quote.id} (${quote.provider}) for draft ${scenarioId} recalculation. Approved scenario snapshots remain immutable until explicitly reviewed.`,
+        `${quote.id} now drives draft ${scenarioId}. Approved snapshots are unchanged.`,
       );
     } finally {
       setConfirmingId(null);
@@ -131,47 +128,25 @@ export function QuoteComparisonPanel({
     };
     onAddMockQuote(newQuote);
     setUploadNotice(
-      `Extracted ${newQuote.id} (${newQuote.capacityKwp} kWp) as an indicative draft quote. Review the capacity mismatch warning and original excerpt before confirming.`,
+      `Added ${newQuote.id} (${newQuote.capacityKwp} kWp). Check its size before using it.`,
     );
   };
 
   const canMutate = canMutateProject(role);
   const canConfirm = canMutate;
 
+  const maxCost = Math.max(1, ...rows.map((r) => r.tenYearNominalCapexPlusOmRm ?? 0));
+
   return (
     <div className="space-y-4">
-      <SimulationBanner kind="demo">
-        <strong>Quotation normalisation (FR-073, FR-074):</strong> Quotes are normalised on a 10-year nominal CAPEX + O&amp;M basis without silently monetising warranties or financing. Missing scope fields remain <strong>null</strong> and can never be ranked as the cheapest lifecycle option.
-      </SimulationBanner>
-
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-ink">Normalised Quotation Comparison ({projectId})</h3>
-          <p className="text-xs text-muted">
-            Target scenario capacity: <strong className="text-ink">{targetCapacityKwp} kWp DC</strong> ·{' '}
-            {lowestComparable ? (
-              <span>
-                Lowest comparable 10-yr CAPEX + O&amp;M:{' '}
-                <strong className="text-success">
-                  {lowestComparable.quote.id} ({fmtRm(lowestComparable.tenYearNominalCapexPlusOmRm)})
-                </strong>
-              </span>
-            ) : (
-              <span>No fully comparable CAPEX quotes available yet.</span>
-            )}
-          </p>
+          <h3 className="flex items-center gap-1.5 text-[15px] font-semibold text-ink">Compare quotes<InfoTip>Ranked by 10-year cost (CAPEX + O&amp;M). Quotes with missing scope are never ranked cheapest.</InfoTip></h3>
+          <p className="text-[12.5px] text-muted">Target <strong className="text-ink">{targetCapacityKwp} kWp</strong></p>
         </div>
-
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={<FileUp size={14} />}
-            disabled={!canMutate}
-            onClick={handleMockUpload}
-          >
-            Upload / extract mock quote
+          <Button size="sm" variant="secondary" icon={<FileUp size={14} />} disabled={!canMutate} onClick={handleMockUpload}>
+            Upload quote
           </Button>
           {quotes.some((q) => q.id === 'QUOTE-B') && (
             <Button
@@ -180,307 +155,195 @@ export function QuoteComparisonPanel({
               icon={<FlaskConical size={14} />}
               onClick={handleToggleSensitivity}
               disabled={loadingSens}
+              title="Assume O&M = 1% of CAPEX per year for QUOTE-B"
             >
-              {showSensitivity ? 'Hide P-QUOTE-B 1% O&M sensitivity' : 'Model P-QUOTE-B (1% O&M sensitivity)'}
+              {showSensitivity ? 'Hide O&M test' : 'Test QUOTE-B with 1% O&M'}
             </Button>
           )}
         </div>
       </div>
 
       {uploadNotice && (
-        <div className="rounded-lg border border-info/40 bg-info-soft px-3.5 py-2.5 text-xs text-info" role="status">
+        <div className="rounded-lg border border-info/40 bg-info-soft px-3.5 py-2 text-xs text-info" role="status">
           {uploadNotice}
         </div>
       )}
 
       {confirmMessage && (
-        <div className="flex items-start gap-2 rounded-lg border border-success/40 bg-success-soft px-3.5 py-2.5 text-xs text-success" role="status">
+        <div className="flex items-start gap-2 rounded-lg border border-success/40 bg-success-soft px-3.5 py-2 text-xs text-success" role="status">
           <CheckCircle2 size={15} className="mt-0.5 shrink-0" />
           <span>{confirmMessage}</span>
         </div>
       )}
 
-      {/* Explicit P-QUOTE-B sensitivity panel (FR-074) */}
       {showSensitivity && quoteBSensitivity && (
-        <div className="rounded-xl border border-warning/40 bg-warning-soft p-4 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Sparkles size={15} className="text-warning" />
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-warning">
-                Explicit User-Triggered Sensitivity: {quoteBSensitivity.scenarioId} ({quoteBSensitivity.quoteId})
-              </h4>
-            </div>
-            <Badge tone="warning">Assumed {quoteBSensitivity.assumedAnnualOmPct}% CAPEX/yr O&amp;M ({fmtRm(quoteBSensitivity.assumedAnnualOmRm)}/yr)</Badge>
+        <div className="rounded-xl border border-warning/40 bg-warning-soft p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Sparkles size={15} className="text-warning" />
+            <h4 className="text-[13px] font-semibold text-ink">
+              {quoteBSensitivity.quoteId} with assumed O&amp;M
+            </h4>
+            <Badge tone="warning">{quoteBSensitivity.assumedAnnualOmPct}% · {fmtRm(quoteBSensitivity.assumedAnnualOmRm)}/yr</Badge>
           </div>
-          <p className="text-xs text-ink">{quoteBSensitivity.disclaimer}</p>
-          <div className="grid gap-2 pt-1 sm:grid-cols-5">
-            <div className="rounded-lg border border-border bg-surface p-2.5">
-              <div className="text-[11px] text-muted">System CAPEX</div>
-              <div className="text-sm font-semibold text-ink">{fmtRm(quoteBSensitivity.systemCapexRm)}</div>
-            </div>
-            <div className="rounded-lg border border-border bg-surface p-2.5">
-              <div className="text-[11px] text-muted">Upfront equity</div>
-              <div className="text-sm font-semibold text-ink">{fmtRm(quoteBSensitivity.upfrontRm)}</div>
-            </div>
-            <div className="rounded-lg border border-border bg-surface p-2.5">
-              <div className="text-[11px] text-muted">Annual equity cashflow</div>
-              <div className="text-sm font-semibold text-ink">{fmtRm(quoteBSensitivity.annualNetRm)}/yr</div>
-            </div>
-            <div className="rounded-lg border border-border bg-surface p-2.5">
-              <div className="text-[11px] text-muted">10-yr / lifecycle NPV</div>
-              <div className="text-sm font-semibold text-ink">{fmtRm(quoteBSensitivity.npvRm)}</div>
-            </div>
-            <div className="rounded-lg border border-border bg-surface p-2.5">
-              <div className="text-[11px] text-muted">Simple payback / IRR</div>
-              <div className="text-sm font-semibold text-ink">
-                {quoteBSensitivity.paybackYears.toFixed(1)} yrs · {quoteBSensitivity.irRPercent.toFixed(1)}%
+          <div className="mt-3 grid gap-2 sm:grid-cols-5">
+            {[
+              ['CAPEX', fmtRm(quoteBSensitivity.systemCapexRm)],
+              ['Upfront', fmtRm(quoteBSensitivity.upfrontRm)],
+              ['Net / yr', fmtRm(quoteBSensitivity.annualNetRm)],
+              ['NPV', fmtRm(quoteBSensitivity.npvRm)],
+              ['Payback · IRR', `${quoteBSensitivity.paybackYears.toFixed(1)} yrs · ${quoteBSensitivity.irRPercent.toFixed(1)}%`],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-lg border border-border bg-surface p-2.5">
+                <div className="text-[11px] text-muted">{label}</div>
+                <div className="text-sm font-semibold tabular-nums text-ink">{value}</div>
               </div>
-            </div>
+            ))}
           </div>
+          <p className="mt-2 flex items-center gap-1 text-[11px] text-muted">Assumption only<InfoTip size={12}>{quoteBSensitivity.disclaimer}</InfoTip></p>
         </div>
       )}
 
-      {/* 12-field Normalised Comparison Table */}
-      <div className="overflow-x-auto rounded-xl border border-border bg-surface">
-        <table className="w-full min-w-[960px] border-collapse text-left text-xs">
-          <thead>
-            <tr className="border-b border-border bg-surface-sunken text-[11px] uppercase tracking-wide text-muted">
-              <th className="px-3 py-2.5 font-semibold">Normalised Field (12)</th>
-              {rows.map((row) => {
-                const isLowest = lowestComparable?.quote.id === row.quote.id;
-                const isSelected = selectedQuoteId === row.quote.id || row.quote.status === 'SELECTED_FOR_DRAFT';
-                return (
-                  <th key={row.quote.id} className="px-3 py-2.5 align-top font-semibold text-ink">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span>{row.quote.id}</span>
-                      {row.quote.isDemoProvider && <Badge tone="sim">Fictional</Badge>}
-                      {isLowest && <Badge tone="success">Lowest comparable</Badge>}
-                      {!row.canRankCheapest && (
-                        <Badge tone="danger" icon={<AlertTriangle size={10} />}>
-                          Not comparable
-                        </Badge>
-                      )}
-                      {isSelected && <Badge tone="accent">Selected for draft</Badge>}
-                    </div>
-                    <div className="mt-1 font-normal normal-case text-muted">{row.quote.provider}</div>
-                    <div className="mt-1.5 flex items-center gap-1.5">
-                      <EvidenceBadge
-                        compact
-                        evidence={{
-                          quality: row.quote.evidence.quality,
-                          origin: row.quote.evidence.origin,
-                          sourceLabel: row.quote.evidence.sourceLabel,
-                          date: row.quote.evidence.observedAt,
-                          limitations: row.quote.evidence.limitations,
-                        }}
-                      />
-                      <Badge tone={row.quote.status === 'MISSING_SCOPE' ? 'danger' : row.quote.status === 'SELECTED_FOR_DRAFT' ? 'accent' : 'neutral'}>
-                        {row.quote.status}
-                      </Badge>
-                    </div>
-                  </th>
-                );
-              })}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border text-ink">
-            <tr>
-              <th className="bg-surface-sunken/50 px-3 py-2 font-medium text-muted">1. Capacity (kWp DC)</th>
-              {rows.map((r) => (
-                <td key={r.quote.id} className="px-3 py-2">
-                  <span className="font-medium">{r.quote.capacityKwp} kWp</span>
-                  {r.capacityMismatch && (
-                    <div className="mt-0.5 text-[11px] font-medium text-danger">
-                      Mismatch ({r.capacityDeltaKwp > 0 ? '+' : ''}
-                      {r.capacityDeltaKwp} kWp vs target {targetCapacityKwp} kWp)
-                    </div>
-                  )}
-                </td>
-              ))}
-            </tr>
-            <tr>
-              <th className="bg-surface-sunken/50 px-3 py-2 font-medium text-muted">2. Equipment specification</th>
-              {rows.map((r) => (
-                <td key={r.quote.id} className="px-3 py-2">{r.quote.equipment}</td>
-              ))}
-            </tr>
-            <tr>
-              <th className="bg-surface-sunken/50 px-3 py-2 font-medium text-muted">3. Price / CAPEX (RM)</th>
-              {rows.map((r) => (
-                <td key={r.quote.id} className="px-3 py-2">
-                  <div className="font-semibold">{fmtRm(r.quote.capexRm)}</div>
-                  {r.normalisedCapexPerKwpRm != null && (
-                    <div className="text-[11px] text-muted">RM {r.normalisedCapexPerKwpRm.toLocaleString('en-MY')}/kWp</div>
-                  )}
-                </td>
-              ))}
-            </tr>
-            <tr>
-              <th className="bg-surface-sunken/50 px-3 py-2 font-medium text-muted">4. Taxes (SST / duties)</th>
-              {rows.map((r) => (
-                <td key={r.quote.id} className="px-3 py-2">
-                  {r.quote.taxesRm == null ? (
-                    <span className="font-medium text-warning">Missing / unspecified</span>
-                  ) : (
-                    fmtRm(r.quote.taxesRm)
-                  )}
-                </td>
-              ))}
-            </tr>
-            <tr>
-              <th className="bg-surface-sunken/50 px-3 py-2 font-medium text-muted">5. Maintenance (O&amp;M)</th>
-              {rows.map((r) => (
-                <td key={r.quote.id} className="px-3 py-2">
-                  <div>{r.quote.includedOmYears} yr(s) included</div>
-                  {r.quote.annualOmAfterIncludedRm == null ? (
-                    <div className="font-medium text-danger">Annual O&amp;M missing (cannot assume RM 0)</div>
-                  ) : (
-                    <div className="text-muted">{fmtRm(r.quote.annualOmAfterIncludedRm)}/yr thereafter</div>
-                  )}
-                </td>
-              ))}
-            </tr>
-            <tr>
-              <th className="bg-surface-sunken/50 px-3 py-2 font-medium text-muted">6. Warranties</th>
-              {rows.map((r) => (
-                <td key={r.quote.id} className="px-3 py-2">
-                  <div>Workmanship: {r.quote.workmanshipYears} yrs</div>
-                  <div className={r.quote.performanceWarrantyYears == null ? 'text-warning' : 'text-muted'}>
-                    Performance: {r.quote.performanceWarrantyYears == null ? 'Missing' : `${r.quote.performanceWarrantyYears} yrs`}
+      {/* One card per quote: status, 10-year cost bar, key facts, short flags */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {rows.map((r) => {
+          const q = r.quote;
+          const isLowest = lowestComparable?.quote.id === q.id;
+          const isSelected = selectedQuoteId === q.id || q.status === 'SELECTED_FOR_DRAFT';
+          const cost = r.tenYearNominalCapexPlusOmRm;
+          const status = isSelected
+            ? { tone: 'accent' as const, label: 'In draft' }
+            : isLowest
+              ? { tone: 'success' as const, label: 'Best value' }
+              : !r.canRankCheapest
+                ? { tone: 'danger' as const, label: 'Not comparable' }
+                : { tone: 'neutral' as const, label: 'Comparable' };
+          const flags: string[] = [];
+          if (r.capacityMismatch) flags.push(`${r.capacityDeltaKwp > 0 ? '+' : ''}${r.capacityDeltaKwp} kWp vs target`);
+          if (q.annualOmAfterIncludedRm == null) flags.push('O&M missing');
+          if (q.taxesRm == null) flags.push('Tax unclear');
+          if (q.exclusions.length) flags.push(`${q.exclusions.length} exclusion${q.exclusions.length > 1 ? 's' : ''}`);
+          return (
+            <article
+              key={q.id}
+              className={`flex flex-col rounded-[var(--radius-card)] border bg-surface p-4 shadow-[var(--shadow-card)] ${isLowest || isSelected ? 'border-accent' : 'border-border'}`}
+            >
+              <header className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[13px] font-semibold text-ink">{q.id}</span>
+                    <span className="rounded-full bg-surface-sunken px-1.5 text-[10.5px] font-medium text-muted">{q.modelType}</span>
                   </div>
-                </td>
-              ))}
-            </tr>
-            <tr>
-              <th className="bg-surface-sunken/50 px-3 py-2 font-medium text-muted">7. Payment schedule</th>
-              {rows.map((r) => (
-                <td key={r.quote.id} className="px-3 py-2">
-                  {r.quote.paymentSchedule ?? <span className="text-warning">Missing / unspecified</span>}
-                </td>
-              ))}
-            </tr>
-            <tr>
-              <th className="bg-surface-sunken/50 px-3 py-2 font-medium text-muted">8. Exclusions</th>
-              {rows.map((r) => (
-                <td key={r.quote.id} className="px-3 py-2">
-                  {r.quote.exclusions.length === 0 ? (
-                    <span className="text-muted">None listed</span>
-                  ) : (
-                    <ul className="list-disc space-y-0.5 pl-4">
-                      {r.quote.exclusions.map((ex, i) => (
-                        <li key={i}>{ex}</li>
-                      ))}
-                    </ul>
-                  )}
-                </td>
-              ))}
-            </tr>
-            <tr>
-              <th className="bg-surface-sunken/50 px-3 py-2 font-medium text-muted">9. Estimated yield (kWh/yr)</th>
-              {rows.map((r) => (
-                <td key={r.quote.id} className="px-3 py-2">{fmtNum(r.quote.estimatedYieldKwhPerYr, ' kWh/yr')}</td>
-              ))}
-            </tr>
-            <tr>
-              <th className="bg-surface-sunken/50 px-3 py-2 font-medium text-muted">10. Contract duration</th>
-              {rows.map((r) => (
-                <td key={r.quote.id} className="px-3 py-2">
-                  {r.quote.contractDurationYears == null ? 'Missing' : `${r.quote.contractDurationYears} years`}
-                </td>
-              ))}
-            </tr>
-            <tr>
-              <th className="bg-surface-sunken/50 px-3 py-2 font-medium text-muted">11. Quote expiry</th>
-              {rows.map((r) => (
-                <td key={r.quote.id} className="px-3 py-2">{r.quote.expiryDate ?? <span className="text-warning">Missing</span>}</td>
-              ))}
-            </tr>
-            <tr>
-              <th className="bg-surface-sunken/50 px-3 py-2 font-medium text-muted">12. Commercial model / PPA</th>
-              {rows.map((r) => (
-                <td key={r.quote.id} className="px-3 py-2">
-                  <Badge tone="neutral">{r.quote.modelType}</Badge>
-                  {r.quote.modelType === 'PPA' && (
-                    <div className="mt-1 text-[11px] text-muted">
-                      Rate: {r.quote.ppaRateRmPerKwh != null ? `RM ${r.quote.ppaRateRmPerKwh}/kWh` : 'Missing'} ·
-                      10-yr obligation: {fmtRm(r.tenYearPpaObligationRm)}
-                    </div>
-                  )}
-                </td>
-              ))}
-            </tr>
-            {/* Normalised Total Row */}
-            <tr className="bg-surface-sunken/70 font-semibold">
-              <th className="px-3 py-2.5 text-ink">
-                <div className="flex items-center gap-1.5">
-                  <Scale size={14} className="text-accent-strong" />
-                  10-Yr Normalised CAPEX + O&amp;M
+                  <p className="truncate text-[12px] text-muted" title={q.provider}>{q.provider.replace(/\s*\(fictional\)/i, '')}</p>
                 </div>
-              </th>
-              {rows.map((r) => (
-                <td key={r.quote.id} className="px-3 py-2.5">
-                  {r.tenYearNominalCapexPlusOmRm != null ? (
-                    <span className={lowestComparable?.quote.id === r.quote.id ? 'text-success' : 'text-ink'}>
-                      {fmtRm(r.tenYearNominalCapexPlusOmRm)}
-                    </span>
-                  ) : (
-                    <span className="text-danger">Not comparable (missing O&amp;M scope)</span>
-                  )}
-                </td>
-              ))}
-            </tr>
-            {/* Original Excerpt & Warnings */}
-            <tr>
-              <th className="bg-surface-sunken/50 px-3 py-2 font-medium text-muted">Original excerpt &amp; flags</th>
-              {rows.map((r) => (
-                <td key={r.quote.id} className="px-3 py-2 align-top space-y-1.5">
-                  <p className="rounded-md bg-surface-sunken p-2 text-[11px] text-muted">{r.quote.excerpt}</p>
-                  {r.warnings.map((w, idx) => (
-                    <div key={idx} className="flex items-start gap-1 text-[11px] text-warning">
-                      <AlertTriangle size={12} className="mt-0.5 shrink-0" />
-                      <span>{w}</span>
-                    </div>
-                  ))}
-                </td>
-              ))}
-            </tr>
-            {/* Actions */}
-            <tr>
-              <th className="bg-surface-sunken/50 px-3 py-2.5 font-medium text-muted">Actions</th>
-              {rows.map((r) => (
-                <td key={r.quote.id} className="px-3 py-2.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      icon={<Edit3 size={12} />}
-                      disabled={!canMutate}
-                      onClick={() => setEditingQuote(r.quote)}
-                    >
-                      Edit fields
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={selectedQuoteId === r.quote.id ? 'primary' : 'secondary'}
-                      disabled={!canConfirm || !r.comparable || confirmingId === r.quote.id}
-                      onClick={() => handleConfirm(r.quote)}
-                      title={
-                        !r.comparable
-                          ? 'Resolve missing scope or capacity mismatch before confirming for draft recalculation.'
-                          : 'Updates P02 draft economics only; approved snapshots stay immutable.'
-                      }
-                    >
-                      {confirmingId === r.quote.id
-                        ? 'Recalculating…'
-                        : 'Confirm Quote & Recalculate Draft'}
-                    </Button>
-                  </div>
-                </td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
+                <Badge tone={status.tone}>{status.label}</Badge>
+              </header>
+
+              <div className="mt-3">
+                <div className="text-[11px] text-muted">10-yr cost</div>
+                {cost != null ? (
+                  <div className={`text-xl font-bold tabular-nums ${isLowest ? 'text-accent' : 'text-ink'}`}>{fmtRm(cost)}</div>
+                ) : (
+                  <div className="text-xl font-bold text-subtle">—</div>
+                )}
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-sunken" aria-hidden="true">
+                  <div
+                    className={`h-full rounded-full ${isLowest ? 'bg-accent' : 'bg-[var(--color-chart-slate)]'}`}
+                    style={{ width: `${cost != null ? Math.max(6, (cost / maxCost) * 100) : 0}%` }}
+                  />
+                </div>
+              </div>
+
+              <dl className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
+                <div>
+                  <dt className="text-muted">Size</dt>
+                  <dd className={`flex items-center gap-1 text-[13px] font-semibold tabular-nums ${r.capacityMismatch ? 'text-danger' : 'text-ink'}`}>
+                    {r.capacityMismatch && <AlertTriangle size={11} aria-hidden="true" />}{q.capacityKwp}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted">RM/kWp</dt>
+                  <dd className="text-[13px] font-semibold tabular-nums text-ink">
+                    {r.normalisedCapexPerKwpRm != null ? Math.round(r.normalisedCapexPerKwpRm).toLocaleString('en-MY') : '—'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted">Warranty</dt>
+                  <dd className="text-[13px] font-semibold tabular-nums text-ink">
+                    {q.performanceWarrantyYears != null ? `${q.performanceWarrantyYears}y` : '—'}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="mt-3 flex min-h-[22px] flex-wrap gap-1">
+                {flags.length === 0 ? (
+                  <span className="inline-flex items-center gap-1 text-[11px] text-success"><CheckCircle2 size={12} />Complete</span>
+                ) : (
+                  flags.map((f) => (
+                    <span key={f} className="rounded-full bg-warning-soft px-2 py-0.5 text-[10.5px] font-medium text-warning">{f}</span>
+                  ))
+                )}
+              </div>
+
+              <div className="mt-auto flex items-center gap-1.5 pt-3">
+                <EvidenceBadge
+                  compact
+                  evidence={{
+                    quality: q.evidence.quality,
+                    origin: q.evidence.origin,
+                    sourceLabel: q.evidence.sourceLabel,
+                    date: q.evidence.observedAt,
+                    limitations: q.evidence.limitations,
+                  }}
+                />
+                <div className="ml-auto flex items-center gap-1">
+                  <Button size="sm" variant="ghost" icon={<Edit3 size={12} />} disabled={!canMutate} onClick={() => setEditingQuote(q)} aria-label={`Edit ${q.id}`} title="Edit fields" />
+                  <Button
+                    size="sm"
+                    variant={isSelected ? 'primary' : 'secondary'}
+                    disabled={!canConfirm || !r.comparable || confirmingId === q.id}
+                    onClick={() => handleConfirm(q)}
+                    title={!r.comparable ? 'Fix missing scope or size first' : 'Recalculate the draft with this quote'}
+                  >
+                    {confirmingId === q.id ? 'Updating…' : isSelected ? 'In draft' : 'Use quote'}
+                  </Button>
+                </div>
+              </div>
+            </article>
+          );
+        })}
       </div>
+
+      {/* Full 12-field table, collapsed by default */}
+      <details className="group rounded-[var(--radius-card)] border border-border bg-surface">
+        <summary className="flex cursor-pointer items-center gap-2 px-4 py-3 text-[13px] font-semibold text-ink">
+          <Scale size={14} className="text-accent" />
+          All 12 fields
+          <span className="ml-auto text-[12px] font-normal text-muted group-open:hidden">Show</span>
+          <span className="ml-auto hidden text-[12px] font-normal text-muted group-open:inline">Hide</span>
+        </summary>
+        <div className="overflow-x-auto border-t border-border">
+          <table className="w-full min-w-[760px] border-collapse text-left text-[12.5px]">
+            <thead>
+              <tr className="border-b border-border bg-surface-sunken text-[11px] text-muted">
+                <th className="px-3 py-2 font-medium">Field</th>
+                {rows.map((r) => (
+                  <th key={r.quote.id} className="px-3 py-2 font-semibold text-ink">{r.quote.id}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border text-ink tabular-nums">
+              {FIELD_ROWS.map(([label, cell]) => (
+                <tr key={label}>
+                  <th className="whitespace-nowrap px-3 py-2 font-medium text-muted">{label}</th>
+                  {rows.map((r) => (
+                    <td key={r.quote.id} className="max-w-[220px] px-3 py-2 align-top">{cell(r.quote, r)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
 
       {/* Inline field editor dialog */}
       {editingQuote && (
@@ -496,6 +359,42 @@ export function QuoteComparisonPanel({
     </div>
   );
 }
+
+function Missing({ label = 'Missing' }: { label?: string }) {
+  return <span className="rounded-full bg-danger-soft px-1.5 py-0.5 text-[10.5px] font-medium text-danger">{label}</span>;
+}
+
+function Clamp({ text }: { text: string }) {
+  return <span className="line-clamp-2" title={text}>{text}</span>;
+}
+
+type Row = ReturnType<typeof compareQuotes>[number];
+const FIELD_ROWS: [string, (q: Quote, r: Row) => ReactNode][] = [
+  ['Capacity', (q, r) => <span className={r.capacityMismatch ? 'font-semibold text-danger' : ''}>{q.capacityKwp} kWp</span>],
+  ['Equipment', (q) => <Clamp text={q.equipment} />],
+  ['CAPEX', (q) => (q.capexRm == null ? <Missing /> : fmtRm(q.capexRm))],
+  ['Taxes', (q) => (q.taxesRm == null ? <Missing label="Unclear" /> : fmtRm(q.taxesRm))],
+  ['O&M', (q) => (
+    <span>
+      {q.includedOmYears}y incl. · {q.annualOmAfterIncludedRm == null ? <Missing /> : `${fmtRm(q.annualOmAfterIncludedRm)}/yr`}
+    </span>
+  )],
+  ['Warranty', (q) => <span>{q.workmanshipYears}y work · {q.performanceWarrantyYears == null ? <Missing /> : `${q.performanceWarrantyYears}y perf`}</span>],
+  ['Payment', (q) => (q.paymentSchedule ? <Clamp text={q.paymentSchedule} /> : <Missing />)],
+  ['Exclusions', (q) => (q.exclusions.length ? <Clamp text={q.exclusions.join('; ')} /> : <span className="text-muted">None</span>)],
+  ['Yield', (q) => (q.estimatedYieldKwhPerYr == null ? <Missing /> : `${Math.round(q.estimatedYieldKwhPerYr / 1000).toLocaleString('en-MY')} MWh/yr`)],
+  ['Contract', (q) => (q.contractDurationYears == null ? <Missing /> : `${q.contractDurationYears} yrs`)],
+  ['Expiry', (q) => q.expiryDate ?? <Missing />],
+  ['Model', (q, r) => (
+    <span>
+      {q.modelType}
+      {q.modelType === 'PPA' && (
+        <span className="text-muted"> · {q.ppaRateRmPerKwh != null ? `RM ${q.ppaRateRmPerKwh}/kWh` : 'rate missing'} · 10y {fmtRm(r.tenYearPpaObligationRm)}</span>
+      )}
+    </span>
+  )],
+  ['Source text', (q) => <Clamp text={q.excerpt} />],
+];
 
 function QuoteEditDialog({
   quote,

@@ -1,3 +1,4 @@
+import { humanize } from '@/lib/humanize';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, FileDiff, RotateCcw, ShieldCheck } from 'lucide-react';
@@ -75,9 +76,9 @@ export function PolicyAdminListPage() {
   return (
     <Page title={t('nav.policyAdmin')}>
       <PageHeader
-        meta={<Badge tone="sim">DEMO · Policy Admin</Badge>}
+        meta={<Badge tone="sim">Demo data</Badge>}
         title={t('nav.policyAdmin')}
-        subtitle="Create versioned policy drafts, run required test cases, enforce separate reviewer sign-off, and inspect reference-only scenario impacts."
+        subtitle="Draft, test and publish policy versions."
       />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -101,16 +102,16 @@ export function PolicyAdminListPage() {
         </Card>
 
         <Card className="lg:col-span-7">
-          <CardHeader title="Review queue & drafts" subtitle={`${drafts.data.length} draft(s) in register`} />
+          <CardHeader title="Review queue & drafts" detail={`${drafts.data.length} draft(s)`} />
           <CardBody className="space-y-2.5">
             {drafts.data.length === 0 ? (
-              <p className="text-[13px] text-muted">No policy drafts created yet. Create a draft on the left to test the review and publish workflow.</p>
+              <p className="text-[13px] text-muted">No drafts yet</p>
             ) : (
               drafts.data.map((draft) => (
                 <div key={draft.draftId} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <Badge tone={STATUS_TONE[draft.status]}>{draft.status}</Badge>
+                      <Badge tone={STATUS_TONE[draft.status]}>{humanize(draft.status)}</Badge>
                       <span className="text-[13px] font-semibold text-ink">{draft.version.id}</span>
                     </div>
                     <p className="mt-0.5 text-xs text-muted">
@@ -183,12 +184,12 @@ export function PolicyAdminDetailPage() {
       <PageHeader
         meta={
           <>
-            <Badge tone={STATUS_TONE[draft.status]}>{draft.status}</Badge>
+            <Badge tone={STATUS_TONE[draft.status]}>{humanize(draft.status)}</Badge>
             <Badge tone="neutral">Base: {draft.baseVersionId}</Badge>
           </>
         }
         title={`Policy Version Review: ${draft.version.id}`}
-        subtitle="Publication requires passed tests and an independent reviewer (author cannot self-approve)."
+        subtitle="Needs passing tests and a second reviewer."
         actions={
           <ButtonLink to="/admin/policies" variant="secondary" icon={<ArrowLeft size={14} />}>
             All drafts
@@ -197,7 +198,7 @@ export function PolicyAdminDetailPage() {
       />
 
       <div className="space-y-5">
-        <SimulationBanner kind="demo">
+        <SimulationBanner kind="demo" title="Reference-only impact">
           Policy Admin sees reference-only impact IDs ({impact.data?.length ?? 0} scenario/snapshot references). Private enterprise bills and financials are excluded.
         </SimulationBanner>
 

@@ -9,6 +9,8 @@
  * - Interactive WorkstreamDrawer covering all 9 §6.09 workstreams
  * - Activity / Audit Log (FR-100)
  */
+import { humanize } from '@/lib/humanize';
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -38,6 +40,7 @@ import { readScenarioDraft, useP02Drafts } from '@/stores/p02Drafts';
 import { useProjectList } from '@/features/projects/useProjectList';
 import { Page } from '@/components/layout/Page';
 import { SimulationBanner } from '@/components/evidence/SimulationBanner';
+import { CHART_COLORS, Legend, ProgressRing, StackedBar } from '@/components/charts';
 import { Badge } from '@/components/ui/Badge';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { LoadingBlock, UnauthorisedState } from '@/components/feedback/States';
@@ -250,6 +253,7 @@ export default function AdoptionPage() {
     <Page title={t('nav.adoption')}>
       <div className="space-y-5">
         <ProjectContextHeader
+          title={t('nav.adoption')}
           projectId={projectId}
           projectName={projectSummary?.name ?? `Factory ${projectId}`}
           scenarioId={scenarioId}
@@ -263,9 +267,7 @@ export default function AdoptionPage() {
         />
 
         {!canMutateProject(role) && (
-          <SimulationBanner kind="conditional">
-            {roleReadOnlyNotice(role)}
-          </SimulationBanner>
+          <SimulationBanner kind="conditional" title="View only">{roleReadOnlyNotice(role)}</SimulationBanner>
         )}
 
         {/* 4-Step Solar Procurement Strip (required data-tour="procurement") */}
@@ -275,9 +277,9 @@ export default function AdoptionPage() {
           className="rounded-2xl border border-border bg-surface p-4 space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-ink">Solar Procurement Workflow</h2>
+            <h2 className="text-sm font-semibold text-ink">Procurement steps</h2>
             <Badge tone="neutral">
-              Readiness: {completedChecks} / {requiredChecks} workstreams complete · {openBlockingCount} open blocker(s)
+              {completedChecks}/{requiredChecks} done · {openBlockingCount} blocker(s)
             </Badge>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -293,13 +295,12 @@ export default function AdoptionPage() {
                     </span>
                     <ArrowRight size={13} className="text-subtle" />
                   </div>
-                  <div className="mt-1 text-xs font-semibold text-ink">{st.title}</div>
-                  <div className="mt-0.5 text-[11px] text-muted">{st.subtitle}</div>
+                  <div className="mt-1 flex items-center gap-1 text-xs font-semibold text-ink">{st.title}<InfoTip size={12}>{st.subtitle}</InfoTip></div>
                 </div>
                 <div className="mt-2.5">
                   {st.routeSuffix ? (
                     <Link to={`/app/projects/${projectId}/${st.routeSuffix}`} className="text-[11px] font-medium text-accent-strong underline">
-                      Open in Finance Hub →
+                      Open →
                     </Link>
                   ) : (
                     <button
@@ -307,7 +308,7 @@ export default function AdoptionPage() {
                       onClick={() => setActiveWorkstreamId(st.workstreamId)}
                       className="text-[11px] font-medium text-accent-strong underline"
                     >
-                      Open workstream →
+                      Open →
                     </button>
                   )}
                 </div>
@@ -326,12 +327,10 @@ export default function AdoptionPage() {
               <section className="rounded-2xl border border-border bg-surface p-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-semibold text-ink">
-                      Adoption Roadmap (MILE-01 – MILE-08)
+                    <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                      Adoption roadmap
+                      <InfoTip>Checked against policy blockers and prerequisite milestones. Open a milestone to manage its workstream.</InfoTip>
                     </h2>
-                    <p className="text-xs text-muted">
-                      Cross-checked against live P02 blockers and prerequisite milestones. Click any milestone to open its workstream drawer.
-                    </p>
                   </div>
                   <div className="inline-flex rounded-lg border border-border bg-surface-sunken p-0.5">
                     <button
@@ -368,7 +367,6 @@ export default function AdoptionPage() {
                       >
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-[11px] font-semibold text-muted">{m.id}</span>
                             <span className="text-xs font-semibold text-ink">{m.title}</span>
                             <Badge
                               tone={
@@ -381,15 +379,16 @@ export default function AdoptionPage() {
                                       : 'warning'
                               }
                             >
-                              {m.status}
+                              {humanize(m.status)}
                             </Badge>
-                            <Badge tone="neutral">{m.ownerRole}</Badge>
+                            <Badge tone="neutral">{humanize(m.ownerRole)}</Badge>
                           </div>
                           <p className="text-xs text-muted">{m.nextAction}</p>
                           {m.blockedReason && (
-                            <div className="flex items-start gap-1 text-[11px] text-danger">
-                              <AlertTriangle size={12} className="mt-0.5 shrink-0" />
-                              <span>{m.blockedReason}</span>
+                            <div className="flex items-center gap-1 text-[11px] text-danger">
+                              <AlertTriangle size={12} className="shrink-0" />
+                              <span>Waiting on earlier steps</span>
+                              <InfoTip size={12}>{m.blockedReason}</InfoTip>
                             </div>
                           )}
                         </div>
@@ -409,7 +408,7 @@ export default function AdoptionPage() {
                       [
                         { key: 'blocked', label: 'Blocked / Declined', items: milestones.filter((m) => m.status === 'BLOCKED' || m.status === 'DECLINED_DEMO') },
                         { key: 'active', label: 'Pending / In Review', items: milestones.filter((m) => m.status === 'PENDING' || m.status === 'IN_REVIEW' || m.status === 'NOT_STARTED') },
-                        { key: 'done', label: 'Completed (Demo)', items: milestones.filter((m) => m.status === 'COMPLETED_DEMO') },
+                        { key: 'done', label: 'Completed', items: milestones.filter((m) => m.status === 'COMPLETED_DEMO') },
                       ] as const
                     ).map((col) => (
                       <div key={col.key} className="rounded-xl border border-border bg-surface-sunken/40 p-3 space-y-2">
@@ -425,12 +424,11 @@ export default function AdoptionPage() {
                             className="w-full rounded-lg border border-border bg-surface p-2.5 text-left hover:border-accent-strong"
                           >
                             <div className="flex items-center justify-between gap-1">
-                              <span className="font-mono text-[10px] text-muted">{m.id}</span>
-                              <Badge tone="neutral">{m.ownerRole}</Badge>
+                              <span className="text-xs font-semibold text-ink">{m.title}</span>
+                              <Badge tone="neutral">{humanize(m.ownerRole)}</Badge>
                             </div>
-                            <div className="mt-1 text-xs font-semibold text-ink">{m.title}</div>
                             {m.blockedReason && (
-                              <div className="mt-1 text-[11px] text-danger line-clamp-2">{m.blockedReason}</div>
+                              <div className="mt-1 text-[11px] text-danger">Waiting on earlier steps</div>
                             )}
                           </button>
                         ))}
@@ -444,7 +442,7 @@ export default function AdoptionPage() {
               <section className="rounded-2xl border border-border bg-surface p-4 space-y-3">
                 <div className="flex items-center gap-2">
                   <ClipboardList size={15} className="text-accent-strong" />
-                  <h2 className="text-sm font-semibold text-ink">All 9 Adoption Workstreams (§6.09)</h2>
+                  <h2 className="text-sm font-semibold text-ink">Workstreams</h2>
                 </div>
                 <div className="grid gap-2.5 sm:grid-cols-3">
                   {workstreams.map((ws) => (
@@ -456,7 +454,7 @@ export default function AdoptionPage() {
                     >
                       <div>
                         <div className="flex items-center justify-between gap-1.5">
-                          <span className="text-xs font-semibold text-ink">{ws.title}</span>
+                          <span className="flex items-center gap-1 text-xs font-semibold text-ink">{ws.title}{ws.notes && <InfoTip size={12}>{ws.notes}</InfoTip>}</span>
                           <Badge
                             tone={
                               ws.status === 'APPROVED_DEMO' || ws.status === 'COMPLETED_DEMO'
@@ -466,13 +464,12 @@ export default function AdoptionPage() {
                                   : 'neutral'
                             }
                           >
-                            {ws.status}
+                            {humanize(ws.status)}
                           </Badge>
                         </div>
-                        <p className="mt-1 text-[11px] text-muted line-clamp-2">{ws.notes}</p>
                       </div>
                       <div className="mt-2 flex items-center justify-between text-[11px] text-subtle">
-                        <span>Owner: {ws.ownerRole}</span>
+                        <span>{humanize(ws.ownerRole)}</span>
                         <span className="font-medium text-accent-strong">Manage →</span>
                       </div>
                     </button>
@@ -487,23 +484,32 @@ export default function AdoptionPage() {
               <div className="rounded-2xl border border-border bg-surface p-4 space-y-3">
                 <div className="flex items-center gap-2">
                   <ShieldCheck size={16} className="text-accent-strong" />
-                  <h3 className="text-sm font-semibold text-ink">Readiness Summary</h3>
+                  <h3 className="text-sm font-semibold text-ink">Readiness</h3>
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-lg border border-border bg-surface-sunken/60 p-2.5">
-                    <div className="text-[11px] text-muted">Checks complete</div>
-                    <div className="mt-0.5 text-base font-semibold text-ink">
-                      {completedChecks} / {requiredChecks}
-                    </div>
-                  </div>
-                  <div className="rounded-lg border border-border bg-surface-sunken/60 p-2.5">
-                    <div className="text-[11px] text-muted">Open blockers</div>
-                    <div className="mt-0.5 text-base font-semibold text-danger">{openBlockingCount}</div>
+                <div className="flex items-center gap-4">
+                  <ProgressRing size={84} value={completedChecks} max={Math.max(1, requiredChecks)} label={`${completedChecks} of ${requiredChecks} workstreams complete`}>
+                    <div className="text-center"><div className="text-base font-bold text-ink">{completedChecks}/{requiredChecks}</div><div className="text-[10px] text-muted">workstreams</div></div>
+                  </ProgressRing>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="text-[11px] font-semibold text-muted">{milestones.length} milestones</div>
+                    <StackedBar
+                      label="Milestones by status"
+                      segments={[
+                        { label: 'Completed', value: milestones.filter((m) => m.status === 'COMPLETED_DEMO').length, color: CHART_COLORS.success },
+                        { label: 'In progress', value: milestones.filter((m) => m.status === 'PENDING' || m.status === 'IN_REVIEW' || m.status === 'NOT_STARTED').length, color: CHART_COLORS.amber },
+                        { label: 'Blocked', value: milestones.filter((m) => m.status === 'BLOCKED' || m.status === 'DECLINED_DEMO').length, color: CHART_COLORS.danger },
+                      ]}
+                    />
+                    <Legend
+                      items={[
+                        { label: 'Completed', value: milestones.filter((m) => m.status === 'COMPLETED_DEMO').length, color: CHART_COLORS.success },
+                        { label: 'In progress', value: milestones.filter((m) => m.status === 'PENDING' || m.status === 'IN_REVIEW' || m.status === 'NOT_STARTED').length, color: CHART_COLORS.amber },
+                        { label: 'Blocked', value: milestones.filter((m) => m.status === 'BLOCKED' || m.status === 'DECLINED_DEMO').length, color: CHART_COLORS.danger },
+                      ]}
+                    />
                   </div>
                 </div>
-                <p className="text-[11px] text-muted">
-                  Counts reflect verified or demo-recorded workstreams only — no invented probability or readiness score.
-                </p>
+                <p className="text-[11px] text-muted">{openBlockingCount} open blocker(s)</p>
               </div>
 
               {/* Next Action Card */}
@@ -511,14 +517,13 @@ export default function AdoptionPage() {
                 <div className="rounded-2xl border border-accent-strong/40 bg-accent-soft/40 p-4 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-semibold uppercase tracking-wide text-accent-strong">
-                      Next Action
+                      Next step
                     </span>
-                    <Badge tone="accent">{nextMilestone.id}</Badge>
                   </div>
                   <h3 className="text-sm font-semibold text-ink">{nextMilestone.title}</h3>
                   <p className="text-xs text-muted">{nextMilestone.nextAction}</p>
                   {nextMilestone.blockedReason && (
-                    <p className="text-[11px] text-danger">{nextMilestone.blockedReason}</p>
+                    <p className="flex items-center gap-1 text-[11px] text-danger">Waiting on earlier steps<InfoTip size={12}>{nextMilestone.blockedReason}</InfoTip></p>
                   )}
                   <Button
                     size="sm"
@@ -526,7 +531,7 @@ export default function AdoptionPage() {
                     className="w-full"
                     onClick={() => setActiveWorkstreamId(nextMilestone.workstreamId)}
                   >
-                    Open {nextMilestone.workstreamId.replace('_', ' ')}
+                    Open
                   </Button>
                 </div>
               )}
@@ -536,21 +541,19 @@ export default function AdoptionPage() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
                     <History size={15} className="text-muted" />
-                    <h3 className="text-sm font-semibold text-ink">Activity &amp; Audit Log</h3>
+                    <h3 className="text-sm font-semibold text-ink">Activity</h3>
                   </div>
                   <Badge tone="neutral">{combinedAudit.length}</Badge>
                 </div>
                 {combinedAudit.length === 0 ? (
-                  <p className="text-xs text-muted">
-                    No adoption or sharing events recorded yet in this session. Decisions, quote confirmations, and consent grants appear here.
-                  </p>
+                  <p className="text-xs text-muted">No activity yet</p>
                 ) : (
                   <ul className="max-h-72 space-y-2 overflow-y-auto pr-1 text-xs">
                     {combinedAudit.slice(0, 12).map((entry) => (
                       <li key={entry.id} className="rounded-lg border border-border bg-surface-sunken/50 p-2">
                         <div className="flex items-center justify-between gap-1">
                           <span className="font-semibold text-ink">{entry.action}</span>
-                          <Badge tone="neutral">{entry.actorRole}</Badge>
+                          <Badge tone="neutral">{humanize(entry.actorRole)}</Badge>
                         </div>
                         <p className="mt-0.5 text-[11px] text-muted">{entry.detail}</p>
                         <div className="mt-1 flex items-center justify-between text-[10px] text-subtle">

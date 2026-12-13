@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useState } from 'react';
 import { create } from 'zustand';
 import { registerReset } from '@/stores/reset';
@@ -35,7 +36,7 @@ export function InterventionLab({ filter }: { filter: RegionalFilter }) {
   return <>
     <div className="regional-charts rp-lab">
       <section className="regional-card">
-        <h2>{ms ? 'Apakah bantuan yang diperlukan?' : 'What support can we offer?'}</h2>
+        <h2 className="flex items-center gap-1.5">{ms ? 'Apakah bantuan yang diperlukan?' : 'What support can we offer?'}<InfoTip>{ms ? 'Simulasi kesediaan sahaja. Tiada jaminan pemasangan. Hanya rekod dengan tahap, halangan dan kapasiti disertakan.' : 'A business is ready when all its reported barriers are cleared; actual installations may differ. Only records sharing stage, barriers and capacity qualify. Each grant or service slot clears one matching blocker. Service costs are excluded.'}</InfoTip></h2>
         {slider('budget', ms ? 'Bajet (RM)' : 'Funding budget (RM)', 250000, 5000)}
         <p>{ms ? 'Geran setiap projek' : 'Grant per business'} · RM {format(plan.cap)}</p>
         {(['mediation', 'advisory', 'inspections'] as const).map((key, i) =>
@@ -59,7 +60,6 @@ export function InterventionLab({ filter }: { filter: RegionalFilter }) {
           <div><strong>+{newlyReady}</strong>{ms ? 'Baharu bersedia' : 'More businesses ready to decide'}</div>
           <div><strong>{format(capacity)} kWp</strong>{ms ? 'Potensi tambahan' : 'Potential solar capacity'}</div>
         </div>
-        <p>{ms ? 'Simulasi kesediaan sahaja. Tiada jaminan pemasangan.' : 'A business is ready when all its reported barriers are cleared. Actual installations may differ.'}</p>
         <dl>
           {[
             [ms ? 'Bersedia sebelum → selepas' : 'Ready before → after', baseline + ' → ' + (baseline + newlyReady) + ' / ' + total],
@@ -78,7 +78,6 @@ export function InterventionLab({ filter }: { filter: RegionalFilter }) {
     </div>
     <details className="regional-card rp-gap">
       <summary>{ms ? 'Simpan, banding atau eksport' : 'Save, compare or export scenarios'}</summary>
-      <p>{ms ? 'Andaian disimpan untuk sesi ini dan dikira semula mengikut penapis serta persetujuan terkini.' : 'Saved assumptions last for this session. Results use current filters and consent.'}</p>
       <div className="rp-row">
         <input maxLength={48} aria-label={ms ? 'Nama senario' : 'Scenario name'} placeholder={ms ? 'Nama senario' : 'Scenario name'} value={name} onChange={e => rename(e.target.value)} />
         <button disabled={!name.trim() || saved.some(s => s.name === name.trim())}
@@ -93,8 +92,6 @@ export function InterventionLab({ filter }: { filter: RegionalFilter }) {
           <button onClick={() => usePlans.setState(saved.filter(s => s !== item), true)}>{ms ? 'Padam' : 'Remove'}</button>
         </div>;
       })}
-      <p className="rp-gap">{ms ? 'Hanya rekod dengan tahap, halangan dan kapasiti disertakan. Geran penuh dan slot mengikut turutan data. Setiap slot menyelesaikan satu halangan. Kejayaan nasihat dibundarkan ke bawah. Kos perkhidmatan tidak termasuk.' :
-        'Only records sharing stage, barriers and capacity qualify. Full grants and service slots follow demo record order. Each clears one matching blocker. Advisory successes round down. Service costs are excluded.'}</p>
     </details>
   </>;
 }

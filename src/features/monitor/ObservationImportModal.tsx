@@ -151,7 +151,7 @@ export function ObservationImportModal({ open, onClose, projectId, siteId }: Obs
     >
       <div className="space-y-4 text-sm">
         <SimulationBanner kind="offline">
-          <strong>Not live telemetry (FR-081 / FR-095):</strong> Manual entries and uploaded CSV/bill files are validated locally. Missing intervals are flagged and never silently interpolated.
+          Not live telemetry. Files are checked locally and gaps are flagged, never filled in.
         </SimulationBanner>
 
         {reloadedNotice && (

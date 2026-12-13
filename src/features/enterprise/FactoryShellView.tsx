@@ -294,7 +294,7 @@ export default function FactoryShellView({ shell, className, usableRoofRect }: {
           </div>
         )}
         <p className="pointer-events-none absolute bottom-2 left-2 max-w-[calc(100%-1rem)] rounded-full bg-surface/90 px-2.5 py-1 text-[11px] text-muted shadow-sm">
-          {shell.lengthM} × {shell.widthM} × {shell.heightM} m · AI-generated Hi3D shell, illustrative only (not a survey or engineering model)
+          {shell.lengthM} × {shell.widthM} × {shell.heightM} m · illustrative model
         </p>
       </div>
     </section>

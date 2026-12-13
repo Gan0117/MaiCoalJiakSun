@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useState } from 'react';
 import type { FinanceAssumptions, FinanceResult } from '@/domain/finance/calculations';
 import { Badge } from '@/components/ui/Badge';
@@ -64,14 +65,16 @@ export function FinanceForecast({
       <div className="rounded-lg border border-border bg-surface p-3.5">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-[13.5px] font-semibold text-ink">Cumulative cashflow trajectory (Year 0–{assumptions.horizonYears})</h3>
-            <p className="text-xs text-muted">Zero-line separates net cumulative outlay (below) from net cumulative surplus (above).</p>
+            <h3 className="flex items-center gap-1.5 text-[13.5px] font-semibold text-ink">
+              Cumulative cashflow (Year 0–{assumptions.horizonYears})
+              <InfoTip>Below the zero line is net outlay; above it is net surplus.</InfoTip>
+            </h3>
           </div>
           {allZero && <Badge tone="neutral">Zero-investment baseline</Badge>}
         </div>
 
         {values.length === 0 ? (
-          <p className="py-8 text-center text-xs text-muted">Cumulative cashflow cannot be plotted while capital or tariff inputs are unknown.</p>
+          <p className="py-8 text-center text-xs text-muted">Needs capital and tariff inputs</p>
         ) : (
           <div className="w-full overflow-x-auto">
             <svg viewBox={`0 0 ${width} ${height}`} className="h-52 w-full min-w-[480px]" role="img" aria-label="Cumulative cashflow chart">
@@ -109,17 +112,17 @@ export function FinanceForecast({
               onChange={(e) => setSelectedYear(Number(e.target.value))}
               className="accent-[var(--color-accent)]"
             />
-            <span className="font-mono font-semibold text-ink">Year {selectedYear}</span>
+            <span className="tabular-nums font-semibold text-ink">Year {selectedYear}</span>
           </label>
           <div className="flex flex-wrap gap-3 text-xs">
             <span>
-              Annual cashflow: <strong className="font-mono text-ink">{f.rm(selectedRow?.annualCashflowRm, 0)}</strong>
+              Annual cashflow: <strong className="tabular-nums text-ink">{f.rm(selectedRow?.annualCashflowRm, 0)}</strong>
             </span>
             <span>
-              Cumulative: <strong className="font-mono text-ink">{f.rm(selectedRow?.cumulativeRm, 0)}</strong>
+              Cumulative: <strong className="tabular-nums text-ink">{f.rm(selectedRow?.cumulativeRm, 0)}</strong>
             </span>
             <span>
-              Delivered solar: <strong className="font-mono text-ink">{f.kwh(selectedRow?.deliveredGenerationKwh)}</strong>
+              Delivered solar: <strong className="tabular-nums text-ink">{f.kwh(selectedRow?.deliveredGenerationKwh)}</strong>
             </span>
           </div>
         </div>

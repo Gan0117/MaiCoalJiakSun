@@ -4,6 +4,7 @@
  * an honest preview or unavailable state, never Factory A's model under a
  * different name.
  */
+import { InfoTip } from '@/components/ui/InfoTip';
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Navigate, useOutletContext, useParams } from 'react-router-dom';
 import { ArrowLeft, BoxSelect, History } from 'lucide-react';
@@ -94,9 +95,8 @@ function ShellPreview({ factory }: { factory: Factory }) {
           ) : <p className="p-6 text-center text-[13px] text-muted">No 3D model exists for this factory.</p>}
         </div>
         <aside className="solar-preview-inspector">
-          <h2>FACTORY PROPERTIES</h2>
-          <p className="mt-6 text-[13px] font-bold">{factory.name}</p>
-          <p role="note" className="mt-4 text-[12px] leading-relaxed text-muted">{factory.studioNote}</p>
+          <h2>Factory properties</h2>
+          <p className="mt-6 flex items-center gap-1 text-[13px] font-bold">{factory.name}<InfoTip size={13}>{factory.studioNote}</InfoTip></p>
           <dl className="mt-6 space-y-6 text-[12px]">
             <div><dt className="text-muted">Lifecycle</dt><dd className="mt-1">{STATE_LABEL[factory.state]}</dd></div>
             <div><dt className="text-muted">Solar</dt><dd className="mt-1">{SOLAR_LABEL[factory.solar]}</dd></div>
@@ -112,7 +112,6 @@ function StudioUnavailable({ factory, fallbackName }: { factory: Factory | null;
   return (
     <StudioState factory={factory} fallbackName={fallbackName} title="Studio unavailable" icon={<BoxSelect size={20} />}>
       <p>{factory ? factory.studioNote : 'This factory is not part of your enterprise workspace.'}</p>
-      <p className="mt-1 text-xs text-subtle">No placeholder model is shown, so nothing here can be mistaken for this factory’s real building.</p>
     </StudioState>
   );
 }

@@ -82,7 +82,7 @@ export function downloadFinanceCsv(projectId: string, scenarioId: string, revisi
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `enerpath-${projectId}-${scenarioId}-rev${revision}-cashflow.csv`;
+  link.download = `maicoaljiaksun-${projectId}-${scenarioId}-rev${revision}-cashflow.csv`;
   document.body.appendChild(link);
   link.click();
   link.remove();

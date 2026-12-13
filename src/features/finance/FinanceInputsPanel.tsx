@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/InfoTip';
 import { RotateCcw } from 'lucide-react';
 import type { FinanceInput, FinancingModel } from '@/domain/finance/calculations';
 import { Button } from '@/components/ui/Button';
@@ -30,7 +31,7 @@ export function FinanceInputsPanel({
     <Card>
       <CardHeader
         title={t('p02.financialSimulator')}
-        subtitle="Changes save to the shared scenario draft and re-evaluate energy, finance, policy, and blockers together."
+        subtitle="Changes update every result."
         action={
           edited && !readOnly ? (
             <Button size="sm" variant="secondary" icon={<RotateCcw size={13} />} onClick={onReset}>
@@ -176,10 +177,8 @@ export function FinanceInputsPanel({
             className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
           />
           <span>
-            <strong className="text-ink">Include hypothetical export credit sensitivity</strong>
-            <span className="mt-0.5 block text-muted">
-              Separate sensitivity toggle. Base case excludes unverified export credits; SELCO always receives RM0 export credit.
-            </span>
+            <span className="inline-flex items-center gap-1"><strong className="text-ink">Include export credit sensitivity</strong>
+            <InfoTip size={13}>Base case excludes unverified export credits; SELCO always receives RM0 export credit.</InfoTip></span>
           </span>
         </label>
         </fieldset>

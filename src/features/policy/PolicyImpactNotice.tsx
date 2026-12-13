@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/InfoTip';
 import { RefreshCw } from 'lucide-react';
 import { SimulationBanner } from '@/components/evidence/SimulationBanner';
 import { Button } from '@/components/ui/Button';
@@ -25,15 +26,13 @@ export function PolicyImpactNotice({
         ) : undefined
       }
     >
-      <div className="space-y-0.5">
-        <p className="font-semibold">
-          {updates.length > 0
-            ? `Published policy successor available (${updates.map((u) => `${u.baseVersionId} → ${u.version.id}`).join(', ')})`
-            : 'Evaluation marked stale after policy or assessment update'}
-        </p>
-        <p className="text-xs opacity-90">
+      <div className="flex items-center gap-1.5 font-medium">
+        {updates.length > 0
+          ? `New policy version available (${updates.map((u) => `${u.baseVersionId} → ${u.version.id}`).join(', ')})`
+          : 'Results out of date'}
+        <InfoTip className="text-current opacity-70">
           Historical approved snapshots remain preserved. Applying a successor updates only the active draft and triggers deterministic re-evaluation.
-        </p>
+        </InfoTip>
       </div>
     </SimulationBanner>
   );

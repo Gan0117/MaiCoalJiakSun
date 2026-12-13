@@ -1,5 +1,5 @@
 {
-  "fixtureVersion": "ENERPATH-FIXTURE-1.0.0",
+  "fixtureVersion": "MAICOALJIAKSUN-FIXTURE-1.0.0",
   "asOf": "2026-12-05",
   "notice": "All business records, geometry, contracts, forecasts, regional counts and results synthetic; public reference company not participant.",
   "assumptions": {
@@ -11704,7 +11704,7 @@
       "scenarioId": "P-BASE",
       "revision": 1,
       "evaluatedAt": "2026-12-05T09:00:00+08:00",
-      "calculationVersion": "ENERPATH-FIXTURE-1.0.0",
+      "calculationVersion": "MAICOALJIAKSUN-FIXTURE-1.0.0",
       "screening": "INSUFFICIENT_EVIDENCE",
       "readyToCommit": false,
       "budgetFeasible": true,
@@ -11715,7 +11715,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualGenerationKwh": {
@@ -11725,7 +11725,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "potentialGenerationKwh": {
@@ -11735,7 +11735,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "selfUseKwh": {
@@ -11745,7 +11745,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "exportKwh": {
@@ -11755,7 +11755,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "curtailmentKwh": {
@@ -11765,7 +11765,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "gridImportKwh": {
@@ -11775,7 +11775,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableSharePct": {
@@ -11785,7 +11785,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "physicalOnsiteSharePct": {
@@ -11795,7 +11795,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "upfrontRm": {
@@ -11805,7 +11805,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "monthlyDebtRm": {
@@ -11815,7 +11815,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualNetRm": {
@@ -11825,7 +11825,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "npvRm": {
@@ -11835,7 +11835,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "paybackYears": {
@@ -11901,7 +11901,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "estimatedLocationAvoidedTco2e": {
@@ -11911,7 +11911,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableShareClaimPending": false,
@@ -11922,7 +11922,7 @@
       "scenarioId": "P-LOAN",
       "revision": 1,
       "evaluatedAt": "2026-12-05T09:00:00+08:00",
-      "calculationVersion": "ENERPATH-FIXTURE-1.0.0",
+      "calculationVersion": "MAICOALJIAKSUN-FIXTURE-1.0.0",
       "screening": "CONDITIONAL",
       "readyToCommit": false,
       "budgetFeasible": true,
@@ -11933,7 +11933,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualGenerationKwh": {
@@ -11943,7 +11943,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "potentialGenerationKwh": {
@@ -11953,7 +11953,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "selfUseKwh": {
@@ -11963,7 +11963,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "exportKwh": {
@@ -11973,7 +11973,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "curtailmentKwh": {
@@ -11983,7 +11983,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "gridImportKwh": {
@@ -11993,7 +11993,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableSharePct": {
@@ -12003,7 +12003,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "physicalOnsiteSharePct": {
@@ -12013,7 +12013,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "upfrontRm": {
@@ -12023,7 +12023,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "monthlyDebtRm": {
@@ -12033,7 +12033,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualNetRm": {
@@ -12043,7 +12043,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "npvRm": {
@@ -12053,7 +12053,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "paybackYears": {
@@ -12063,7 +12063,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "irRPercent": {
@@ -12073,7 +12073,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualCashflows": [
@@ -12203,7 +12203,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "estimatedLocationAvoidedTco2e": {
@@ -12213,7 +12213,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableShareClaimPending": false
@@ -12223,7 +12223,7 @@
       "scenarioId": "P-LOAN-CREDIT",
       "revision": 1,
       "evaluatedAt": "2026-12-05T09:00:00+08:00",
-      "calculationVersion": "ENERPATH-FIXTURE-1.0.0",
+      "calculationVersion": "MAICOALJIAKSUN-FIXTURE-1.0.0",
       "screening": "CONDITIONAL",
       "readyToCommit": false,
       "budgetFeasible": true,
@@ -12234,7 +12234,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualGenerationKwh": {
@@ -12244,7 +12244,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "potentialGenerationKwh": {
@@ -12254,7 +12254,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "selfUseKwh": {
@@ -12264,7 +12264,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "exportKwh": {
@@ -12274,7 +12274,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "curtailmentKwh": {
@@ -12284,7 +12284,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "gridImportKwh": {
@@ -12294,7 +12294,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableSharePct": {
@@ -12304,7 +12304,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "physicalOnsiteSharePct": {
@@ -12314,7 +12314,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "upfrontRm": {
@@ -12324,7 +12324,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "monthlyDebtRm": {
@@ -12334,7 +12334,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualNetRm": {
@@ -12344,7 +12344,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "npvRm": {
@@ -12354,7 +12354,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "paybackYears": {
@@ -12364,7 +12364,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "irRPercent": {
@@ -12374,7 +12374,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualCashflows": [
@@ -12467,7 +12467,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "estimatedLocationAvoidedTco2e": {
@@ -12477,7 +12477,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableShareClaimPending": false
@@ -12487,7 +12487,7 @@
       "scenarioId": "P-CASH",
       "revision": 1,
       "evaluatedAt": "2026-12-05T09:00:00+08:00",
-      "calculationVersion": "ENERPATH-FIXTURE-1.0.0",
+      "calculationVersion": "MAICOALJIAKSUN-FIXTURE-1.0.0",
       "screening": "CONDITIONAL",
       "readyToCommit": false,
       "budgetFeasible": false,
@@ -12498,7 +12498,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualGenerationKwh": {
@@ -12508,7 +12508,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "potentialGenerationKwh": {
@@ -12518,7 +12518,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "selfUseKwh": {
@@ -12528,7 +12528,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "exportKwh": {
@@ -12538,7 +12538,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "curtailmentKwh": {
@@ -12548,7 +12548,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "gridImportKwh": {
@@ -12558,7 +12558,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableSharePct": {
@@ -12568,7 +12568,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "physicalOnsiteSharePct": {
@@ -12578,7 +12578,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "upfrontRm": {
@@ -12588,7 +12588,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "monthlyDebtRm": {
@@ -12598,7 +12598,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualNetRm": {
@@ -12608,7 +12608,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "npvRm": {
@@ -12618,7 +12618,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "paybackYears": {
@@ -12628,7 +12628,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "irRPercent": {
@@ -12638,7 +12638,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualCashflows": [
@@ -12749,7 +12749,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "estimatedLocationAvoidedTco2e": {
@@ -12759,7 +12759,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableShareClaimPending": false
@@ -12769,7 +12769,7 @@
       "scenarioId": "P-PPA",
       "revision": 1,
       "evaluatedAt": "2026-12-05T09:00:00+08:00",
-      "calculationVersion": "ENERPATH-FIXTURE-1.0.0",
+      "calculationVersion": "MAICOALJIAKSUN-FIXTURE-1.0.0",
       "screening": "CONDITIONAL",
       "readyToCommit": false,
       "budgetFeasible": true,
@@ -12780,7 +12780,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualGenerationKwh": {
@@ -12790,7 +12790,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "potentialGenerationKwh": {
@@ -12800,7 +12800,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "selfUseKwh": {
@@ -12810,7 +12810,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "exportKwh": {
@@ -12820,7 +12820,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "curtailmentKwh": {
@@ -12830,7 +12830,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "gridImportKwh": {
@@ -12840,7 +12840,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableSharePct": {
@@ -12850,7 +12850,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "physicalOnsiteSharePct": {
@@ -12860,7 +12860,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "upfrontRm": {
@@ -12870,7 +12870,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "monthlyDebtRm": {
@@ -12880,7 +12880,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualNetRm": {
@@ -12890,7 +12890,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "npvRm": {
@@ -12900,7 +12900,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "paybackYears": {
@@ -13008,7 +13008,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "estimatedLocationAvoidedTco2e": {
@@ -13018,7 +13018,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableShareClaimPending": false
@@ -13028,7 +13028,7 @@
       "scenarioId": "P-GET",
       "revision": 1,
       "evaluatedAt": "2026-12-05T09:00:00+08:00",
-      "calculationVersion": "ENERPATH-FIXTURE-1.0.0",
+      "calculationVersion": "MAICOALJIAKSUN-FIXTURE-1.0.0",
       "screening": "INSUFFICIENT_EVIDENCE",
       "readyToCommit": false,
       "budgetFeasible": true,
@@ -13039,7 +13039,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualGenerationKwh": {
@@ -13049,7 +13049,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "potentialGenerationKwh": {
@@ -13059,7 +13059,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "selfUseKwh": {
@@ -13069,7 +13069,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "exportKwh": {
@@ -13079,7 +13079,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "curtailmentKwh": {
@@ -13089,7 +13089,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "gridImportKwh": {
@@ -13099,7 +13099,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableSharePct": {
@@ -13109,7 +13109,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "physicalOnsiteSharePct": {
@@ -13119,7 +13119,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "upfrontRm": {
@@ -13129,7 +13129,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "monthlyDebtRm": {
@@ -13139,7 +13139,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualNetRm": {
@@ -13149,7 +13149,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "npvRm": {
@@ -13159,7 +13159,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "paybackYears": {
@@ -13255,7 +13255,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "estimatedLocationAvoidedTco2e": {
@@ -13265,7 +13265,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableShareClaimPending": true
@@ -13275,7 +13275,7 @@
       "scenarioId": "P-HYBRID",
       "revision": 1,
       "evaluatedAt": "2026-12-05T09:00:00+08:00",
-      "calculationVersion": "ENERPATH-FIXTURE-1.0.0",
+      "calculationVersion": "MAICOALJIAKSUN-FIXTURE-1.0.0",
       "screening": "INSUFFICIENT_EVIDENCE",
       "readyToCommit": false,
       "budgetFeasible": true,
@@ -13286,7 +13286,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualGenerationKwh": {
@@ -13296,7 +13296,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "potentialGenerationKwh": {
@@ -13306,7 +13306,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "selfUseKwh": {
@@ -13316,7 +13316,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "exportKwh": {
@@ -13326,7 +13326,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "curtailmentKwh": {
@@ -13336,7 +13336,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "gridImportKwh": {
@@ -13346,7 +13346,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableSharePct": {
@@ -13356,7 +13356,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "physicalOnsiteSharePct": {
@@ -13366,7 +13366,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "upfrontRm": {
@@ -13376,7 +13376,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "monthlyDebtRm": {
@@ -13386,7 +13386,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualNetRm": {
@@ -13396,7 +13396,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "npvRm": {
@@ -13406,7 +13406,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "paybackYears": {
@@ -13416,7 +13416,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "irRPercent": {
@@ -13573,7 +13573,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "estimatedLocationAvoidedTco2e": {
@@ -13583,7 +13583,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableShareClaimPending": true
@@ -13593,7 +13593,7 @@
       "scenarioId": "P-SELCO-LOAN",
       "revision": 1,
       "evaluatedAt": "2026-12-05T09:00:00+08:00",
-      "calculationVersion": "ENERPATH-FIXTURE-1.0.0",
+      "calculationVersion": "MAICOALJIAKSUN-FIXTURE-1.0.0",
       "screening": "CONDITIONAL",
       "readyToCommit": false,
       "budgetFeasible": true,
@@ -13604,7 +13604,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualGenerationKwh": {
@@ -13614,7 +13614,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "potentialGenerationKwh": {
@@ -13624,7 +13624,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "selfUseKwh": {
@@ -13634,7 +13634,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "exportKwh": {
@@ -13644,7 +13644,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "curtailmentKwh": {
@@ -13654,7 +13654,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "gridImportKwh": {
@@ -13664,7 +13664,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableSharePct": {
@@ -13674,7 +13674,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "physicalOnsiteSharePct": {
@@ -13684,7 +13684,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "upfrontRm": {
@@ -13694,7 +13694,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "monthlyDebtRm": {
@@ -13704,7 +13704,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualNetRm": {
@@ -13714,7 +13714,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "npvRm": {
@@ -13724,7 +13724,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "paybackYears": {
@@ -13734,7 +13734,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "irRPercent": {
@@ -13744,7 +13744,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualCashflows": [
@@ -13813,7 +13813,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "estimatedLocationAvoidedTco2e": {
@@ -13823,7 +13823,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableShareClaimPending": false
@@ -13833,7 +13833,7 @@
       "scenarioId": "P-LOAN-150",
       "revision": 1,
       "evaluatedAt": "2026-12-05T09:00:00+08:00",
-      "calculationVersion": "ENERPATH-FIXTURE-1.0.0",
+      "calculationVersion": "MAICOALJIAKSUN-FIXTURE-1.0.0",
       "screening": "CONDITIONAL",
       "readyToCommit": false,
       "budgetFeasible": true,
@@ -13844,7 +13844,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualGenerationKwh": {
@@ -13854,7 +13854,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "potentialGenerationKwh": {
@@ -13864,7 +13864,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "selfUseKwh": {
@@ -13874,7 +13874,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "exportKwh": {
@@ -13884,7 +13884,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "curtailmentKwh": {
@@ -13894,7 +13894,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "gridImportKwh": {
@@ -13904,7 +13904,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableSharePct": {
@@ -13914,7 +13914,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "physicalOnsiteSharePct": {
@@ -13924,7 +13924,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "upfrontRm": {
@@ -13934,7 +13934,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "monthlyDebtRm": {
@@ -13944,7 +13944,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualNetRm": {
@@ -13954,7 +13954,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "npvRm": {
@@ -13964,7 +13964,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "paybackYears": {
@@ -13974,7 +13974,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "irRPercent": {
@@ -13984,7 +13984,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualCashflows": [
@@ -14077,7 +14077,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "estimatedLocationAvoidedTco2e": {
@@ -14087,7 +14087,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableShareClaimPending": false
@@ -14097,7 +14097,7 @@
       "scenarioId": "P-LOAN-250",
       "revision": 1,
       "evaluatedAt": "2026-12-05T09:00:00+08:00",
-      "calculationVersion": "ENERPATH-FIXTURE-1.0.0",
+      "calculationVersion": "MAICOALJIAKSUN-FIXTURE-1.0.0",
       "screening": "CONDITIONAL",
       "readyToCommit": false,
       "budgetFeasible": false,
@@ -14108,7 +14108,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualGenerationKwh": {
@@ -14118,7 +14118,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "potentialGenerationKwh": {
@@ -14128,7 +14128,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "selfUseKwh": {
@@ -14138,7 +14138,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "exportKwh": {
@@ -14148,7 +14148,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "curtailmentKwh": {
@@ -14158,7 +14158,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "gridImportKwh": {
@@ -14168,7 +14168,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableSharePct": {
@@ -14178,7 +14178,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "physicalOnsiteSharePct": {
@@ -14188,7 +14188,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "upfrontRm": {
@@ -14198,7 +14198,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "monthlyDebtRm": {
@@ -14208,7 +14208,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualNetRm": {
@@ -14218,7 +14218,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "npvRm": {
@@ -14228,7 +14228,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "paybackYears": {
@@ -14238,7 +14238,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "irRPercent": {
@@ -14248,7 +14248,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualCashflows": [
@@ -14359,7 +14359,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "estimatedLocationAvoidedTco2e": {
@@ -14369,7 +14369,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableShareClaimPending": false
@@ -14379,7 +14379,7 @@
       "scenarioId": "P-LOAN-300",
       "revision": 1,
       "evaluatedAt": "2026-12-05T09:00:00+08:00",
-      "calculationVersion": "ENERPATH-FIXTURE-1.0.0",
+      "calculationVersion": "MAICOALJIAKSUN-FIXTURE-1.0.0",
       "screening": "CONDITIONAL",
       "readyToCommit": false,
       "budgetFeasible": false,
@@ -14390,7 +14390,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualGenerationKwh": {
@@ -14400,7 +14400,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "potentialGenerationKwh": {
@@ -14410,7 +14410,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "selfUseKwh": {
@@ -14420,7 +14420,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "exportKwh": {
@@ -14430,7 +14430,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "curtailmentKwh": {
@@ -14440,7 +14440,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "gridImportKwh": {
@@ -14450,7 +14450,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableSharePct": {
@@ -14460,7 +14460,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "physicalOnsiteSharePct": {
@@ -14470,7 +14470,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "upfrontRm": {
@@ -14480,7 +14480,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "monthlyDebtRm": {
@@ -14490,7 +14490,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualNetRm": {
@@ -14500,7 +14500,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "npvRm": {
@@ -14510,7 +14510,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "paybackYears": {
@@ -14520,7 +14520,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "irRPercent": {
@@ -14530,7 +14530,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualCashflows": [
@@ -14641,7 +14641,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "estimatedLocationAvoidedTco2e": {
@@ -14651,7 +14651,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableShareClaimPending": false
@@ -14661,7 +14661,7 @@
       "scenarioId": "P-LOAN-WORST",
       "revision": 1,
       "evaluatedAt": "2026-12-05T09:00:00+08:00",
-      "calculationVersion": "ENERPATH-FIXTURE-1.0.0",
+      "calculationVersion": "MAICOALJIAKSUN-FIXTURE-1.0.0",
       "screening": "CONDITIONAL",
       "readyToCommit": false,
       "budgetFeasible": true,
@@ -14672,7 +14672,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualGenerationKwh": {
@@ -14682,7 +14682,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "potentialGenerationKwh": {
@@ -14692,7 +14692,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "selfUseKwh": {
@@ -14702,7 +14702,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "exportKwh": {
@@ -14712,7 +14712,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "curtailmentKwh": {
@@ -14722,7 +14722,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "gridImportKwh": {
@@ -14732,7 +14732,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableSharePct": {
@@ -14742,7 +14742,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "physicalOnsiteSharePct": {
@@ -14752,7 +14752,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "upfrontRm": {
@@ -14762,7 +14762,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "monthlyDebtRm": {
@@ -14772,7 +14772,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualNetRm": {
@@ -14782,7 +14782,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "npvRm": {
@@ -14792,7 +14792,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "paybackYears": {
@@ -14802,7 +14802,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "irRPercent": {
@@ -14812,7 +14812,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualCashflows": [
@@ -14905,7 +14905,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "estimatedLocationAvoidedTco2e": {
@@ -14915,7 +14915,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableShareClaimPending": false
@@ -14925,7 +14925,7 @@
       "scenarioId": "P-LOAN-BEST",
       "revision": 1,
       "evaluatedAt": "2026-12-05T09:00:00+08:00",
-      "calculationVersion": "ENERPATH-FIXTURE-1.0.0",
+      "calculationVersion": "MAICOALJIAKSUN-FIXTURE-1.0.0",
       "screening": "CONDITIONAL",
       "readyToCommit": false,
       "budgetFeasible": true,
@@ -14936,7 +14936,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualGenerationKwh": {
@@ -14946,7 +14946,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "potentialGenerationKwh": {
@@ -14956,7 +14956,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "selfUseKwh": {
@@ -14966,7 +14966,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "exportKwh": {
@@ -14976,7 +14976,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "curtailmentKwh": {
@@ -14986,7 +14986,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "gridImportKwh": {
@@ -14996,7 +14996,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableSharePct": {
@@ -15006,7 +15006,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "physicalOnsiteSharePct": {
@@ -15016,7 +15016,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "upfrontRm": {
@@ -15026,7 +15026,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "monthlyDebtRm": {
@@ -15036,7 +15036,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualNetRm": {
@@ -15046,7 +15046,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "npvRm": {
@@ -15056,7 +15056,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "paybackYears": {
@@ -15066,7 +15066,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "irRPercent": {
@@ -15076,7 +15076,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualCashflows": [
@@ -15169,7 +15169,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "estimatedLocationAvoidedTco2e": {
@@ -15179,7 +15179,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableShareClaimPending": false
@@ -15189,7 +15189,7 @@
       "scenarioId": "P-QUOTE-B",
       "revision": 1,
       "evaluatedAt": "2026-12-05T09:00:00+08:00",
-      "calculationVersion": "ENERPATH-FIXTURE-1.0.0",
+      "calculationVersion": "MAICOALJIAKSUN-FIXTURE-1.0.0",
       "screening": "CONDITIONAL",
       "readyToCommit": false,
       "budgetFeasible": true,
@@ -15200,7 +15200,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualGenerationKwh": {
@@ -15210,7 +15210,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "potentialGenerationKwh": {
@@ -15220,7 +15220,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "selfUseKwh": {
@@ -15230,7 +15230,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "exportKwh": {
@@ -15240,7 +15240,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "curtailmentKwh": {
@@ -15250,7 +15250,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "gridImportKwh": {
@@ -15260,7 +15260,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableSharePct": {
@@ -15270,7 +15270,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "physicalOnsiteSharePct": {
@@ -15280,7 +15280,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "upfrontRm": {
@@ -15290,7 +15290,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "monthlyDebtRm": {
@@ -15300,7 +15300,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualNetRm": {
@@ -15310,7 +15310,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "npvRm": {
@@ -15320,7 +15320,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "paybackYears": {
@@ -15330,7 +15330,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "irRPercent": {
@@ -15340,7 +15340,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualCashflows": [
@@ -15433,7 +15433,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "estimatedLocationAvoidedTco2e": {
@@ -15443,7 +15443,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableShareClaimPending": false
@@ -15453,7 +15453,7 @@
       "scenarioId": "P-FUTURE",
       "revision": 1,
       "evaluatedAt": "2026-12-05T09:00:00+08:00",
-      "calculationVersion": "ENERPATH-FIXTURE-1.0.0",
+      "calculationVersion": "MAICOALJIAKSUN-FIXTURE-1.0.0",
       "screening": "INSUFFICIENT_EVIDENCE",
       "readyToCommit": false,
       "budgetFeasible": true,
@@ -15464,7 +15464,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualGenerationKwh": {
@@ -15474,7 +15474,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "potentialGenerationKwh": {
@@ -15484,7 +15484,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "selfUseKwh": {
@@ -15494,7 +15494,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "exportKwh": {
@@ -15504,7 +15504,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "curtailmentKwh": {
@@ -15514,7 +15514,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "gridImportKwh": {
@@ -15524,7 +15524,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableSharePct": {
@@ -15534,7 +15534,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "physicalOnsiteSharePct": {
@@ -15544,7 +15544,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "upfrontRm": {
@@ -15554,7 +15554,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "monthlyDebtRm": {
@@ -15564,7 +15564,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualNetRm": {
@@ -15574,7 +15574,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "npvRm": {
@@ -15584,7 +15584,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "paybackYears": {
@@ -15594,7 +15594,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "irRPercent": {
@@ -15604,7 +15604,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "annualCashflows": [
@@ -15662,7 +15662,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "estimatedLocationAvoidedTco2e": {
@@ -15672,7 +15672,7 @@
           "id": "E-CALC",
           "quality": "ESTIMATED",
           "origin": "MODEL",
-          "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+          "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
         }
       },
       "renewableShareClaimPending": false
@@ -25227,7 +25227,7 @@
         "scenarioId": "P-LOAN",
         "revision": 1,
         "evaluatedAt": "2026-12-05T09:00:00+08:00",
-        "calculationVersion": "ENERPATH-FIXTURE-1.0.0",
+        "calculationVersion": "MAICOALJIAKSUN-FIXTURE-1.0.0",
         "screening": "CONDITIONAL",
         "readyToCommit": false,
         "budgetFeasible": true,
@@ -25238,7 +25238,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "annualGenerationKwh": {
@@ -25248,7 +25248,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "potentialGenerationKwh": {
@@ -25258,7 +25258,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "selfUseKwh": {
@@ -25268,7 +25268,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "exportKwh": {
@@ -25278,7 +25278,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "curtailmentKwh": {
@@ -25288,7 +25288,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "gridImportKwh": {
@@ -25298,7 +25298,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "renewableSharePct": {
@@ -25308,7 +25308,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "physicalOnsiteSharePct": {
@@ -25318,7 +25318,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "upfrontRm": {
@@ -25328,7 +25328,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "monthlyDebtRm": {
@@ -25338,7 +25338,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "annualNetRm": {
@@ -25348,7 +25348,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "npvRm": {
@@ -25358,7 +25358,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "paybackYears": {
@@ -25368,7 +25368,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "irRPercent": {
@@ -25378,7 +25378,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "annualCashflows": [
@@ -25508,7 +25508,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "estimatedLocationAvoidedTco2e": {
@@ -25518,7 +25518,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "renewableShareClaimPending": false
@@ -25583,7 +25583,7 @@
         "scenarioId": "C-ORIGINAL",
         "revision": 1,
         "evaluatedAt": "2026-12-05T09:00:00+08:00",
-        "calculationVersion": "ENERPATH-FIXTURE-1.0.0",
+        "calculationVersion": "MAICOALJIAKSUN-FIXTURE-1.0.0",
         "screening": "CONDITIONAL",
         "readyToCommit": false,
         "budgetFeasible": true,
@@ -25594,7 +25594,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "annualGenerationKwh": {
@@ -25604,7 +25604,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "potentialGenerationKwh": {
@@ -25614,7 +25614,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "selfUseKwh": {
@@ -25624,7 +25624,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "exportKwh": {
@@ -25634,7 +25634,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "curtailmentKwh": {
@@ -25644,7 +25644,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "gridImportKwh": {
@@ -25654,7 +25654,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "renewableSharePct": {
@@ -25664,7 +25664,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "physicalOnsiteSharePct": {
@@ -25674,7 +25674,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "upfrontRm": {
@@ -25684,7 +25684,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "monthlyDebtRm": {
@@ -25694,7 +25694,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "annualNetRm": {
@@ -25704,7 +25704,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "npvRm": {
@@ -25714,7 +25714,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "paybackYears": {
@@ -25724,7 +25724,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "irRPercent": {
@@ -25734,7 +25734,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "annualCashflows": [
@@ -25864,7 +25864,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "estimatedLocationAvoidedTco2e": {
@@ -25874,7 +25874,7 @@
             "id": "E-CALC",
             "quality": "ESTIMATED",
             "origin": "MODEL",
-            "sourceLabel": "ENERPATH-FIXTURE-1.0.0 deterministic scenario calculation"
+            "sourceLabel": "MAICOALJIAKSUN-FIXTURE-1.0.0 deterministic scenario calculation"
           }
         },
         "renewableShareClaimPending": false

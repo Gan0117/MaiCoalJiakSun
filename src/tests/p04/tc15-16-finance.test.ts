@@ -111,7 +111,7 @@ describe('TC-15: Quotation normalisation, missing scope, P-QUOTE-B sensitivity &
       scenarioId: 'P-LOAN',
       scenarioRevision: 1,
       snapshotId: 'SNAP-A-001',
-      calculationVersion: 'ENERPATH-FIXTURE-1.0.0',
+      calculationVersion: 'MAICOALJIAKSUN-FIXTURE-1.0.0',
       policyVersionIds: ['ATAP-2026'],
       decision: 'APPROVED_DEMO',
       reviewerRole: 'APPROVER',

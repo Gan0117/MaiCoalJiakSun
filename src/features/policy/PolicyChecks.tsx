@@ -29,7 +29,7 @@ export function CapacitySummary({
     <div className="rounded-lg border border-border bg-surface-sunken px-3.5 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="font-medium text-ink">AC capacity vs network limit</span>
-        <span className="font-mono text-muted">
+        <span className="tabular-nums text-muted">
           {acCapacityKw !== null ? `${acCapacityKw} kWac` : 'Unknown'} / {networkCapKwac !== null ? `${networkCapKwac} kWac cap` : 'Unknown cap'}
         </span>
       </div>
@@ -46,7 +46,7 @@ export function CapacitySummary({
           </p>
         </div>
       ) : (
-        <p className="mt-1 text-[11.5px] text-muted">Network cap or AC capacity is not fully verified; no utilisation bar is assumed.</p>
+        <p className="mt-1 text-[11.5px] text-muted">Not verified</p>
       )}
     </div>
   );
@@ -95,7 +95,7 @@ export function PolicyChecks({ rules }: { rules: PolicyRuleTrace[] }) {
           <dl className="mt-2.5 grid grid-cols-1 gap-x-4 gap-y-1.5 border-t border-border pt-2.5 text-xs sm:grid-cols-2">
             <div>
               <dt className="text-muted">Rule / Version ID</dt>
-              <dd className="font-mono text-ink">
+              <dd className="tabular-nums text-ink">
                 {rule.ruleId} · {rule.versionId}
               </dd>
             </div>
@@ -105,11 +105,11 @@ export function PolicyChecks({ rules }: { rules: PolicyRuleTrace[] }) {
             </div>
             <div>
               <dt className="text-muted">Actual input</dt>
-              <dd className="font-mono text-ink">{rule.actual}</dd>
+              <dd className="tabular-nums text-ink">{rule.actual}</dd>
             </div>
             <div>
               <dt className="text-muted">Expected condition</dt>
-              <dd className="font-mono text-ink">{rule.expected}</dd>
+              <dd className="tabular-nums text-ink">{rule.expected}</dd>
             </div>
             {rule.sourceUrl && (
               <div className="sm:col-span-2">
@@ -132,7 +132,7 @@ export function PolicyChecks({ rules }: { rules: PolicyRuleTrace[] }) {
   return (
     <div className="space-y-2.5">
       {attention.length === 0 ? (
-        <p className="text-[13px] text-muted">No failing, conditional, or missing-evidence rules in this programme.</p>
+        <p className="text-[13px] text-muted">All checks passed</p>
       ) : (
         attention.map(renderRule)
       )}

@@ -10,6 +10,7 @@
  * 8) INSTALLATION (FR-079) — asset kWp / date / inverter / meter proof → SIMULATED_INSTALLED
  * 9) VERIFICATION — bridge to Energy Monitor
  */
+import { humanize } from '@/lib/humanize';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -242,7 +243,7 @@ export function WorkstreamDrawer({
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-semibold text-ink">{workstream.title}</h2>
               <Badge tone={workstream.status === 'APPROVED_DEMO' || workstream.status === 'COMPLETED_DEMO' ? 'success' : workstream.status === 'DECLINED_DEMO' ? 'danger' : 'info'}>
-                {workstream.status}
+                {humanize(workstream.status)}
               </Badge>
               <Badge tone="neutral">Owner: {workstream.ownerRole}</Badge>
             </div>
@@ -262,9 +263,7 @@ export function WorkstreamDrawer({
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 text-xs">
           {!canMutate && (
-            <SimulationBanner kind="conditional">
-              {roleReadOnlyNotice(role)}
-            </SimulationBanner>
+            <SimulationBanner kind="conditional" title="View only">{roleReadOnlyNotice(role)}</SimulationBanner>
           )}
           {feedback && (
             <div
@@ -285,8 +284,8 @@ export function WorkstreamDrawer({
           {/* 1. INTERNAL APPROVAL (FR-068) */}
           {workstream.id === 'INTERNAL_APPROVAL' && (
             <div className="space-y-4">
-              <SimulationBanner kind="demo">
-                <strong>Version-bound approval (FR-068):</strong> Approvals bind to an exact snapshot ID, revision, calculation version, and policy versions. Any material edit invalidates draft approval and requires a fresh review.
+              <SimulationBanner kind="demo" title="Version-bound approval">
+                Approvals bind to an exact snapshot ID, revision, calculation version, and policy versions. Any material edit invalidates draft approval and requires a fresh review.
               </SimulationBanner>
 
               <div className="rounded-xl border border-border p-3.5 space-y-2">
@@ -456,7 +455,7 @@ export function WorkstreamDrawer({
                   {/* TENANT_NO_DIRECT_ACCOUNT -> GET Greenpath fallback */}
                   <div className="rounded-xl border border-border p-3.5 space-y-2">
                     <label className="flex cursor-pointer items-center justify-between gap-2 font-medium text-ink">
-                      <span>Simulate TENANT_NO_DIRECT_ACCOUNT (multi-tenant / landlord-held TNB meter)</span>
+                      <span>Simulate a landlord-held TNB meter</span>
                       <input
                         type="checkbox"
                         checked={noDirectAccountDemo}
@@ -486,7 +485,7 @@ export function WorkstreamDrawer({
                             <Link to={g.shareUrl} className="font-mono font-medium text-accent-strong underline">
                               {g.shareUrl}
                             </Link>
-                            <Badge tone={g.status === 'ACTIVE_DEMO' ? 'success' : 'danger'}>{g.status}</Badge>
+                            <Badge tone={g.status === 'ACTIVE_DEMO' ? 'success' : 'danger'}>{humanize(g.status)}</Badge>
                           </div>
                           <div className="text-[11px] text-muted">
                             {g.recipientLabel} · Excluded: {g.excludedFields.join(', ')}
@@ -532,12 +531,12 @@ export function WorkstreamDrawer({
           {/* 3. SITE INSPECTION */}
           {workstream.id === 'SITE_INSPECTION' && (
             <div className="space-y-4">
-              <SimulationBanner kind="conditional">
-                <strong>Linked to blocker BL-SITE:</strong> Physical structural roof load, waterproofing, and single-line electrical verification must be completed before installation commitment.
+              <SimulationBanner kind="conditional" title="Site checks needed before installation">
+                Physical structural roof load, waterproofing, and single-line electrical verification must be completed before installation commitment.
               </SimulationBanner>
               <div className="rounded-xl border border-border p-3.5 space-y-2">
                 <div className="font-semibold text-ink">Inspection Progression: Request → Scheduled → Pass / Conditional / Fail</div>
-                <p className="text-muted">Current state: <strong className="text-ink">{workstream.status}</strong></p>
+                <p className="text-muted">Current state: <strong className="text-ink">{humanize(workstream.status)}</strong></p>
                 <div className="flex flex-wrap gap-2 pt-1">
                   {workstream.status === 'NOT_STARTED' && (
                     <Button size="sm" variant="primary" disabled={!canMutate} onClick={() => runTransition('PENDING', { note: 'Site inspection requested from EPC engineer.' })}>
@@ -598,8 +597,8 @@ export function WorkstreamDrawer({
           {/* 4. RFQ BUILDER (FR-071, FR-072) */}
           {workstream.id === 'RFQ' && (
             <div className="space-y-4">
-              <SimulationBanner kind="demo">
-                <strong>Provider separation (FR-071, FR-072):</strong> Official SEDA Malaysia public directory links are separated from fictional demo installers. Sensitive internal financials (bank statements, raw bills, available cash, competing quotes) are automatically redacted from RFQ packages.
+              <SimulationBanner kind="demo" title="Official directory and demo installers are separate">
+                Official SEDA Malaysia public directory links are separated from fictional demo installers. Sensitive internal financials (bank statements, raw bills, available cash, competing quotes) are automatically redacted from RFQ packages.
               </SimulationBanner>
 
               <div className="space-y-3 rounded-xl border border-border p-3.5">
@@ -766,7 +765,7 @@ export function WorkstreamDrawer({
                     <div>Requested loan: <strong className="text-ink">RM {financeApplication.requestedRm.toLocaleString('en-MY')}</strong></div>
                     <div>Equity outlay: <strong className="text-ink">RM {financeApplication.equityRm.toLocaleString('en-MY')}</strong></div>
                     <div>Checklist received: <strong className="text-ink">{financeApplication.documents.filter((d) => d.state !== 'MISSING').length} / {financeApplication.documents.length}</strong></div>
-                    <div>Disbursement: <strong className="text-ink">{financeApplication.disbursementStatus}</strong></div>
+                    <div>Disbursement: <strong className="text-ink">{humanize(financeApplication.disbursementStatus)}</strong></div>
                   </div>
                 ) : (
                   <p className="text-muted">No financing application loaded for this project.</p>
@@ -783,8 +782,8 @@ export function WorkstreamDrawer({
           {/* 6. REGULATORY */}
           {workstream.id === 'REGULATORY' && (
             <div className="space-y-4">
-              <SimulationBanner kind="warning">
-                <strong>External authority evidence required:</strong> SEDA Solar ATAP, Suruhanjaya Tenaga (ST) SELCO, and TNB technical study approvals are external regulatory decisions. No export permission is assumed until external proof is recorded.
+              <SimulationBanner kind="warning" title="External approval evidence required">
+                SEDA Solar ATAP, Suruhanjaya Tenaga (ST) SELCO, and TNB technical study approvals are external regulatory decisions. No export permission is assumed until external proof is recorded.
               </SimulationBanner>
               <div className="rounded-xl border border-border p-3.5 space-y-3">
                 <ul className="list-disc pl-4 space-y-1 text-ink">
@@ -829,8 +828,8 @@ export function WorkstreamDrawer({
           {/* 7. CONTRACT (FR-078) */}
           {workstream.id === 'CONTRACT' && (
             <div className="space-y-4">
-              <SimulationBanner kind="warning">
-                <strong>Not an e-signature service (FR-078):</strong> MaiCoalJiakSun does not execute binding legal contracts or electronic signatures. Upload or record an external signed-contract evidence reference once executed offline.
+              <SimulationBanner kind="warning" title="Signed offline">
+                MaiCoalJiakSun does not execute binding legal contracts or electronic signatures. Upload or record an external signed-contract evidence reference once executed offline.
               </SimulationBanner>
               <div className="rounded-xl border border-border p-3.5 space-y-3">
                 <div className="font-semibold text-ink">Commercial Terms Summary</div>
@@ -879,8 +878,8 @@ export function WorkstreamDrawer({
           {/* 8. INSTALLATION & COMMISSIONING (FR-079) */}
           {workstream.id === 'INSTALLATION' && (
             <div className="space-y-4">
-              <SimulationBanner kind="demo">
-                <strong>Commissioning proof required (FR-079):</strong> Recording installed kWp, commissioning date, inverter serial, and meter proof marks this asset as <strong>SIMULATED_INSTALLED</strong> without fabricating live telemetry.
+              <SimulationBanner kind="demo" title="Commissioning proof required">
+                Recording installed kWp, commissioning date, inverter serial, and meter proof marks this asset as a simulated installed system without fabricating live telemetry.
               </SimulationBanner>
               <div className="grid gap-3 rounded-xl border border-border p-3.5 sm:grid-cols-2">
                 <label className="block">
@@ -935,11 +934,11 @@ export function WorkstreamDrawer({
                     onClick={() =>
                       runTransition('COMPLETED_DEMO', {
                         hasExternalProof: true,
-                        note: `SIMULATED_INSTALLED: ${installKwp} kWp commissioned ${installDate}, inverter ${inverterSerial}, meter ${meterProofRef}.`,
+                        note: `Simulated install: ${installKwp} kWp commissioned ${installDate}, inverter ${inverterSerial}, meter ${meterProofRef}.`,
                       })
                     }
                   >
-                    Record commissioning proof (SIMULATED_INSTALLED)
+                    Record commissioning proof
                   </Button>
                 )}
               </div>

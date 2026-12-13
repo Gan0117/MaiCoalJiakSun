@@ -1,3 +1,5 @@
+import { InfoTip } from '@/components/ui/InfoTip';
+import { humanize } from '@/lib/humanize';
 import { Badge } from '@/components/ui/Badge';
 import { ButtonLink } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
@@ -44,7 +46,7 @@ export function EnergyAssessmentSection() {
   return (
     <div className="space-y-5">
       {energy.loadProfileAssumed && (
-        <SimulationBanner kind="conditional">
+        <SimulationBanner kind="conditional" title="Assumed demand profile">
           Assumed hourly/monthly demand profile in use ({energy.projectMode === 'FUTURE' ? 'projected future demand' : 'spread from annual demand'}). Interval-level peak coincidence is not proven without half-hourly meter data.
         </SimulationBanner>
       )}
@@ -94,7 +96,7 @@ export function EnergyAssessmentSection() {
                   <th className="px-2.5 py-2 font-semibold">Grid import (kWh)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border font-mono">
+              <tbody className="divide-y divide-border tabular-nums">
                 {energy.months.map((m) => (
                   <tr key={m.month} className="hover:bg-surface-sunken/60">
                     <td className="py-1.5 pr-3 text-left font-sans font-medium text-ink">{m.label}</td>
@@ -114,8 +116,8 @@ export function EnergyAssessmentSection() {
 
       <Card>
         <CardHeader
-          title="Candidate Technology & 5-Dimension Screening"
-          subtitle="Technology, regulation, funding, procurement, and incentives evaluated per pathway. Unsupported technologies show insufficient evidence instead of fabricated yield."
+          title="Technology options"
+          subtitle="Each pathway scored on 5 checks."
         />
         <CardBody className="space-y-3">
           {pathways.status === 'loading' && <LoadingBlock rows={3} />}
@@ -128,19 +130,19 @@ export function EnergyAssessmentSection() {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[13.5px] font-semibold text-ink">{candidate.label}</span>
                       <Badge tone={candidate.readyToCommit ? 'success' : candidate.screening === 'INELIGIBLE' ? 'danger' : 'warning'}>
-                        {candidate.screening}
+                        {humanize(candidate.screening)}
                       </Badge>
                     </div>
-                    <span className="text-xs text-muted">{candidate.kind}</span>
+                    <span className="text-xs text-muted">{humanize(candidate.kind)}</span>
                   </div>
 
-                  <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                  <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
                     {DIM_LABELS.map((dimKey) => {
                       const dim = candidate.dimensions[dimKey];
                       return (
                         <div key={dimKey} className="rounded border border-border bg-surface-sunken p-2 text-[11.5px]">
                           <div className="flex items-center justify-between gap-1">
-                            <span className="font-semibold capitalize text-ink">{dimKey}</span>
+                            <span className="flex items-center gap-1 font-semibold capitalize text-ink">{dimKey}<InfoTip size={12}>{dim.summary}</InfoTip></span>
                             <Badge
                               tone={
                                 dim.status === 'SUPPORTED'
@@ -152,10 +154,9 @@ export function EnergyAssessmentSection() {
                                       : 'neutral'
                               }
                             >
-                              {dim.status}
+                              {humanize(dim.status)}
                             </Badge>
                           </div>
-                          <p className="mt-1 text-muted">{dim.summary}</p>
                         </div>
                       );
                     })}
@@ -174,7 +175,7 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
   return (
     <div className="rounded-lg border border-border bg-surface-sunken px-3 py-2.5">
       <p className="text-[11px] font-medium text-muted">{label}</p>
-      <p className="mt-0.5 font-mono text-sm font-bold text-ink">{value}</p>
+      <p className="mt-0.5 tabular-nums text-sm font-bold text-ink">{value}</p>
       {sub && <p className="mt-0.5 text-[11px] text-muted">{sub}</p>}
     </div>
   );

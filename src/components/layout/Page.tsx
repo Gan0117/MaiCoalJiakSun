@@ -28,7 +28,7 @@ export function Page({
   }, [title]);
 
   return (
-    <section aria-label={title} className={cn(layout === 'full' ? 'relative h-full' : 'mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8', className)}>
+    <section aria-label={title} className={cn(layout === 'full' ? 'relative h-full' : 'mx-auto w-full max-w-[1280px] px-4 pb-24 pt-5 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8', className)}>
       <h1 className="sr-only">{title}</h1>
       {children}
     </section>

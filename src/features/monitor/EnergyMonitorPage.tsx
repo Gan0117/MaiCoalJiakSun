@@ -10,6 +10,8 @@
  *   vs Actual charts & tables, Diagnosis Inbox, Asset & Lifecycle Timeline,
  *   Observation Import Modal, and Alert Settings Dialog.
  */
+import { InfoTip } from '@/components/ui/InfoTip';
+import { humanize } from '@/lib/humanize';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -44,6 +46,12 @@ import { AssetAndEventTimeline } from './AssetAndEventTimeline';
 import { AlertSettingsDialog } from './AlertSettingsDialog';
 
 type MonitorTab = 'overview' | 'inbox' | 'assets';
+
+const MONTH_FMT = new Intl.DateTimeFormat('en-MY', { month: 'short', year: 'numeric' });
+function fmtMonth(iso: string): string {
+  const d = new Date(`${iso.slice(0, 7)}-01T00:00:00`);
+  return Number.isNaN(d.getTime()) ? iso.slice(0, 7) : MONTH_FMT.format(d);
+}
 
 const NUM = new Intl.NumberFormat('en-MY', { maximumFractionDigits: 2 });
 
@@ -185,6 +193,7 @@ export default function EnergyMonitorPage() {
       <Page title="Energy Monitor">
         <div data-tour="monitor" className="space-y-5">
           <ProjectContextHeader
+            title="Energy Monitor"
             projectId={resolvedProjectId}
             projectName={resolvedProjectId === 'PROJ-A' ? 'Factory 01 — Kulai' : resolvedProjectId === 'PROJ-B' ? 'Future Industrial Plot — Senai' : `Project ${resolvedProjectId}`}
             scenarioId={resolvedProjectId === 'PROJ-A' ? 'P-LOAN' : 'DRAFT'}
@@ -193,44 +202,42 @@ export default function EnergyMonitorPage() {
             role={role}
           />
 
-          <SimulationBanner kind="conditional">
-            <strong>Post-installation monitoring requires a commissioned system:</strong> {resolvedProjectId} is currently in pre-installation planning/adoption and has no commissioned PV array or operational generation baseline yet.
-          </SimulationBanner>
+          <InstallProgressCard
+            milestones={adoptionSlice?.milestones ?? []}
+            loaded={Boolean(adoptionSlice?.loaded)}
+            adoptionHref={`/app/projects/${resolvedProjectId}/adoption`}
+            onOpenSample={() => navigate('/app/projects/PROJ-C/monitor')}
+          />
 
-          <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="max-w-2xl space-y-2">
-                <Badge tone="warning">System not yet installed</Badge>
-                <h2 className="text-lg font-semibold text-ink">
-                  {resolvedProjectId} has no installed solar assets to monitor yet
-                </h2>
-                <p className="text-sm text-muted">
-                  Continuous prediction-vs-actual monitoring, weather-adjusted residual diagnosis, and expansion reviews activate only after commissioning evidence locks an approved baseline snapshot.
-                </p>
-                <p className="text-xs text-muted">
-                  To explore how MaiCoalJiakSun compares an immutable baseline against weather-adjusted expectations and actual generation, open the simulated installed reference project (<strong>PROJ-C</strong>, 200 kWp commissioned 2027-01-01).
-                </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[
+              { icon: <Activity size={16} />, title: 'Monthly generation' },
+              { icon: <CheckCircle2 size={16} />, title: 'Savings vs baseline' },
+              { icon: <AlertTriangle size={16} />, title: 'Performance alerts' },
+            ].map((t) => (
+              <div key={t.title} className="rounded-xl border border-dashed border-border bg-surface/60 p-4">
+                <div className="flex items-center justify-between text-muted">
+                  <span className="flex items-center gap-2 text-sm font-medium text-ink/70">
+                    {t.icon}
+                    {t.title}
+                  </span>
+                  <Lock size={14} />
+                </div>
+                <div className="mt-4 flex h-12 items-end gap-1" aria-hidden>
+                  {[30, 45, 60, 52, 70, 64, 80, 74].map((h, i) => (
+                    <span key={i} className="flex-1 rounded-sm bg-border" style={{ height: `${h}%` }} />
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-muted">Unlocks after installation</p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="primary"
-                  icon={<ArrowRight size={15} />}
-                  onClick={() => navigate('/app/projects/PROJ-C/monitor')}
-                >
-                  Open installed system (PROJ-C)
-                </Button>
-                <ButtonLink to={`/app/projects/${resolvedProjectId}/adoption`} variant="secondary">
-                  View Adoption Roadmap
-                </ButtonLink>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </Page>
     );
   }
 
-  const chartCategories = filteredObs.map((o) => `${o.id} (${o.periodStart.slice(0, 7)})`);
+  const chartCategories = filteredObs.map((o) => fmtMonth(o.periodStart));
   const generationSeries = [
     {
       id: 'baseline',
@@ -275,52 +282,19 @@ export default function EnergyMonitorPage() {
   return (
     <Page title="Energy Monitor">
       <div data-tour="monitor" className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="monitor-project-switcher" className="font-semibold text-ink">Installed project:</label>
-            <select
-              id="monitor-project-switcher"
-              value={resolvedProjectId}
-              onChange={(e) => navigate(`/app/projects/${e.target.value}/monitor`)}
-              className="rounded-md border border-border-strong bg-surface px-2.5 py-1 text-xs text-ink"
-            >
-              {installedProjects.map((pid) => (
-                <option key={pid} value={pid}>
-                  {pid}{pid === 'PROJ-C' ? ' (Installed Reference Demo)' : ' (Commissioned Demo)'}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="monitor-period-filter" className="font-semibold text-ink">Period window:</label>
-            <select
-              id="monitor-period-filter"
-              value={periodFilter}
-              onChange={(e) => setPeriodFilter(e.target.value as 'ALL' | '2027-Q1' | '2027-Q2' | 'LAST_3')}
-              className="rounded-md border border-border-strong bg-surface px-2.5 py-1 text-xs text-ink"
-            >
-              <option value="ALL">All recorded periods ({activeObs.length})</option>
-              <option value="LAST_3">Most recent 3 periods</option>
-              <option value="2027-Q1">2027 Q1 (Jan–Mar)</option>
-              <option value="2027-Q2">2027 Q2 (Apr–Jun)</option>
-            </select>
-          </div>
-        </div>
-
         {!canMutate && (
-          <SimulationBanner kind="conditional">
-            {roleReadOnlyNotice(role)}
-          </SimulationBanner>
+          <SimulationBanner kind="conditional" title="View only">{roleReadOnlyNotice(role)}</SimulationBanner>
         )}
 
         <ProjectContextHeader
+          title="Energy Monitor"
           projectId={resolvedProjectId}
           projectName={
             isCanonicalInstalled
-              ? 'Installed Reference Site — Johor (Simulated)'
+              ? 'Sample installed site · Johor'
               : resolvedProjectId === 'PROJ-A'
-                ? 'Factory 01 — Kulai (Commissioned Demo)'
-                : `Project ${resolvedProjectId} (Commissioned Demo)`
+                ? 'Factory 01 · Kulai'
+                : `Project ${resolvedProjectId}`
           }
           scenarioId={isCanonicalInstalled ? baseline.scenarioId : 'COMMISSIONED-DEMO'}
           scenarioRevision={isCanonicalInstalled ? baseline.revision : 1}
@@ -328,11 +302,45 @@ export default function EnergyMonitorPage() {
           role={role}
           staleNotice={policyStaleNotice?.message}
           dataAsOf={isCanonicalInstalled ? '2027-07-01 (simulated)' : 'Commissioned (simulated)'}
+          actions={
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="monitor-project-switcher" className="sr-only">Installed project</label>
+            <select
+              id="monitor-project-switcher"
+              value={resolvedProjectId}
+              onChange={(e) => navigate(`/app/projects/${e.target.value}/monitor`)}
+              className="h-9 rounded-md border border-border-strong bg-surface px-2.5 text-[13px] text-ink"
+            >
+              {installedProjects.map((pid) => (
+                <option key={pid} value={pid}>
+                  {pid === 'PROJ-C' ? 'Sample installed site' : pid}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="monitor-period-filter" className="sr-only">Period</label>
+            <select
+              id="monitor-period-filter"
+              value={periodFilter}
+              onChange={(e) => setPeriodFilter(e.target.value as 'ALL' | '2027-Q1' | '2027-Q2' | 'LAST_3')}
+              className="h-9 rounded-md border border-border-strong bg-surface px-2.5 text-[13px] text-ink"
+            >
+              <option value="ALL">All periods ({activeObs.length})</option>
+              <option value="LAST_3">Last 3 periods</option>
+              <option value="2027-Q1">2027 Q1 (Jan–Mar)</option>
+              <option value="2027-Q2">2027 Q2 (Apr–Jun)</option>
+            </select>
+          </div>
+        </div>
+          }
         />
 
         {/* Prominent SimulationBanner */}
         <SimulationBanner
           kind="demo"
+          title={isCanonicalInstalled ? 'Simulated monitoring data' : 'Monitoring unlocked from commissioning proof'}
           action={
             <div className="flex shrink-0 flex-wrap gap-2">
               <Button size="sm" variant="secondary" icon={<Upload size={14} />} disabled={!canMutate} onClick={() => setImportOpen(true)}>
@@ -346,11 +354,11 @@ export default function EnergyMonitorPage() {
         >
           {isCanonicalInstalled ? (
             <>
-              <strong>SIMULATED_INSTALLED · Synthetic Monthly Demo Data:</strong> PROJ-C uses simulated future operational history (Mar–Jun 2027) and is <strong>not live monitoring</strong>. No real inverter, utility SCADA, or live weather API is connected.
+              PROJ-C uses simulated future operational history (Mar–Jun 2027) and is not live monitoring. No real inverter, utility SCADA, or live weather API is connected.
             </>
           ) : (
             <>
-              <strong>SIMULATED_INSTALLED · Unlocked from Commissioning Proof:</strong> Monitoring activated for {resolvedProjectId} ({installationWs?.notes || 'simulated commissioning evidence recorded'}). Import monthly bills or inverter CSV records to track performance; canonical SNAP-C-001 remains isolated.
+              Monitoring activated for {resolvedProjectId} ({installationWs?.notes || 'simulated commissioning evidence recorded'}). Import monthly bills or inverter CSV records to track performance.
             </>
           )}
         </SimulationBanner>
@@ -363,16 +371,15 @@ export default function EnergyMonitorPage() {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone="dark" icon={<Lock size={11} />}>
-                    Locked Immutable Baseline
+                    Locked baseline
                   </Badge>
-                  <Badge tone="sim">{isCanonicalInstalled ? baseline.id : `SNAP-${resolvedProjectId}-COMM`}</Badge>
                   <EvidenceBadge
                     evidence={{
                       quality: 'ASSUMED',
                       origin: 'DEMO',
                       sourceLabel: isCanonicalInstalled
                         ? 'Immutable approved baseline snapshot (SNAP-C-001) — never overwritten by observations or revisions.'
-                        : `Commissioned demo baseline for ${resolvedProjectId} (${installationWs?.notes || 'SIMULATED_INSTALLED'}).`,
+                        : `Commissioned demo baseline for ${resolvedProjectId} (${installationWs?.notes || 'simulated'}).`,
                       date: isCanonicalInstalled ? baseline.commissioningDate : installationWs?.updatedAt?.slice(0, 10) ?? '2026-12-13',
                       limitations: ['Specific yield assumed at 1,350 kWh/kWp/yr; recalibration requires offline validation.'],
                     }}
@@ -432,17 +439,17 @@ export default function EnergyMonitorPage() {
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
                   {isAdapterDown ? <WifiOff size={14} className="text-danger" /> : <Activity size={14} className="text-accent-strong" />}
-                  Telemetry Adapter Status
+                  Data feed
                 </span>
                 <Badge tone={isAdapterDown ? 'danger' : 'sim'}>
-                  {adapterStatus.status.replace(/_/g, ' ')}
+                  {humanize(adapterStatus.status)}
                 </Badge>
               </div>
               <p className="mt-1.5 text-xs font-medium text-ink">{adapterStatus.adapterName}</p>
-              <p className="mt-1 text-[11px] text-muted">
+              <p className="mt-1 flex items-center gap-1 text-[11px] text-muted">
                 Last sync: <span className="font-medium text-ink">{adapterStatus.lastSyncAt ?? 'Never'}</span>
+                <InfoTip size={12}>{adapterStatus.note}</InfoTip>
               </p>
-              <p className="mt-1.5 text-[11px] text-muted">{adapterStatus.note}</p>
             </div>
 
             <div className="mt-3 flex flex-wrap gap-2">
@@ -460,7 +467,7 @@ export default function EnergyMonitorPage() {
                     simulateAdapterFailure('Simulated inverter CSV gateway timeout / stale weather feed')
                   }
                 >
-                  Simulate adapter failure / stale state
+                  Simulate feed failure
                 </Button>
               )}
             </div>
@@ -473,9 +480,9 @@ export default function EnergyMonitorPage() {
           onChange={setTab}
           label="Energy Monitor sections"
           tabs={[
-            { value: 'overview', label: 'Performance & Deviations', count: activeObs.length },
-            { value: 'inbox', label: 'Diagnosis & Revision Inbox', count: projectDiagnoses.length + projectRevisions.length },
-            { value: 'assets', label: 'Assets & Lifecycle Timeline' },
+            { value: 'overview', label: 'Performance', count: activeObs.length },
+            { value: 'inbox', label: 'Diagnosis inbox', count: projectDiagnoses.length + projectRevisions.length },
+            { value: 'assets', label: 'Assets & timeline' },
           ]}
         />
 
@@ -484,8 +491,8 @@ export default function EnergyMonitorPage() {
           <div className="space-y-6">
             {/* Separate Baseline vs Weather-Adjusted vs Actual Chart (FR-083, FR-084) */}
             <ChartWithTable
-              title="Original Baseline vs Weather-Adjusted Expectation vs Actual Generation"
-              subtitle="Reported separately so weather variation is never conflated with equipment fault or model drift (FR-083, FR-084)."
+              title="Baseline vs weather-adjusted vs actual"
+              subtitle="Weather shown apart from faults."
               unit="kWh"
               categories={chartCategories}
               series={generationSeries}
@@ -496,12 +503,11 @@ export default function EnergyMonitorPage() {
             <div className="rounded-xl border border-border bg-surface p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-semibold text-ink">Monthly Observation &amp; Residual Breakdown</h3>
-                  <p className="text-xs text-muted">
-                    Coverage gate: &ge; {settings.coverageThresholdPct}% · Monthly residual alarm: &le; {settings.weatherAdjustedAlarmPct}% for {settings.consecutivePeriodsForPersistentAlert} consecutive periods.
-                  </p>
+                  <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                    Monthly deviations
+                    <InfoTip>Coverage gate: ≥ {settings.coverageThresholdPct}% · Monthly residual alarm: ≤ {settings.weatherAdjustedAlarmPct}% for {settings.consecutivePeriodsForPersistentAlert} consecutive periods. Calculation {triggerSummary.calculationVersion}.</InfoTip>
+                  </h3>
                 </div>
-                <Badge tone="neutral">Calc: {triggerSummary.calculationVersion}</Badge>
               </div>
 
               <div className="mt-3 overflow-x-auto">
@@ -537,8 +543,7 @@ export default function EnergyMonitorPage() {
                       return (
                         <tr key={obs.id} className="border-b border-border/60 last:border-b-0">
                           <td className="px-2.5 py-2">
-                            <div className="font-semibold text-ink">{obs.id}</div>
-                            <div className="text-[11px] text-muted">{obs.periodStart.slice(0, 7)} · {obs.source}</div>
+                            <div className="font-semibold text-ink">{fmtMonth(obs.periodStart)}</div>
                             {obs.excluded && obs.exclusionReason && (
                               <div className="text-[11px] text-warning">Excluded: {obs.exclusionReason}</div>
                             )}
@@ -556,7 +561,7 @@ export default function EnergyMonitorPage() {
                             </Badge>
                           </td>
                           <td className="px-2.5 py-2">
-                            <Badge tone={actionTone}>{actionLabel.replace(/_/g, ' ')}</Badge>
+                            <Badge tone={actionTone}>{humanize(actionLabel)}</Badge>
                           </td>
                           <td className="px-2.5 py-2 text-right">
                             <div className="flex justify-end gap-1.5">
@@ -622,8 +627,8 @@ export default function EnergyMonitorPage() {
 
             {/* Weather & Coverage Context Chart */}
             <ChartWithTable
-              title="Weather Factor & Telemetry Coverage Profile"
-              subtitle="Weather-adjusted expectation as % of original baseline alongside sample coverage % (below 90% withholds deviation)."
+              title="Weather & data coverage"
+              subtitle="Expected vs baseline, with data coverage (under 90% hidden)."
               unit="%"
               categories={chartCategories}
               series={weatherDemandSeries}
@@ -631,8 +636,6 @@ export default function EnergyMonitorPage() {
               height={210}
             />
 
-            {/* Diagnosis & Revision Inbox Summary */}
-            <DiagnosisInboxSection projectId={resolvedProjectId} diagnosisEvents={projectDiagnoses} revisionReviews={projectRevisions} />
           </div>
         )}
 
@@ -666,11 +669,9 @@ function DiagnosisInboxSection({
         <div>
           <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
             <ClipboardList size={15} className="text-accent-strong" />
-            Diagnosis &amp; Revision Review Inbox
+            Diagnosis inbox
+            <InfoTip>Open a diagnosis event or revision to see ranked causes, stress tests, alternatives and review actions.</InfoTip>
           </h3>
-          <p className="text-xs text-muted">
-            Open any diagnosis event or the 2028 demand-growth revision (REV-C-002) to inspect evidence-ranked causes, stress tests, non-expansion alternatives, and human review actions.
-          </p>
         </div>
         <Badge tone="info">{diagnosisEvents.length + revisionReviews.length} items</Badge>
       </div>
@@ -684,21 +685,21 @@ function DiagnosisInboxSection({
           >
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex flex-wrap items-center gap-1.5">
-                <Badge tone="accent">{rev.id}</Badge>
                 <Badge tone="info">2028 Demand Growth (+25% to 1.5 GWh)</Badge>
                 <Badge tone={rev.status === 'APPROVED_DEMO' ? 'success' : rev.status === 'DECLINED' ? 'danger' : 'warning'}>
-                  {rev.status.replace(/_/g, ' ')}
+                  {humanize(rev.status)}
                 </Badge>
               </div>
-              <p className="font-semibold text-ink">
-                Proposed +{rev.proposedAdditionalKwp} kWp expansion review (Installed stays {rev.actualInstalledKwp} kWp until commissioning)
+              <p className="flex items-center gap-1 font-semibold text-ink">
+                Expansion +{rev.proposedAdditionalKwp} kWp
+                <InfoTip size={12}>Installed stays {rev.actualInstalledKwp} kWp until commissioning. Based on {rev.parentSnapshotId}.</InfoTip>
               </p>
               <p className="text-muted">
-                Incremental CAPEX: RM {NUM.format(rev.incrementalCapexRm)} · Net benefit: RM {NUM.format(rev.incrementalAnnualNetRm)}/yr · Simple payback: {rev.incrementalPaybackYears ? `${rev.incrementalPaybackYears.toFixed(2)} yrs` : 'N/A'} · Parent: {rev.parentSnapshotId}
+                CAPEX RM {NUM.format(rev.incrementalCapexRm)} · Net RM {NUM.format(rev.incrementalAnnualNetRm)}/yr · Payback {rev.incrementalPaybackYears ? `${rev.incrementalPaybackYears.toFixed(1)} yrs` : 'N/A'}
               </p>
             </div>
             <ButtonLink to={`/app/projects/${projectId}/monitor/review/${rev.id}`} size="sm" variant="primary" icon={<ArrowRight size={13} />}>
-              Review {rev.id}
+              Review
             </ButtonLink>
           </div>
         ))}
@@ -721,16 +722,17 @@ function DiagnosisInboxSection({
             >
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge tone={tone}>{diag.id}</Badge>
-                  <Badge tone="neutral">{diag.periodLabel}</Badge>
-                  <Badge tone="neutral">Status: {diag.status}</Badge>
+                  <Badge tone={tone}>{diag.periodLabel}</Badge>
+                  <Badge tone="neutral">{humanize(diag.status)}</Badge>
                   {diag.persistentTriggerMet && <Badge tone="danger">Persistent trigger met</Badge>}
                   {diag.insufficientEvidence && <Badge tone="warning">Insufficient coverage ({diag.coveragePct}%)</Badge>}
                   {diag.calibrationRequested && <Badge tone="sim">Calibration requested</Badge>}
                 </div>
                 <p className="font-medium text-ink">
-                  Baseline dev: {fmtPct(diag.baselineDeviationPct)} · Weather-adjusted residual: <strong>{fmtPct(diag.adjustedDeviationPct)}</strong>
-                  {topCause ? ` · Top hypothesis: ${topCause.label}` : ''}
+                  {topCause ? topCause.label : 'No likely cause yet'}
+                </p>
+                <p className="text-muted">
+                  vs baseline {fmtPct(diag.baselineDeviationPct)} · weather-adjusted <strong className="text-ink">{fmtPct(diag.adjustedDeviationPct)}</strong>
                 </p>
                 {diag.snoozeReason && (
                   <p className="text-[11px] text-muted">
@@ -745,6 +747,118 @@ function DiagnosisInboxSection({
           );
         })}
       </div>
+    </div>
+  );
+}
+
+type StepState = 'done' | 'current' | 'blocked' | 'todo';
+
+function InstallProgressCard({
+  milestones,
+  loaded,
+  adoptionHref,
+  onOpenSample,
+}: {
+  milestones: { id: string; title: string; status: string }[];
+  loaded: boolean;
+  adoptionHref: string;
+  onOpenSample: () => void;
+}) {
+  const done = milestones.filter((m) => m.status === 'COMPLETED_DEMO').length;
+  const firstOpen = milestones.findIndex((m) => m.status !== 'COMPLETED_DEMO');
+  const steps = milestones.map((m, i) => {
+    const state: StepState =
+      m.status === 'COMPLETED_DEMO'
+        ? 'done'
+        : i === firstOpen
+          ? m.status === 'DECLINED_DEMO'
+            ? 'blocked'
+            : 'current'
+          : 'todo';
+    return { ...m, state };
+  });
+  const next = firstOpen >= 0 ? milestones[firstOpen] : null;
+  const pct = milestones.length ? Math.round((done / milestones.length) * 100) : 0;
+
+  return (
+    <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 space-y-2">
+          <Badge tone="warning">Not installed yet</Badge>
+          <h2 className="flex items-center gap-1.5 text-lg font-semibold text-ink">
+            Road to monitoring
+            <InfoTip>
+              Monitoring starts once the system is installed and commissioning locks the baseline. Until then this page tracks the steps to get there.
+              You can explore a sample installed 200 kWp system meanwhile.
+            </InfoTip>
+          </h2>
+          {next ? (
+            <p className="text-sm text-muted">
+              Next step: <span className="font-medium text-ink">{next.title}</span>
+            </p>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <ButtonLink to={adoptionHref} variant="primary" icon={<ArrowRight size={15} />}>
+            Continue roadmap
+          </ButtonLink>
+          <Button variant="secondary" onClick={onOpenSample}>
+            View sample system
+          </Button>
+        </div>
+      </div>
+
+      <div className="mt-5">
+        <div className="mb-2 flex items-center justify-between text-xs text-muted">
+          <span>
+            {done} of {milestones.length || '–'} steps done
+          </span>
+          <span className="font-medium text-ink">{pct}%</span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-border/60">
+          <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${pct}%` }} />
+        </div>
+      </div>
+
+      {!loaded ? (
+        <p className="mt-5 text-sm text-muted">Loading steps…</p>
+      ) : (
+        <ol className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {steps.map((s, i) => (
+            <li
+              key={s.id}
+              aria-current={s.state === 'current' ? 'step' : undefined}
+              className={
+                'flex min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-sm ' +
+                (s.state === 'current'
+                  ? 'border-accent bg-accent/5'
+                  : s.state === 'blocked'
+                    ? 'border-warning/40 bg-warning/5'
+                    : 'border-border')
+              }
+            >
+              <span
+                className={
+                  'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ' +
+                  (s.state === 'done'
+                    ? 'bg-accent text-white'
+                    : s.state === 'current'
+                      ? 'border-2 border-accent text-accent'
+                      : s.state === 'blocked'
+                        ? 'bg-warning/15 text-warning'
+                        : 'bg-border/60 text-muted')
+                }
+              >
+                {s.state === 'done' ? <CheckCircle2 size={14} /> : s.state === 'blocked' ? <AlertTriangle size={13} /> : i + 1}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span title={s.title} className={'block truncate ' + (s.state === 'todo' ? 'text-muted' : 'font-medium text-ink')}>{s.title}</span>
+                <span className="block text-xs text-muted">{s.state === 'current' ? 'In progress' : s.state === 'todo' ? 'Up next' : humanize(s.status)}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }

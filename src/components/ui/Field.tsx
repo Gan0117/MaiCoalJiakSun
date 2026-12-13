@@ -1,5 +1,6 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
 import { cn } from './cn';
+import { InfoTip } from './InfoTip';
 
 export const inputClass =
   'h-10 w-full rounded-md border border-border-strong bg-surface px-3 text-sm text-ink placeholder:text-subtle focus:border-accent-strong focus:outline-none focus:ring-2 focus:ring-accent/50 disabled:bg-surface-sunken disabled:text-subtle';
@@ -21,26 +22,31 @@ export function FieldShell({
   trailing?: ReactNode;
   children: ReactNode;
 }) {
+  const hasLabelRow = Boolean(label) || Boolean(trailing) || Boolean(hint && !error);
   return (
-    <div>
-      <div className="mb-1.5 flex items-center justify-between gap-2">
-        <label htmlFor={htmlFor} className="text-[13px] font-medium text-ink">
-          {label}
-          {required && (
-            <span className="ml-0.5 text-danger" aria-hidden="true">
-              *
-            </span>
-          )}
-        </label>
+    <div className="min-w-0 max-w-full">
+      {hasLabelRow && <div className="mb-1.5 flex items-center justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-1">
+          <label htmlFor={htmlFor} className="text-[13px] font-medium text-ink">
+            {label}
+            {required && (
+              <span className="ml-0.5 text-danger" aria-hidden="true">
+                *
+              </span>
+            )}
+          </label>
+          {/* Field help lives behind the (i); the form shows labels only. */}
+          {hint && !error && <InfoTip size={13}>{hint}</InfoTip>}
+        </span>
         {trailing}
-      </div>
+      </div>}
       {children}
       {error ? (
         <p id={`${htmlFor}-error`} role="alert" className="mt-1 text-xs text-danger">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${htmlFor}-hint`} className="mt-1 text-xs text-muted">
+        <p id={`${htmlFor}-hint`} className="sr-only">
           {hint}
         </p>
       ) : null}

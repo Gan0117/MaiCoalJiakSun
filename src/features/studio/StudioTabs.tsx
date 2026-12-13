@@ -3,6 +3,7 @@
  * Every tab reads the same Studio evaluation (one revision); nothing here
  * recomputes policy, finance or blockers. Those come from the shared P02 engine.
  */
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CircleAlert, CircleCheck, CircleDashed, CircleHelp, CircleMinus, CircleX, ExternalLink } from 'lucide-react';
@@ -124,8 +125,9 @@ export function PolicyTab({ projectId }: { projectId: string }) {
       ]} />
       <div className="space-y-1">
         <Badge tone={scr.tone}>{scr.label}</Badge>
-        <p className="text-[12px] text-muted">
-          {res.readyToCommit ? 'Screening prerequisites are evidenced.' : 'Not ready to commit.'} Screening readiness is not official approval.
+        <p className="flex items-center gap-1 text-[12px] text-muted">
+          {res.readyToCommit ? 'Ready for review' : 'Not ready to commit'}
+          <InfoTip size={12}>Preliminary screening against demo policy versions; not official approval. Confirm with the authority before relying on it.</InfoTip>
         </p>
         <RevisionNote ev={ev} />
       </div>
@@ -146,7 +148,6 @@ export function PolicyTab({ projectId }: { projectId: string }) {
       <Link to={`/app/projects/${projectId}/policy`} className="inline-flex items-center gap-1 text-[12px] font-medium text-accent-strong hover:underline">
         Open Policy Centre <ArrowRight size={12} />
       </Link>
-      <p className="text-[11px] text-subtle">Preliminary screening against demo policy versions. Confirm with the authority before relying on it.</p>
     </div>
   );
 }
@@ -161,14 +162,13 @@ function RuleList({ rules }: { rules: RuleRow[] }) {
         return (
           <li key={`${r.versionId}-${r.ruleId}`} className="space-y-1 px-3 py-2 text-[12px]">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-medium text-ink">{title(r.ruleId)}</span>
+              <span className="flex items-center gap-1 font-medium text-ink">{title(r.ruleId)}{r.explanation && <InfoTip size={12}>{r.explanation}</InfoTip>}</span>
               <Badge tone={st.tone} icon={st.icon}>{st.label}</Badge>
             </div>
             <dl className="grid grid-cols-[auto_1fr] gap-x-2 text-muted">
               <dt>Actual</dt><dd className="text-ink">{r.actual}</dd>
               <dt>Expected</dt><dd className="text-ink">{r.expected}</dd>
             </dl>
-            <p className="text-muted">{r.explanation}</p>
             {r.requiredEvidence.length > 0 && <p className="text-subtle">Evidence: {r.requiredEvidence.join('; ')}</p>}
             {r.sourceUrl && (
               <a href={r.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent-strong hover:underline">
@@ -233,7 +233,6 @@ export function FinanceTab({ projectId, pathway }: { projectId: string; pathway:
       </dl>
       {fin && fin.budgetFeasible === false && <p className="text-[12px] text-danger">Over the approved budget. Try a loan or PPA pathway, or a smaller layout.</p>}
       <RevisionNote ev={ev} />
-      <p className="text-[11px] text-subtle">Indicative figures from demo assumptions, not quotes.</p>
       <Link to={`/app/projects/${projectId}/finance`} className="inline-flex items-center gap-1 text-[12px] font-medium text-accent-strong hover:underline">
         Open Finance Hub <ArrowRight size={12} />
       </Link>
@@ -415,7 +414,6 @@ export function RoadmapTab({ projectId }: { projectId: string }) {
           })} />
         </>
       )}
-      <p className="text-[11px] text-subtle">An internal decision does not imply external permits or approvals.</p>
       <Link
         to={`/app/projects/${projectId}/adoption${pathway ? `?scenario=${encodeURIComponent(pathway.id)}` : ''}`}
         className="inline-flex items-center gap-1 text-[12px] font-medium text-accent-strong hover:underline"

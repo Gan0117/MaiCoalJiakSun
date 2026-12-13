@@ -3,6 +3,7 @@
  * factory-bound "Open Studio" action. States are truthful: a factory without
  * a supported model says so instead of borrowing another factory's model.
  */
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useNavigate } from 'react-router-dom';
 import { Box, Building2, ChevronDown, ClipboardCheck, History, LandPlot, ScanEye, X } from 'lucide-react';
 import type { SiteDesign } from '@/features/gis/useSiteDesign';
@@ -67,11 +68,10 @@ export function FactorySummary({ factory, onClose, design, onZoomRoof }: { facto
                 <Stat k="Solar access" v={design.access == null ? '—' : `${(design.access * 100).toFixed(1)}%`} hint="Modelled geometric sun-path access" />
               </dl>
             ) : (
-              <p className="mt-1.5 text-[12px] text-muted">3D model only: no roof geometry, so no panel layout or production.</p>
+              <p className="mt-1.5 text-[12px] text-muted">3D model only</p>
             )}
           </section>
         )}
-        {factory.studio !== 'INTERACTIVE' && <p className="mt-2 rounded-lg bg-surface-sunken px-2.5 py-2 text-[12px] text-muted">{factory.studioNote}</p>}
 
         {/* Monthly chart always visible; details folded away */}
         {k && k.panels > 0 && (
@@ -87,10 +87,14 @@ export function FactorySummary({ factory, onClose, design, onZoomRoof }: { facto
             {factory.projectId && <Item k="Record" v={`${factory.projectId}${factory.historyProjectIds.length ? ` · history ${factory.historyProjectIds.join(', ')}` : ''}`} />}
             {design?.panelSource && <Item k="Panels" v={design.panelSource} />}
           </dl>
-          <p className="mt-2 text-[11px] leading-snug text-subtle">
-            {factory.provenanceNote}
-            {k && ` ${design?.geo?.resource.label ?? ''} Solar access is a geometric sun-path model; no weather, diffuse light or LIDAR.`}
-          </p>
+          <div className="mt-2 flex items-center gap-1 text-[11px] text-subtle">
+            Data source
+            <InfoTip>
+              {factory.provenanceNote}
+              {factory.studio !== 'INTERACTIVE' && ` ${factory.studioNote}`}
+              {k && ` ${design?.geo?.resource.label ?? ''} Solar access is a geometric sun-path model; no weather, diffuse light or LIDAR.`}
+            </InfoTip>
+          </div>
         </Fold>
       </div>
 

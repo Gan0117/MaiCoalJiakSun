@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/InfoTip';
 import { Download } from 'lucide-react';
 import type { FinanceResult } from '@/domain/finance/calculations';
 import { Button } from '@/components/ui/Button';
@@ -21,8 +22,9 @@ export function FinanceDataTable({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted">
-          Complete Year 0–{rows.length - 1} projection grouped by Energy, Revenue &amp; Costs, and Cashflow. Year 0 shows initial equity outlay; operational cells are not applicable.
+        <p className="flex items-center gap-1 text-xs text-muted">
+          Year 0–{rows.length - 1}
+          <InfoTip size={12}>Grouped by Energy, Revenue &amp; Costs, and Cashflow. Year 0 shows initial equity outlay; operational cells are not applicable.</InfoTip>
         </p>
         <Button
           size="sm"
@@ -71,7 +73,7 @@ export function FinanceDataTable({
               <th className="px-2.5 py-1.5 font-medium">Cumulative</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border font-mono">
+          <tbody className="divide-y divide-border tabular-nums">
             {rows.map((row) => (
               <tr key={row.year} className="hover:bg-surface-sunken/70">
                 <td className="sticky left-0 bg-surface px-3 py-2 text-left font-sans font-semibold text-ink">

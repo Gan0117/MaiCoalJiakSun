@@ -3,6 +3,7 @@
  * site boundary, then the building footprint and height. Map clicks place
  * corners; the page owns the drawing state and validation.
  */
+import { InfoTip } from '@/components/ui/InfoTip';
 import { Check, Factory as FactoryIcon, Undo2, X } from 'lucide-react';
 import { ringAreaM2, type LonLat } from '@/domain/geometry/polygon';
 import { Button } from '@/components/ui/Button';
@@ -59,7 +60,6 @@ export function AddFactoryPanel({ draft, points, error, onChange, onNext, onUndo
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[15px] font-semibold leading-tight text-ink">{draft.edit ? 'Edit' : 'Add'} {draft.code}</h2>
-          <p className="mt-0.5 text-[12px] text-muted">Define the site on the map</p>
         </div>
         <button type="button" aria-label="Cancel adding a factory" onClick={onCancel} className="rounded-md p-1 text-subtle hover:bg-surface-sunken hover:text-ink">
           <X size={16} />
@@ -107,15 +107,15 @@ export function AddFactoryPanel({ draft, points, error, onChange, onNext, onUndo
 
         {draft.step === 'boundary' && (
           <div>
-            <p className="text-ink">Click the map to place the corners of the whole site, then press Finish or double-click.</p>
+            <p className="flex items-center gap-1 font-medium text-ink">Draw site boundary <InfoTip>Click the map to place the corners of the whole site, then press Finish or double-click.</InfoTip></p>
             <Measure points={points.length} area={area} />
           </div>
         )}
 
         {draft.step === 'building' && (
           <div className="space-y-3">
-            <p className="text-ink">
-              {planned ? 'Draw where the planned building will stand, inside the site boundary.' : 'Trace the building outline inside the site boundary.'}
+            <p className="flex items-center gap-1 font-medium text-ink">
+              Draw building <InfoTip>{planned ? 'Draw where the planned building will stand, inside the site boundary.' : 'Trace the building outline inside the site boundary.'}</InfoTip>
             </p>
             <Measure points={points.length} area={area} />
             {draft.boundary && <p className="text-[12px] text-muted">Site area {fmtArea(ringAreaM2(draft.boundary))}</p>}
@@ -137,7 +137,6 @@ export function AddFactoryPanel({ draft, points, error, onChange, onNext, onUndo
             {error}
           </p>
         )}
-        <p className="mt-3 text-[11px] leading-snug text-subtle">Drawn shapes are your own estimate, not a surveyed or official boundary.</p>
       </div>
 
       <footer className="flex flex-col gap-1.5 border-t border-border px-4 py-3">
