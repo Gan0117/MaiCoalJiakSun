@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useEffect, useState } from 'react';
 import { services } from '@/services';
 import { useSession } from '@/stores/session';
@@ -21,8 +22,7 @@ export function Development() {
   }, [attempt]);
   const names = ms ? ['Rendah','Asas','Tinggi'] : ['Low','Base','High'];
   return <section className="regional-card rp-gap">
-    <h2>{developer ? 'EBP9 · ' : ''}{ms ? 'Cadangan pembuatan' : 'Proposed manufacturing development'}</h2>
-    <p>{ms ? 'Sumber: model penilaian demo · Sasaran 2029 · Tiada bacaan sebenar' : 'Shared demo assessment · Target commissioning 2029 · No actual readings'}</p>
+    <h2 className="flex items-center gap-1.5">{developer ? 'EBP9 · ' : ''}{ms ? 'Cadangan pembuatan' : 'Proposed manufacturing development'}<InfoTip>{ms ? 'Sumber: model penilaian demo · Sasaran 2029 · Tiada bacaan sebenar. Semak teduhan bangunan bersebelahan dan permintaan serentak sebelum mencadangkan perkongsian tenaga.' : 'Shared demo assessment · target commissioning 2029 · no actual readings. Check shading from the neighbouring block and matching daytime demand before considering shared energy.'}</InfoTip></h2>
     {!cases ? <p role="status">{ms ? 'Memuatkan…' : 'Loading…'}</p> : cases.length !== 3 ?
       <button className="regional-button" onClick={() => retry(attempt+1)}>{ms ? 'Cuba lagi' : 'Estimates unavailable · Retry'}</button> :
       <div className="rp-cases">{cases.map((row,i) => <article key={names[i]}>
@@ -34,7 +34,5 @@ export function Development() {
           <div className="regional-overlap"><dt>{ms ? 'Lebihan tahunan' : 'Annual surplus'}</dt><dd>{row.surplusKwh/1000} MWh</dd></div>
         </dl>
       </article>)}</div>}
-    <p className="rp-gap">{ms ? 'Semak teduhan bangunan bersebelahan dan permintaan serentak sebelum mencadangkan perkongsian tenaga. Bukti masih belum mencukupi.' :
-      'Check shading from the proposed neighbouring block and matching daytime demand before considering shared energy. Eligibility remains unverified.'}</p>
   </section>;
 }

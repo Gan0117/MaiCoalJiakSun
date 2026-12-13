@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
@@ -95,6 +96,7 @@ export function RegionalMap({ filter, setFilter }: { filter: RegionalFilter; set
   });
   return <div className="regional-charts rp-geo">
     <section className="regional-card">
+      <h2 className="flex items-center gap-1.5">{ms ? 'Zon' : 'Zones'}<InfoTip>{ms ? 'Pilih zon. Angka menunjukkan bilangan perniagaan terjejas daripada jumlah pelapor. Lokasi zon anggaran sahaja.' : 'Select a zone. Each label shows businesses affected out of those reporting. Pins mark approximate zones; business locations stay private.'}</InfoTip></h2>
       <div className="rp-picker">
         <select aria-label={t.barriers} value={layer} onChange={e => change(e.target.value as Barrier)}>
           {barriers.map(key => <option key={key} value={key}>{t.barrierLabels[key]}</option>)}
@@ -103,7 +105,6 @@ export function RegionalMap({ filter, setFilter }: { filter: RegionalFilter; set
           {satellite ? (ms ? 'Jalan' : 'Streets') : (ms ? 'Satelit' : 'Satellite')}
         </button>
       </div>
-      <p>{ms ? 'Pilih zon. Angka menunjukkan bilangan perniagaan terjejas daripada jumlah pelapor.' : 'Select a zone. Each label shows businesses affected out of those reporting.'}</p>
       <div className="rp-map" hidden={status === 'offline'} ref={container}/>
       {status !== 'ready' && <p role="status">{status === 'loading' ? (ms ? 'Memuatkan peta…' : 'Loading map…') :
         (ms ? 'Peta tidak tersedia. Pilih zon di bawah.' : 'Map unavailable. Choose a zone below.')}</p>}
@@ -113,11 +114,9 @@ export function RegionalMap({ filter, setFilter }: { filter: RegionalFilter; set
         const pin = pins[id];
         return status === 'ready' && pin ? createPortal(button, pin, id) : <span key={id}>{button}</span>;
       })}
-      <p>{ms ? 'Lokasi zon anggaran sahaja.' : 'Pins mark approximate zones. Business locations stay private.'}</p>
     </section>
     <section className="regional-card">
-      <h2>{t.zones[filter.zoneId]}</h2>
-      <p>{t.barriersHint}</p>
+      <h2 className="flex items-center gap-1.5">{t.zones[filter.zoneId]}<InfoTip>{t.barriersHint}</InfoTip></h2>
       {data && <ul className="regional-chart">{barriers.map(key => <li key={key} className="regional-chart-row">
         <span>{t.barrierLabels[key]}</span><strong>{data.counts[key]} / {data.denominator}</strong>
         <div className="regional-track"><span style={{width: 100 * data.counts[key] / data.denominator + '%'}}/></div>

@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/InfoTip';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
 import { InterventionLab } from './InterventionLab';
@@ -52,7 +53,7 @@ export default function RegionalOverviewPage() {
         role === 'REGIONAL' ? <Overview section={tab[0]} /> : (
           <section className="regional-card regional-gate">
             <span className="regional-icon"><LockKeyhole size={24} aria-hidden="true" /></span>
-            <div><h2>{t.access}</h2><p>{t.accessDetail}</p></div>
+            <div><h2 className="flex items-center gap-1.5">{t.access}<InfoTip>{t.accessDetail}</InfoTip></h2></div>
             <button className="regional-button regional-button-primary" type="button" onClick={() => setRole('REGIONAL')}>
               {t.switchRole}<ArrowRight size={17} aria-hidden="true" />
             </button>
@@ -164,11 +165,11 @@ function Overview({ section }: { section: string }) {
 
           <div className="regional-charts">
             <section className="regional-card regional-funnel">
-              <h2>{t.funnel}</h2><p>{t.funnelHint}</p>
+              <h2 className="flex items-center gap-1.5">{t.funnel}<InfoTip>{t.funnelHint}</InfoTip></h2>
               {stages ? <Chart rows={stageRows} denominator={stages.denominator} numbers={numbers} /> : <p className="regional-chart-empty">{t.insufficient}</p>}
             </section>
             <section className="regional-card regional-barriers">
-              <h2>{t.barriers}</h2><p>{t.barriersHint}</p>
+              <h2 className="flex items-center gap-1.5">{t.barriers}<InfoTip>{t.barriersHint}</InfoTip></h2>
               {barriers ? (
                 <>
                   <Chart rows={barrierRows} denominator={barriers.denominator} numbers={numbers} />
