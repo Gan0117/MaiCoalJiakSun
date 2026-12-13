@@ -7,6 +7,7 @@
  * model is known, otherwise the requested bounds or point.
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { fromLocalMetres, type LonLat } from '@/domain/geometry/polygon';
 import { factoryBounds, STATE_LABEL, type Factory } from '@/domain/enterprise/factories';
 import { useAsync } from '@/hooks/useAsync';
@@ -42,7 +43,13 @@ interface Props {
 }
 
 export function Environment3D({ factories, matching, selectedFactoryId, fly, camera, leftInset, onFactoryClick, onFeatureClick, onOrbitChange, onUnavailable }: Props) {
-  const gis = useGis();
+  const gis = useGis(useShallow((s) => ({
+    drawnSites: s.drawnSites,
+    layers: s.layers,
+    selectedFeatureId: s.selectedFeatureId,
+    multiSelectIds: s.multiSelectIds,
+    siteDesign: s.siteDesign,
+  })));
   const role = useSession((s) => s.role);
   const features = useAsync((_s) => services.getMapFeatures({ role }), [role]);
   const defaults = useAsync((_s) => services.getMapDefaults(), []);

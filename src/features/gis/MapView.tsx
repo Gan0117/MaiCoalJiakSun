@@ -17,6 +17,7 @@ import { addGroundTextures } from './groundTextures';
 import { SITE_LAYER_ID, SITE_MIN_ZOOM, SiteLayer, type SiteLayerOptions, type SiteSpec } from './siteLayer';
 import { ENV_LAYER_ID, EnvLayer } from './envLayer';
 import { fromLocalMetres } from '@/domain/geometry/polygon';
+import { prefersReducedMotion } from '@/lib/webgl';
 
 const DEFAULT_SITE_OPTIONS: SiteLayerOptions = { models: true, solarAccess: false, panels: true, dimensions: true, scenery: true };
 
@@ -200,13 +201,26 @@ export default function MapView(props: MapViewProps) {
         latest.current.onMapDoubleClick();
       }
     });
+    let hoverRaf: number | null = null;
+    let lastMousePt: maplibregl.Point | null = null;
     map.on('mousemove', (e) => {
-      const hits = latest.current.drawing ? [] : map.queryRenderedFeatures(e.point, { layers: FEATURE_LAYERS.filter((l) => map.getLayer(l)) });
-      map.getCanvas().style.cursor = latest.current.drawing ? 'crosshair' : hits.length ? 'pointer' : '';
+      if (latest.current.drawing) {
+        map.getCanvas().style.cursor = 'crosshair';
+        return;
+      }
+      lastMousePt = e.point;
+      if (hoverRaf != null) return;
+      hoverRaf = requestAnimationFrame(() => {
+        hoverRaf = null;
+        if (!lastMousePt || latest.current.drawing || !mapRef.current) return;
+        const hits = map.queryRenderedFeatures(lastMousePt, { layers: FEATURE_LAYERS.filter((l) => map.getLayer(l)) });
+        map.getCanvas().style.cursor = hits.length ? 'pointer' : '';
+      });
     });
 
     return () => {
       window.clearTimeout(timeout);
+      if (hoverRaf != null) cancelAnimationFrame(hoverRaf);
       markers.current.forEach((m) => m.remove());
       map.remove();
       mapRef.current = null;
@@ -498,14 +512,14 @@ export default function MapView(props: MapViewProps) {
     covered.current = false;
     stopOrbit();
     map.setStyle(next.url!, { diff: false });
-    map.easeTo({ pitch: next.threeD ? 50 : 0, bearing: next.threeD ? map.getBearing() || -20 : 0, duration: 600 });
+    map.easeTo({ pitch: next.threeD ? 50 : 0, bearing: next.threeD ? map.getBearing() || -20 : 0, duration: prefersReducedMotion() ? 0 : 600 });
   }, [props.mapStyle]);
 
   useEffect(() => {
     const map = mapRef.current;
     const f = props.flyTo;
     if (!map || !f) return;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduce = prefersReducedMotion();
     if (f.bounds) {
       // Leave room for the left panel and for marker labels, which extend right of their pin.
       const w = map.getContainer().clientWidth;
@@ -538,7 +552,7 @@ export default function MapView(props: MapViewProps) {
     const map = mapRef.current;
     const c = props.cameraCommand;
     if (!map || !c) return;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduce = prefersReducedMotion();
     const d = reduce ? 0 : 700;
     if (c.kind !== 'orbit') stopOrbit();
     if (c.kind === 'top') map.easeTo({ pitch: 0, duration: d });

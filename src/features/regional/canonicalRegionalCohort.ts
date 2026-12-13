@@ -1,0 +1,23 @@
+// Synthetic cohort from EnerPath_AI_Canonical_Mock_Data.json, for the demo service only.
+export const CANONICAL_REGIONAL_COHORT = [
+  {"id":"REG-01","zoneId":"ZONE-KULAI","stage":"IMPLEMENTED","capacityKwp":100,"barriers":[],"consented":true,"segment":"SMALL_TEST"},
+  {"id":"REG-02","zoneId":"ZONE-KULAI","stage":"SIGNED","capacityKwp":150,"barriers":[],"consented":true,"segment":"SMALL_TEST"},
+  {"id":"REG-03","zoneId":"ZONE-KULAI","stage":"FINANCED","capacityKwp":200,"barriers":[],"consented":true,"segment":"SMALL_TEST"},
+  {"id":"REG-04","zoneId":"ZONE-KULAI","stage":"RFQ","capacityKwp":250,"barriers":[],"consented":true,"segment":"GENERAL"},
+  {"id":"REG-05","zoneId":"ZONE-KULAI","stage":"FEASIBLE","capacityKwp":300,"barriers":[],"consented":true,"segment":"GENERAL"},
+  {"id":"REG-06","zoneId":"ZONE-KULAI","stage":"ASSESSED","capacityKwp":100,"barriers":["FINANCE"],"consented":true,"segment":"GENERAL"},
+  {"id":"REG-07","zoneId":"ZONE-KULAI","stage":"ASSESSED","capacityKwp":150,"barriers":["LANDLORD"],"consented":true,"segment":"GENERAL"},
+  {"id":"REG-08","zoneId":"ZONE-KULAI","stage":"ASSESSED","capacityKwp":200,"barriers":["FINANCE","LANDLORD"],"consented":true,"segment":"GENERAL"},
+  {"id":"REG-09","zoneId":"ZONE-KULAI","stage":"ASSESSED","capacityKwp":250,"barriers":["POLICY"],"consented":true,"segment":"GENERAL"},
+  {"id":"REG-10","zoneId":"ZONE-KULAI","stage":"ASSESSED","capacityKwp":300,"barriers":["TECHNICAL"],"consented":true,"segment":"GENERAL"},
+  {"id":"REG-11","zoneId":"ZONE-SEDENAK","stage":"IMPLEMENTED","capacityKwp":100,"barriers":[],"consented":true,"segment":"GENERAL"},
+  {"id":"REG-12","zoneId":"ZONE-SEDENAK","stage":"RFQ","capacityKwp":150,"barriers":[],"consented":true,"segment":"GENERAL"},
+  {"id":"REG-13","zoneId":"ZONE-SEDENAK","stage":"FEASIBLE","capacityKwp":200,"barriers":[],"consented":true,"segment":"GENERAL"},
+  {"id":"REG-14","zoneId":"ZONE-SEDENAK","stage":"ASSESSED","capacityKwp":250,"barriers":["FINANCE"],"consented":true,"segment":"GENERAL"},
+  {"id":"REG-15","zoneId":"ZONE-SEDENAK","stage":"ASSESSED","capacityKwp":300,"barriers":["POLICY","LANDLORD"],"consented":true,"segment":"GENERAL"},
+  {"id":"REG-16","zoneId":"ZONE-SEDENAK","stage":"ASSESSED","capacityKwp":100,"barriers":["FINANCE","POLICY"],"consented":true,"segment":"GENERAL"},
+  {"id":"REG-17","zoneId":"ZONE-SEDENAK","stage":"ASSESSED","capacityKwp":150,"barriers":["FINANCE"],"consented":true,"segment":"GENERAL"},
+  {"id":"REG-18","zoneId":"ZONE-SEDENAK","stage":"ASSESSED","capacityKwp":200,"barriers":["LANDLORD"],"consented":true,"segment":"GENERAL"},
+  {"id":"REG-19","zoneId":"ZONE-SEDENAK","stage":"ASSESSED","capacityKwp":250,"barriers":["POLICY"],"consented":true,"segment":"GENERAL"},
+  {"id":"REG-20","zoneId":"ZONE-SEDENAK","stage":"ASSESSED","capacityKwp":300,"barriers":["TECHNICAL"],"consented":true,"segment":"GENERAL"},
+] as const;

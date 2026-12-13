@@ -78,7 +78,7 @@ export interface MapViewProps {
 
 const CLICKABLE = ['co-extrude', 'co-roofs', 'co-ghost', 'co-ghost-roofs', 'co-plot-fill', 'co-drawn-fill'];
 const SHADOW_MIN_ZOOM = 13;
-const MAX_OSM_CASTERS = 6000;
+const MAX_OSM_CASTERS = 1500;
 const FALLBACK_HEIGHT_M = 6;
 /** From this height OSM buildings get a glass curtain wall. */
 const GLASS_TOWER_M = 45;
@@ -577,7 +577,6 @@ export function MapView(props: MapViewProps) {
       features = [];
     }
     for (const f of features) {
-      if (osm.length >= MAX_OSM_CASTERS) break;
       const key = f.id ?? JSON.stringify((f.geometry as Polygon).coordinates?.[0]?.[0]);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -589,7 +588,7 @@ export function MapView(props: MapViewProps) {
           if (f.id != null) hidden.add(f.id);
           continue;
         }
-        osm.push({ ring, heightM });
+        if (osm.length < MAX_OSM_CASTERS) osm.push({ ring, heightM });
       }
     }
     casters.current.osm = osm;
@@ -665,6 +664,13 @@ export function MapView(props: MapViewProps) {
   function syncMarkers(map: MLMap) {
     const p = latest.current;
     const refs = markerRefs.current;
+    const activeIds = new Set(p.markers.map((m) => m.id));
+    for (const [id, ref] of refs) {
+      if (!activeIds.has(id)) {
+        ref.marker.remove();
+        refs.delete(id);
+      }
+    }
     for (const m of p.markers) {
       let ref = refs.get(m.id);
       if (!ref) {
@@ -677,6 +683,8 @@ export function MapView(props: MapViewProps) {
         });
         ref = { el, marker: new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -6] }).setLngLat(m.anchor).addTo(map) };
         refs.set(m.id, ref);
+      } else {
+        ref.marker.setLngLat(m.anchor);
       }
       ref.el.textContent = m.planned ? `${m.code} · planned` : m.code;
       ref.el.dataset.emphasis = m.emphasis;
@@ -691,17 +699,53 @@ export function MapView(props: MapViewProps) {
     const map = mapRef.current;
     if (!map || !ready.current) return;
     syncAll(map);
-    collectCasters(map);
-    updateShadows(map);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.features, props.drawnSites, props.layers, props.emphasis, props.selectedIds, props.markers, props.imagery]);
 
-  // Sun time: recompute shadows only, on the next frame.
+  // Re-collect shadow casters only when building geometry or layer visibility changes (not on marker/selection clicks).
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready.current) return;
-    const id = requestAnimationFrame(() => updateShadows(map));
-    return () => cancelAnimationFrame(id);
+    collectCasters(map);
+    updateShadows(map);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.features, props.drawnSites, props.layers, props.imagery]);
+
+  const lastShadowUpdateRef = useRef(0);
+  const shadowTimerRef = useRef<number | null>(null);
+
+  // Clean up any pending trailing shadow timer on unmount.
+  useEffect(() => {
+    return () => {
+      if (shadowTimerRef.current !== null) {
+        window.clearTimeout(shadowTimerRef.current);
+        shadowTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  // Sun time: true leading + trailing 48ms throttle so continuous playback updates smoothly.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready.current) return;
+    const now = performance.now();
+    const elapsed = now - lastShadowUpdateRef.current;
+    if (elapsed >= 48) {
+      if (shadowTimerRef.current !== null) {
+        window.clearTimeout(shadowTimerRef.current);
+        shadowTimerRef.current = null;
+      }
+      lastShadowUpdateRef.current = now;
+      updateShadows(map);
+    } else if (shadowTimerRef.current === null) {
+      shadowTimerRef.current = window.setTimeout(() => {
+        shadowTimerRef.current = null;
+        const m = mapRef.current;
+        if (!m || !ready.current) return;
+        lastShadowUpdateRef.current = performance.now();
+        updateShadows(m);
+      }, 48 - elapsed);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.sunAt, props.shadows]);
 

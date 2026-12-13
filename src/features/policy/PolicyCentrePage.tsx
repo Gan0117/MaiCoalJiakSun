@@ -84,8 +84,10 @@ export default function PolicyCentrePage() {
 
   const focusedRecord = catalogue.find((v) => v.id === focusedId) ?? catalogue[0];
   const focusedEval =
-    bundle?.policyResults.find((r) => r.policyId === focusedRecord?.id) ??
-    (bundle?.policy.policyId === focusedRecord?.id ? bundle.policy : undefined);
+    bundle && focusedRecord
+      ? bundle.policyResults.find((r) => r.policyId === focusedRecord.id) ??
+        (bundle.policy.policyId === focusedRecord.id ? bundle.policy : undefined)
+      : undefined;
 
   function updateCounterfactual(mutator: (next: ScenarioDraftInput) => void) {
     const source = counterfactual ?? draft.scenarioInput;

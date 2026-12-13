@@ -5,8 +5,30 @@
  * - evaluateScenario returns frozen results for canonical inputs and a
  *   computed P02 bundle for typed editable drafts.
  */
-import type { AcquisitionTask, ExtractedField, ProjectMode, ProjectSummary, ScenarioResult } from '@/contracts/domain';
+import type { AcquisitionTask, ExtractedField, ProjectMode, ProjectSummary, Role, ScenarioResult } from '@/contracts/domain';
 import type { CanonicalFixture, FixtureBill } from '@/contracts/fixture';
+import type {
+  CopilotMessage,
+  DiagnosisEventRecord,
+  ExpansionCase,
+  FinanceApplication,
+  FundingSourceRecord,
+  LandlordProposal,
+  MonitoringAlertSettings,
+  MonitoringObservation,
+  ProviderDirectoryEntry,
+  Quote,
+  QuoteSensitivityResult,
+  RegionalAggregateDto,
+  ReportRecord,
+  RevisionProposal,
+} from '@/contracts/p04';
+import { lookupQuoteBSensitivity, type CanonicalFinancialRow } from '@/domain/adoption/quotes';
+import { buildReportRecord, type BuildReportInput } from '@/domain/adoption/reports';
+import { buildNonExpansionAlternatives } from '@/domain/monitoring/revisions';
+import { generateCopilotResponse } from '@/domain/adoption/copilot';
+import { usePrivacy } from '@/features/privacy/privacyStore';
+import { getDemoRegionalAggregate } from '@/features/regional/demoRegionalService';
 import { emit } from '@/stores/events';
 import { getFixture } from '@/fixtures/loader';
 import type {
@@ -34,7 +56,18 @@ import { createPolicyDraft, createPolicyRollbackDraft, publishPolicyDraft, recor
 import type { RankingObjective } from '@/domain/optimisation/ranking';
 import { findPolicyAdminDraft, getPublishedPolicyAdminVersions, readPolicyAdminDrafts, useP02PolicyAdmin } from '@/stores/p02PolicyAdmin';
 
-export type FaultableMethod = 'listProjects' | 'getSite' | 'getMapFeatures' | 'extractDocument' | 'enrichAssessment' | 'evaluateScenario';
+export type FaultableMethod =
+  | 'listProjects'
+  | 'getSite'
+  | 'getMapFeatures'
+  | 'extractDocument'
+  | 'enrichAssessment'
+  | 'evaluateScenario'
+  | 'getQuotes'
+  | 'getFinanceApplication'
+  | 'getMonitoringObservations'
+  | 'sendCopilotMessage'
+  | 'generateReport';
 
 export interface MockOptions {
   latencyMs?: number;
@@ -157,7 +190,7 @@ export class MockServiceAdapter implements ServiceAdapter {
             name: ref.company.name,
             detail: `${ref.company.industry}. ${ref.company.address}`,
             source: ref.company.source,
-            disclaimer: 'Public industry reference only — not a participant. Bills, finance and ownership shown in EnerPath are synthetic and are NOT this company’s data.',
+            disclaimer: 'Public industry reference only — not a participant. Bills, finance and ownership shown in MaiCoalJiakSun are synthetic and are NOT this company’s data.',
           },
         ];
     const missingEvidence = [
@@ -619,6 +652,492 @@ export class MockServiceAdapter implements ServiceAdapter {
     const g = this.fx.geometry;
     const panels = kwp == null ? 0 : Math.min(g.maxPanels, Math.round((kwp * 1000) / moduleW));
     return { siteId, kind: 'EXISTING', anchor: [loc[0], loc[1]], geometry: g, proposedPanelCount: panels, moduleW, obstacleLabel: 'Rooftop plant / obstacle', resource };
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* Package 04 typed mock methods (backed by ENERPATH-FIXTURE-1.0.0)         */
+  /* ------------------------------------------------------------------------ */
+
+  async getQuotes(projectId: string, signal?: AbortSignal): Promise<Quote[]> {
+    await this.gate('getQuotes', signal, 0.4);
+    if (projectId !== 'PROJ-A' && projectId !== 'PROJ-C') return [];
+    const raw = (this.fx.quotes as {
+      id: string;
+      provider: string;
+      capacityKwp: number;
+      capexRm: number;
+      annualOmAfterIncludedRm: number | null;
+      includedOmYears: number;
+      workmanshipYears: number;
+      status: Quote['status'];
+      tenYearNominalCapexPlusOmRm: number | null;
+    }[]) ?? [];
+
+    return raw.map((q) => ({
+      id: q.id,
+      provider: q.provider,
+      isDemoProvider: true,
+      capacityKwp: q.capacityKwp,
+      equipment: q.id === 'QUOTE-C' ? 'Tier-1 500 Wp mono-PERC + string inverter + monitoring' : '500 Wp solar PV modules + grid-tied inverter (illustrative)',
+      capexRm: q.capexRm,
+      taxesRm: q.id === 'QUOTE-B' ? null : 0,
+      includedOmYears: q.includedOmYears,
+      annualOmAfterIncludedRm: q.annualOmAfterIncludedRm,
+      workmanshipYears: q.workmanshipYears,
+      performanceWarrantyYears: q.id === 'QUOTE-B' ? null : 25,
+      paymentSchedule: q.id === 'QUOTE-B' ? null : '20% deposit / 50% delivery / 30% commissioning (demo)',
+      exclusions:
+        q.id === 'QUOTE-B'
+          ? ['Annual O&M excluded / unspecified', 'Roof structural reinforcement excluded']
+          : ['Roof structural reinforcement & utility upgrade fees excluded'],
+      estimatedYieldKwhPerYr: 270000,
+      contractDurationYears: 10,
+      expiryDate: '2027-01-31',
+      modelType: 'CAPEX',
+      status: q.status,
+      tenYearNominalCapexPlusOmRm: q.tenYearNominalCapexPlusOmRm,
+      excerpt: `${q.provider}: ${q.capacityKwp} kWp DC turnkey CAPEX RM ${q.capexRm.toLocaleString('en-MY')}; ${q.includedOmYears} yr O&M included; workmanship ${q.workmanshipYears} yrs.`,
+      evidence: {
+        id: `E-${q.id}`,
+        quality: q.status === 'MISSING_SCOPE' ? 'MISSING' : 'ASSUMED',
+        origin: 'DEMO',
+        sourceLabel: `Fictional quotation fixture (${q.id})`,
+        observedAt: this.fx.asOf,
+      },
+    }));
+  }
+
+  async getQuoteBSensitivity(projectId: string, signal?: AbortSignal): Promise<QuoteSensitivityResult | null> {
+    await this.gate(null, signal, 0.2);
+    if (projectId !== 'PROJ-A' && projectId !== 'PROJ-C') return null;
+    const quotes = await this.getQuotes(projectId, signal);
+    const quoteB = quotes.find((q) => q.id === 'QUOTE-B');
+    if (!quoteB) return null;
+    const financials = (this.fx.financialResults as CanonicalFinancialRow[]) ?? [];
+    return lookupQuoteBSensitivity(financials, quoteB);
+  }
+
+  async getFinanceApplication(projectId: string, signal?: AbortSignal): Promise<FinanceApplication | null> {
+    await this.gate('getFinanceApplication', signal, 0.3);
+    if (projectId !== 'PROJ-A' && projectId !== 'PROJ-C') return null;
+    const raw = this.fx.financeApplication as {
+      id: string;
+      scenarioId: string;
+      state: FinanceApplication['state'];
+      requestedRm: number;
+      equityRm: number;
+      monthlyPaymentRm: number;
+      minOperatingReserveRm: number;
+      liquidityAfterEquityRm: number;
+      cashPurchaseFundingGapRm: number;
+      lenderDisplay: string;
+      approved: boolean;
+      documents: { name: string; state: 'MISSING' | 'RECEIVED_DEMO' }[];
+      workflow: FinanceApplication['state'][];
+    };
+    if (!raw) return null;
+    return {
+      id: raw.id,
+      projectId,
+      scenarioId: raw.scenarioId,
+      state: raw.state,
+      requestedRm: raw.requestedRm,
+      equityRm: raw.equityRm,
+      monthlyPaymentRm: raw.monthlyPaymentRm,
+      minOperatingReserveRm: raw.minOperatingReserveRm,
+      liquidityAfterEquityRm: raw.liquidityAfterEquityRm,
+      cashPurchaseFundingGapRm: raw.cashPurchaseFundingGapRm,
+      lenderDisplay: raw.lenderDisplay,
+      isDemoLender: true,
+      approved: raw.approved,
+      disbursed: false,
+      disbursementStatus: 'NOT_DISBURSED',
+      documents: raw.documents.map((d, i) => ({
+        id: `FDOC-${String(i + 1).padStart(2, '0')}`,
+        name: d.name,
+        state: d.state,
+        ownerRole: d.name.toLowerCase().includes('board') ? 'APPROVER' : d.name.toLowerCase().includes('site') ? 'PROVIDER' : 'BUSINESS',
+        required: true,
+        sharedWithLender: false,
+        nextAction: d.state === 'MISSING' ? `Upload or record ${d.name.toLowerCase()} before submission.` : 'Received in demo; select explicitly before sharing.',
+      })),
+      workflow: [...raw.workflow],
+      alternativePaths: [],
+      updatedAt: this.fx.asOf,
+    };
+  }
+
+  async listFundingSources(): Promise<FundingSourceRecord[]> {
+    await this.gate(null, undefined, 0.2);
+    return [
+      {
+        id: 'FUND-DEMO-BANK-A',
+        name: 'SME Solar Equipment Loan (Illustrative)',
+        institution: 'Demo Bank A (fictional)',
+        category: 'LOAN',
+        isDemo: true,
+        sourceLabel: 'ENERPATH-FIXTURE-1.0.0 — fictional lender',
+        updatedAt: this.fx.asOf,
+        summary: 'Illustrative 80% financing, 5% p.a., 10-year tenure. Not a real bank product or offer.',
+        disclaimer: 'Fictional demo institution — no bank partnership or pre-approval implied.',
+      },
+      {
+        id: 'FUND-DEMO-PPA-A',
+        name: 'Zero-Upfront Rooftop Solar PPA (Illustrative)',
+        institution: 'Demo Solar Investor A (fictional)',
+        category: 'PPA',
+        isDemo: true,
+        sourceLabel: 'ENERPATH-FIXTURE-1.0.0 — fictional PPA',
+        updatedAt: this.fx.asOf,
+        summary: 'Illustrative RM 0.35/kWh rate, 10-year term, RM 0 upfront. Subject to landlord consent & lease term.',
+        disclaimer: 'Fictional demo PPA — terms illustrative only.',
+      },
+      {
+        id: 'FUND-REF-GITA',
+        name: 'Green Investment Tax Allowance (GITA Asset) — Reference',
+        institution: 'MGTC (Public Reference)',
+        category: 'TAX_INCENTIVE',
+        isDemo: false,
+        sourceLabel: 'MGTC public programme page (S-GITA)',
+        sourceUrl: 'https://www.mgtc.gov.my/what-we-do/green-investment-tax-allowance-gita-asset-2024/',
+        updatedAt: this.fx.asOf,
+        summary: 'Excluded from base-case cashflows until eligibility and taxable income are verified by a tax advisor.',
+        disclaimer: 'Public reference only — no tax eligibility or endorsement implied.',
+      },
+    ];
+  }
+
+  async getLandlordProposal(projectId: string, signal?: AbortSignal): Promise<LandlordProposal | null> {
+    await this.gate(null, signal, 0.3);
+    if (projectId !== 'PROJ-A') return null;
+    const raw = this.fx.landlordProposal as {
+      id: string;
+      projectId: string;
+      scenarioId: string;
+      status: LandlordProposal['status'];
+      leaseEnd: string;
+      ppaTermEnd: string;
+      leaseYearsFrom2027: number;
+      ppaYears: number;
+      termGapYears: number;
+      required: string[];
+      shareFields: string[];
+      excludeFields: string[];
+    };
+    if (!raw) return null;
+    return {
+      ...raw,
+      scenarioRevision: 1,
+      proposedEquipmentSummary: '200 kWp DC rooftop PV array (400 × 500 Wp modules) + 180 kWac string inverter on main factory roof.',
+      installationZones: 'Usable roof zone [2,2,62,32] m (1,800 m²), clear of existing rooftop plant obstacle.',
+      expectedDisruptions: 'Estimated 3–4 weeks daytime roof works; scheduled 4-hour electrical tie-in shutdown.',
+      roofAccessTerms: 'Supervised contractor access during business hours; roof waterproofing warranty protocol required.',
+      maintenanceAndInsurance: 'Tenant/EPC maintains PV array and carries public liability & all-risks cover; landlord notified of works.',
+      endOfLeaseRestoration: '5-year gap between lease end (2031-12-31) and 10-year PPA end (2036-12-31) requires written renewal, buyout, or removal terms.',
+      tenantBenefitSummary: 'Projected on-site renewable electricity generation (detailed financials withheld unless tenant opts in).',
+      risks: [
+        '5-year gap between current lease expiry (2031-12-31) and assumed 10-year PPA term (2036-12-31).',
+        'Structural roof load capacity not yet verified by a professional engineer.',
+        'Layout or capacity changes after consent may invalidate prior landlord approval.',
+      ],
+      directTnbAccount: true,
+      multiTenant: false,
+    };
+  }
+
+  async listProviderDirectory(): Promise<ProviderDirectoryEntry[]> {
+    await this.gate(null, undefined, 0.2);
+    return [
+      {
+        id: 'PROV-SEDA-DIR',
+        name: 'SEDA Registered PV Service Provider (RPVSP) Directory',
+        kind: 'VERIFIED_DIRECTORY',
+        directorySource: 'SEDA Malaysia Official Directory (S-SEDA)',
+        sourceUrl: 'https://www.seda.gov.my/',
+        sourceDate: this.fx.asOf,
+        scope: 'Public reference directory for verifying registered solar installers in Malaysia.',
+        disclaimer: 'External public directory link only — MaiCoalJiakSun does not endorse or connect directly to listed providers.',
+      },
+      {
+        id: 'PROV-DEMO-A',
+        name: 'Demo Installer A (fictional)',
+        kind: 'FICTIONAL_DEMO',
+        directorySource: 'ENERPATH-FIXTURE-1.0.0',
+        sourceDate: this.fx.asOf,
+        scope: '200 kWp turnkey EPC (QUOTE-A: RM 600,000 CAPEX, RM 6,000/yr O&M).',
+        disclaimer: 'Fictional demo provider — not a real company or partner.',
+      },
+      {
+        id: 'PROV-DEMO-B',
+        name: 'Demo Installer B (fictional)',
+        kind: 'FICTIONAL_DEMO',
+        directorySource: 'ENERPATH-FIXTURE-1.0.0',
+        sourceDate: this.fx.asOf,
+        scope: '200 kWp turnkey EPC (QUOTE-B: RM 550,000 CAPEX, O&M missing).',
+        disclaimer: 'Fictional demo provider — not a real company or partner.',
+      },
+      {
+        id: 'PROV-DEMO-C',
+        name: 'Demo Installer C (fictional)',
+        kind: 'FICTIONAL_DEMO',
+        directorySource: 'ENERPATH-FIXTURE-1.0.0',
+        sourceDate: this.fx.asOf,
+        scope: '200 kWp turnkey EPC (QUOTE-C: RM 630,000 CAPEX, 5 yrs O&M included).',
+        disclaimer: 'Fictional demo provider — not a real company or partner.',
+      },
+    ];
+  }
+
+  async getMonitoringObservations(projectId: string, signal?: AbortSignal): Promise<MonitoringObservation[]> {
+    await this.gate('getMonitoringObservations', signal, 0.3);
+    if (projectId !== 'PROJ-C') return [];
+    const rows = (this.fx.monitoring as {
+      id: string;
+      siteId: string;
+      periodStart: string;
+      periodEnd: string;
+      baselineKwh: number | null;
+      weatherAdjustedKwh: number | null;
+      actualKwh: number | null;
+      coveragePct: number;
+      baselineDeviationPct: number | null;
+      adjustedDeviationPct: number | null;
+      status: MonitoringObservation['status'];
+      decision: string;
+      weatherEvidence?: string;
+    }[]) ?? [];
+
+    return rows.map((r) => ({
+      ...r,
+      gridImportKwh: null,
+      demandKwh: null,
+      billRm: null,
+      source: 'DEMO_FIXTURE',
+      sourceLabel: 'Synthetic future monitoring observation (ENERPATH-FIXTURE-1.0.0)',
+      cadence: 'MONTHLY',
+      isSimulated: true,
+    }));
+  }
+
+  async getDiagnosisEvents(projectId: string, signal?: AbortSignal): Promise<DiagnosisEventRecord[]> {
+    await this.gate(null, signal, 0.3);
+    if (projectId !== 'PROJ-C') return [];
+    const obsList = await this.getMonitoringObservations(projectId, signal);
+    const obsById = new Map(obsList.map((o) => [o.id, o]));
+    const raw = (this.fx.diagnosisEvents as {
+      id: string;
+      siteId: string;
+      baselineSnapshotId: string;
+      observationIds: string[];
+      baselineKwh: number | null;
+      adjustedKwh: number | null;
+      actualKwh: number | null;
+      candidateCauses: { label: string; evidenceIds: string[]; limitations: string[] }[];
+      status: DiagnosisEventRecord['status'];
+    }[]) ?? [];
+
+    return raw.map((d) => {
+      const obs = obsById.get(d.observationIds[0]);
+      const isRain = d.id === 'DIAG-OBS-RAIN';
+      const isMissing = d.id === 'DIAG-OBS-MISSING';
+      const isPersistent = d.id === 'DIAG-OBS-FAULT-2';
+      return {
+        id: d.id,
+        siteId: d.siteId,
+        projectId,
+        baselineSnapshotId: d.baselineSnapshotId,
+        observationIds: [...d.observationIds],
+        periodLabel: obs?.periodStart.slice(0, 7) ?? '2027-03',
+        baselineKwh: d.baselineKwh,
+        adjustedKwh: d.adjustedKwh,
+        actualKwh: d.actualKwh,
+        baselineDeviationPct: obs?.baselineDeviationPct ?? null,
+        adjustedDeviationPct: obs?.adjustedDeviationPct ?? null,
+        coveragePct: obs?.coveragePct ?? 0,
+        insufficientEvidence: isMissing || (obs?.coveragePct ?? 0) < 90,
+        persistentTriggerMet: isPersistent,
+        candidateCauses: d.candidateCauses.map((c) => ({
+          category: isRain ? 'WEATHER' : isMissing ? 'DATA_QUALITY' : 'EQUIPMENT',
+          label: c.label,
+          evidenceQuality: isMissing ? 'MISSING' : 'ASSUMED',
+          evidenceIds: [...c.evidenceIds],
+          limitations: [...c.limitations],
+          nextAction: isRain
+            ? 'Maintain and observe; do not expand based on a single rainy month.'
+            : isMissing
+              ? 'Acquire missing meter/inverter intervals before diagnosing.'
+              : 'Schedule inverter, soiling, shading, meter and model validation check.',
+        })),
+        requiredEvidence: isMissing
+          ? ['Complete monthly inverter export or utility interval data (>= 90% coverage)']
+          : ['Inverter fault/alarm log', 'Site pyranometer or local irradiance check', 'Visual soiling/shading inspection'],
+        proposedActions: isRain
+          ? ['Maintain current plan and observe next period', 'Optionally simulate prolonged low-weather sensitivity (P-LOAN-WORST)']
+          : isMissing
+            ? ['Request missing observation intervals', 'Exclude incomplete period from trend triggers']
+            : ['Request professional device & soiling inspection', 'Request offline model calibration review (Model Error path)', 'Do not expand capacity until fault is ruled out'],
+        status: d.status,
+        createdAt: this.fx.asOf,
+      };
+    });
+  }
+
+  async getExpansionCases(projectId: string, signal?: AbortSignal): Promise<ExpansionCase[]> {
+    await this.gate(null, signal, 0.2);
+    if (projectId !== 'PROJ-C') return [];
+    return ((this.fx.expansionCases as ExpansionCase[]) ?? []).map((c) => ({ ...c }));
+  }
+
+  async getRevisionProposal(projectId: string, signal?: AbortSignal): Promise<RevisionProposal | null> {
+    await this.gate(null, signal, 0.2);
+    if (projectId !== 'PROJ-C') return null;
+    const raw = this.fx.expansionReview as {
+      id: string;
+      parentId: string;
+      status: RevisionProposal['status'];
+      proposedAdditionalKwp: number;
+      actualInstalledKwp: number;
+      requiredApproval: string[];
+      acceptChangesInstalledState: false;
+      declinePreservesOriginal: true;
+    };
+    if (!raw) return null;
+    const cases = (this.fx.expansionCases as ExpansionCase[]) ?? [];
+    const case50 = cases.find((c) => c.newKwp === raw.proposedAdditionalKwp);
+    return {
+      id: raw.id,
+      projectId,
+      parentSnapshotId: raw.parentId,
+      status: raw.status,
+      proposedAdditionalKwp: raw.proposedAdditionalKwp,
+      actualInstalledKwp: raw.actualInstalledKwp,
+      proposedTotalKwp: raw.actualInstalledKwp + raw.proposedAdditionalKwp,
+      incrementalCapexRm: case50?.incrementalCapexRm ?? 150000,
+      incrementalAnnualNetRm: case50?.incrementalAnnualNetRm ?? 13687.5,
+      incrementalPaybackYears: case50?.simpleIncrementalPaybackYears ?? 10.96,
+      requiredApproval: [...raw.requiredApproval],
+      acceptChangesInstalledState: false,
+      declinePreservesOriginal: true,
+      decision: 'PENDING',
+      alternatives: [
+        ...buildNonExpansionAlternatives({ persistentAnomaly: true }),
+        {
+          id: 'ALT-EXPAND-50',
+          kind: 'EXPAND',
+          title: 'Add +50 kWp proposed draft (250 kWp total)',
+          incrementalCapexRm: 150000,
+          incrementalAnnualNetRm: 13687.5,
+          incrementalPaybackYears: 10.96,
+          summary: 'Raises renewable share to 19.08%; requires MD, utility and policy review. Installed state remains 200 kWp until commissioned.',
+          policyReviewRequired: true,
+          recommended: false,
+        },
+        {
+          id: 'ALT-EXPAND-100',
+          kind: 'EXPAND',
+          title: 'Add +100 kWp proposed draft (300 kWp total)',
+          incrementalCapexRm: 300000,
+          incrementalAnnualNetRm: 27375,
+          incrementalPaybackYears: 10.96,
+          summary: 'Raises renewable share to 21.33%; higher upfront CAPEX and policy/MD review required.',
+          policyReviewRequired: true,
+          recommended: false,
+        },
+      ],
+    };
+  }
+
+  async getMonitoringSettings(projectId: string, signal?: AbortSignal): Promise<MonitoringAlertSettings> {
+    await this.gate(null, signal, 0.2);
+    const raw = this.fx.monitoringSettings as {
+      coverageThresholdPct: number;
+      weatherAdjustedAlarmPct: number;
+      consecutivePeriodsForPersistentAlert: number;
+      thresholdOrigin: string;
+      shortWeatherEventAction: string;
+      modelUpdate: string;
+    };
+    return {
+      projectId,
+      version: 1,
+      coverageThresholdPct: raw?.coverageThresholdPct ?? 90,
+      weatherAdjustedAlarmPct: raw?.weatherAdjustedAlarmPct ?? -10,
+      consecutivePeriodsForPersistentAlert: raw?.consecutivePeriodsForPersistentAlert ?? 2,
+      dailyIntervalAlarmPct: -20,
+      thresholdOrigin: raw?.thresholdOrigin ?? 'Prototype design assumptions, not industry standard',
+      shortWeatherEventAction: raw?.shortWeatherEventAction ?? 'Maintain/observe if no persistent residual; no guarantee',
+      modelUpdate: raw?.modelUpdate ?? 'Offline validation/review before publication; no auto-learning claim',
+      updatedAt: this.fx.asOf,
+    };
+  }
+
+  async getRegionalAggregates(_scope: RoleScope, signal?: AbortSignal): Promise<RegionalAggregateDto[]> {
+    await this.gate(null, signal, 0.2);
+    // Returns aggregate-only DTOs — never raw enterprise records or cohort IDs (FR-096, NFR-023).
+    const rows = (this.fx.regionalAggregates as RegionalAggregateDto[]) ?? [];
+    const { receipt, history } = usePrivacy.getState();
+    if (history.length === 0) {
+      return rows.map((r) => ({ ...r, barrierCounts: { ...r.barrierCounts } }));
+    }
+    // Recompute permitted aggregates when consent has been explicitly granted or revoked (§9.4, FR-098).
+    return rows.map((r) => {
+      if (r.zoneId !== 'ALL' && r.zoneId !== 'ZONE-KULAI' && r.zoneId !== 'ZONE-SEDENAK') {
+        return { ...r, barrierCounts: { ...r.barrierCounts } };
+      }
+      const agg = getDemoRegionalAggregate({ zoneId: r.zoneId, segment: 'ALL' }, receipt);
+      if (agg.status === 'suppressed') {
+        return {
+          ...r,
+          suppressed: true,
+          groupCount: null,
+          assessed: null,
+          feasible: null,
+          rfq: null,
+          financingArranged: null,
+          signed: null,
+          implemented: null,
+          potentialCapacityKwp: null,
+          verifiedCapacityKwp: null,
+          barrierCounts: {},
+        };
+      }
+      return {
+        ...r,
+        suppressed: false,
+        groupCount: agg.groupCount,
+        assessed: agg.stages?.denominator ?? null,
+        feasible: agg.stages?.feasible ?? null,
+        rfq: agg.stages?.rfq ?? null,
+        financingArranged: agg.stages?.financingArranged ?? null,
+        signed: agg.stages?.signed ?? null,
+        implemented: agg.stages?.implemented ?? null,
+        potentialCapacityKwp: agg.potentialCapacityKwp,
+        verifiedCapacityKwp: agg.implementedCapacityKwp,
+        barrierCounts: agg.barriers ? { ...agg.barriers.counts } : {},
+      };
+    });
+  }
+
+  async sendCopilotMessage(
+    req: { prompt: string; projectId: string; scenarioId: string; panel: string; role: Role; scenarioResult?: ScenarioResult | null },
+    signal?: AbortSignal,
+  ): Promise<CopilotMessage> {
+    await this.gate('sendCopilotMessage', signal, 0.6);
+    const result = req.scenarioResult ?? this.resolveResult(req.projectId, req.scenarioId);
+    return generateCopilotResponse({
+      prompt: req.prompt,
+      role: req.role,
+      projectId: req.projectId,
+      scenarioId: req.scenarioId,
+      panel: req.panel,
+      dataTimestamp: this.fx.asOf,
+      scenarioResult: result,
+    });
+  }
+
+  async generateReport(req: BuildReportInput, signal?: AbortSignal): Promise<ReportRecord> {
+    await this.gate('generateReport', signal, 0.5);
+    return buildReportRecord(req);
   }
 }
 

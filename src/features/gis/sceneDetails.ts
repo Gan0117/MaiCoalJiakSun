@@ -73,11 +73,9 @@ export function neighbourhoodDetails(placements: Placement[]): THREE.Group {
   return batch.build();
 }
 
-/** Soft ground contact for existing trees, without an expensive shadow map over the whole town. */
-export function vegetationShadows(placements: Placement[], groundY = 0.055): THREE.Group {
-  const group = new THREE.Group();
-  const trees = placements.filter((p) => ['rainTree', 'canopyTree', 'palm', 'shrub'].includes(p.kind) && !p.lod && p.x * p.x + p.z * p.z < 420 ** 2).slice(0, 1800);
-  if (!trees.length) return group;
+let vegShadowTex: THREE.CanvasTexture | null = null;
+function vegetationShadowTexture(): THREE.CanvasTexture {
+  if (vegShadowTex) return vegShadowTex;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
   const ctx = canvas.getContext('2d')!;
@@ -87,8 +85,18 @@ export function vegetationShadows(placements: Placement[], groundY = 0.055): THR
   gradient.addColorStop(1, 'rgba(24, 39, 30, 0)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 64, 64);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
+  vegShadowTex = new THREE.CanvasTexture(canvas);
+  vegShadowTex.colorSpace = THREE.SRGBColorSpace;
+  vegShadowTex.userData.shared = true;
+  return vegShadowTex;
+}
+
+/** Soft ground contact for existing trees, without an expensive shadow map over the whole town. */
+export function vegetationShadows(placements: Placement[], groundY = 0.055): THREE.Group {
+  const group = new THREE.Group();
+  const trees = placements.filter((p) => ['rainTree', 'canopyTree', 'palm', 'shrub'].includes(p.kind) && !p.lod && p.x * p.x + p.z * p.z < 420 ** 2).slice(0, 1800);
+  if (!trees.length) return group;
+  const texture = vegetationShadowTexture();
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false }), trees.length);
   const object = new THREE.Object3D();
   trees.forEach((p, i) => {
@@ -124,8 +132,13 @@ export function factoryRoofDetails(width: number, depth: number, roofY: number, 
   return b.build();
 }
 
+const roofTexCache = new Map<string, THREE.CanvasTexture>();
+
 /** Roof seams live in the deck material: sub-metre overlapping meshes flicker in Mercator depth. */
 export function factoryRoofTexture(width: number, depth: number): THREE.CanvasTexture {
+  const key = `${Math.round(width)}:${Math.round(depth)}`;
+  const cached = roofTexCache.get(key);
+  if (cached) return cached;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1024;
   const ctx = canvas.getContext('2d')!;
@@ -142,11 +155,16 @@ export function factoryRoofTexture(width: number, depth: number): THREE.CanvasTe
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
+  texture.userData.shared = true;
+  roofTexCache.set(key, texture);
   return texture;
 }
 
+let cachedPvTexture: THREE.CanvasTexture | null = null;
+
 /** Cell subdivisions and aluminium border use one texture for the whole instanced PV array. */
 export function photovoltaicTexture(): THREE.CanvasTexture {
+  if (cachedPvTexture) return cachedPvTexture;
   const canvas = document.createElement('canvas');
   canvas.width = 128; canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
@@ -161,6 +179,8 @@ export function photovoltaicTexture(): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
+  texture.userData.shared = true;
+  cachedPvTexture = texture;
   return texture;
 }
 
