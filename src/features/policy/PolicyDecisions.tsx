@@ -1,3 +1,5 @@
+import { humanize } from '@/lib/humanize';
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useState } from 'react';
 import { ShieldAlert, ShieldCheck, ShieldQuestion } from 'lucide-react';
 import type { Screening } from '@/contracts/domain';
@@ -42,10 +44,10 @@ export function PolicyDecisionSummary({
         <div className="flex items-start gap-2.5">
           <Icon size={20} className="mt-0.5 shrink-0 text-accent-strong" aria-hidden="true" />
           <div>
-            <h2 className="text-[15px] font-semibold text-ink">Policy &amp; Compatibility Conclusion</h2>
-            <p className="mt-0.5 text-[13px] text-muted">
-              Screening evaluates rule criteria from current evidence; commitment readiness tracks remaining consent, study, or approval gates. Neither asserts official government approval.
-            </p>
+            <h2 className="flex items-center gap-1.5 text-[15px] font-semibold text-ink">
+              Policy result
+              <InfoTip>Screening from current evidence, not official approval.</InfoTip>
+            </h2>
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -100,18 +102,21 @@ export function PolicyActionChecklist({ blockers }: { blockers: P02Blocker[] }) 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Badge tone={blocker.severity === 'BLOCKING' ? 'danger' : blocker.severity === 'REVIEW' ? 'warning' : 'info'}>
-                {blocker.severity}
+                {humanize(blocker.severity)}
               </Badge>
               <span className="text-[13px] font-medium text-ink">{blocker.reason}</span>
             </div>
-            <Badge tone="neutral">Owner: {blocker.ownerRole}</Badge>
+            <Badge tone="neutral">Owner: {humanize(blocker.ownerRole)}</Badge>
           </div>
           {blocker.nextActions.length > 0 && (
-            <p className="mt-1 text-xs text-muted">Next: {blocker.nextActions.join(' · ')}</p>
-          )}
-          {blocker.supportedAlternatives.length > 0 && (
-            <p className="mt-0.5 text-xs text-accent-strong">
-              Alternatives: {blocker.supportedAlternatives.join(' · ')}
+            <p className="mt-1 flex items-center gap-1 text-xs text-ink">
+              <span className="font-medium">Next:</span> {blocker.nextActions[0]}
+              {(blocker.nextActions.length > 1 || blocker.supportedAlternatives.length > 0) && (
+                <InfoTip size={12}>
+                  {blocker.nextActions.slice(1).join(' · ')}
+                  {blocker.supportedAlternatives.length > 0 && ` Alternatives: ${blocker.supportedAlternatives.join(' · ')}`}
+                </InfoTip>
+              )}
             </p>
           )}
         </div>
