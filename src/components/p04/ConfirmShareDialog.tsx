@@ -3,7 +3,7 @@
  * Requires explicit recipient, purpose, expiry, included vs excluded field preview,
  * and acknowledgment that static exported files cannot be recalled.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, Lock, Share2 } from 'lucide-react';
 import type { ShareRecipientRole } from '@/contracts/p04';
 import { Dialog } from '@/components/ui/Dialog';
@@ -48,6 +48,19 @@ export function ConfirmShareDialog({
   const [included, setIncluded] = useState<string[]>(defaultIncluded);
   const [ackStatic, setAckStatic] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Reset form state every time the dialog opens or defaults change (e.g. template switch)
+  const defaultIncludedKey = defaultIncluded.join(',');
+  useEffect(() => {
+    if (!open) return;
+    setRecipientRole(defaultRecipientRole);
+    setRecipientLabel(defaultRecipientLabel);
+    setPurpose(defaultPurpose);
+    setExpiresInDays(30);
+    setIncluded(defaultIncluded);
+    setAckStatic(false);
+    setError(null);
+  }, [open, defaultRecipientRole, defaultRecipientLabel, defaultPurpose, defaultIncludedKey]);
 
   const toggleField = (key: string) => {
     setIncluded((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));

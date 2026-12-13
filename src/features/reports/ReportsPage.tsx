@@ -341,14 +341,26 @@ export default function ReportsPage() {
   const handlePrint = () => {
     if (previewReport.suppressed) return;
     try {
-      if (iframeRef.current?.contentWindow) {
-        iframeRef.current.contentWindow.focus();
-        iframeRef.current.contentWindow.print();
+      const win = iframeRef.current?.contentWindow;
+      if (win) {
+        win.focus();
+        win.print();
         return;
       }
     } catch {
-      // Fallback to window.print() if iframe print is blocked by sandbox
+      // Fallback: open a dedicated print window containing ONLY the report HTML
     }
+    const blobUrl = URL.createObjectURL(new Blob([previewReport.htmlPreview], { type: 'text/html;charset=utf-8' }));
+    const popup = window.open(blobUrl, '_blank', 'noopener,noreferrer');
+    if (popup) {
+      popup.addEventListener('load', () => {
+        popup.focus();
+        popup.print();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+      });
+      return;
+    }
+    URL.revokeObjectURL(blobUrl);
     window.print();
   };
 
@@ -475,8 +487,8 @@ export default function ReportsPage() {
                     {regionalAggregates.map((agg) => (
                       <option key={agg.zoneId} value={agg.zoneId}>
                         {agg.zoneId} ({agg.period}) —{' '}
-                        {agg.suppressed || (agg.groupCount != null && agg.groupCount < 5)
-                          ? 'Suppressed (<5 group size)'
+                        {agg.suppressed || agg.groupCount === null || agg.groupCount === undefined || agg.groupCount < 5
+                          ? 'Suppressed (<5 or unknown group size)'
                           : `${agg.groupCount} consented businesses`}
                       </option>
                     ))}
@@ -657,7 +669,7 @@ export default function ReportsPage() {
                   ref={iframeRef}
                   title={`Live preview: ${previewReport.title}`}
                   srcDoc={previewReport.htmlPreview}
-                  sandbox="allow-modals"
+                  sandbox="allow-same-origin allow-modals"
                   className="h-[620px] w-full bg-white"
                 />
               </div>

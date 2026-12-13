@@ -44,6 +44,7 @@ export default function SharedProposalPage() {
   const slice = useP04Adoption((s) => (grant ? s.byProject[grant.projectId] : undefined));
   const loading = useP04Adoption((s) => s.loading);
   const respondToLandlordProposal = useP04Adoption((s) => s.respondToLandlordProposal);
+  const addQuote = useP04Adoption((s) => s.addQuote);
   const transitionLoan = useP04Adoption((s) => s.transitionLoan);
   const recordInternalApproval = useP04Adoption((s) => s.recordInternalApproval);
 
@@ -125,14 +126,43 @@ export default function SharedProposalPage() {
   const rfqDraft = slice?.rfqDraft;
   const financeApp = slice?.financeApplication;
 
+  const isLandlordStale = Boolean(
+    landlordProposal &&
+      (landlordProposal.invalidatedByChange ||
+        landlordProposal.scenarioRevision !== grant.scenarioRevision),
+  );
+
+  const isApproverStale = Boolean(
+    slice?.staleNotice ||
+      slice?.approvals.some(
+        (a) => a.scenarioId === grant.scenarioId && a.scenarioRevision > grant.scenarioRevision,
+      ),
+  );
+
   const handleLandlordDecision = (status: LandlordConsentStatus) => {
     setError(null);
+    setSubmittedMessage(null);
+    if (!landlordProposal) {
+      setError(`No landlord proposal is attached to project ${grant.projectId}; response was not saved.`);
+      return;
+    }
+    if (status === 'GRANTED_DEMO' && isLandlordStale) {
+      setError(
+        `This share link is bound to revision ${grant.scenarioRevision}, which is stale or invalidated by a scenario change. Request an updated proposal before granting consent.`,
+      );
+      return;
+    }
     const actor = responderName.trim() || grant.recipientLabel;
-    respondToLandlordProposal(grant.projectId, status, {
+    const res = respondToLandlordProposal(grant.projectId, status, {
       actorRole: 'LANDLORD',
       actorName: actor,
       note: note.trim() || `Landlord responded ${status} on ${grant.scenarioId} rev ${grant.scenarioRevision}.`,
+      expectedRevision: grant.scenarioRevision,
     });
+    if (!res.ok) {
+      setError(res.error ?? 'Could not record landlord response.');
+      return;
+    }
     setSubmittedMessage(
       status === 'DECLINED_DEMO'
         ? `Recorded DECLINED_DEMO for ${grant.scenarioId} rev ${grant.scenarioRevision}. The property consent blocker remains OPEN until resolved or an alternative pathway is selected.`
@@ -142,14 +172,43 @@ export default function SharedProposalPage() {
 
   const handleProviderSubmit = () => {
     setError(null);
+    setSubmittedMessage(null);
     const capex = Number(providerCapex);
     const om = Number(providerOm);
     if (!Number.isFinite(capex) || capex <= 0) {
       setError('Enter a valid indicative CAPEX in RM.');
       return;
     }
+    const providerName = responderName.trim() || grant.recipientLabel;
+    const annualOm = Number.isFinite(om) && om >= 0 ? om : null;
+    const capacityKwp = rfqDraft?.capacityRangeKwp ? Math.round((rfqDraft.capacityRangeKwp[0] + rfqDraft.capacityRangeKwp[1]) / 2) : 200;
+    const quoteId = `QUOTE-SHARE-${Date.now().toString(36).toUpperCase()}`;
+    addQuote(
+      grant.projectId,
+      {
+        id: quoteId,
+        provider: `${providerName} (fictional)`,
+        isFictionalDemo: true,
+        capacityKwp,
+        equipmentSummary: 'Submitted via scoped RFQ portal (indicative)',
+        capexRm: capex,
+        taxesIncluded: true,
+        includedOmYears: 0,
+        annualOmAfterIncludedRm: annualOm,
+        workmanshipYears: 5,
+        paymentSchedule: 'Milestone-based (indicative)',
+        exclusions: [],
+        estimatedAnnualYieldKwh: capacityKwp * 1350,
+        contractDurationYears: 10,
+        expiryDate: providerValidity,
+        status: annualOm === null ? 'MISSING_SCOPE' : 'INDICATIVE',
+        tenYearNominalCapexPlusOmRm: annualOm !== null ? capex + annualOm * 10 : null,
+        originalExcerpt: note.trim() || `Submitted via share grant ${grant.id}`,
+      },
+      'PROVIDER',
+    );
     setSubmittedMessage(
-      `Indicative quote submitted (DEMO) by ${responderName.trim() || grant.recipientLabel}: RM ${Math.round(capex).toLocaleString('en-MY')} CAPEX, RM ${Number.isFinite(om) ? Math.round(om).toLocaleString('en-MY') : '0'}/yr O&M, valid until ${providerValidity}.`,
+      `Indicative quote ${quoteId} saved to ${grant.projectId} Quotation Comparison (DEMO) by ${providerName}: RM ${Math.round(capex).toLocaleString('en-MY')} CAPEX, RM ${annualOm != null ? Math.round(annualOm).toLocaleString('en-MY') : 'N/A'}/yr O&M, valid until ${providerValidity}.`,
     );
   };
 
@@ -179,6 +238,13 @@ export default function SharedProposalPage() {
 
   const handleApproverDecision = (decision: ApprovalDecision) => {
     setError(null);
+    setSubmittedMessage(null);
+    if (decision === 'APPROVED_DEMO' && isApproverStale) {
+      setError(
+        `Scenario ${grant.scenarioId} revision ${grant.scenarioRevision} is stale due to a newer revision or policy update. Refresh the proposal before approving.`,
+      );
+      return;
+    }
     if (!note.trim()) {
       setError('Please enter a decision rationale before recording your review.');
       return;
@@ -297,16 +363,31 @@ export default function SharedProposalPage() {
                   )}
                 </div>
 
-                {(isFieldIncluded('proposalDates') || isFieldIncluded('leaseGapTerms')) && landlordProposal && (
+                {isFieldIncluded('proposalDates') && landlordProposal && (
+                  <div className="rounded-xl border border-border p-3 space-y-1">
+                    <div className="font-semibold text-muted">Proposal &amp; Lease Dates</div>
+                    <p className="text-ink">
+                      Lease end: <strong>{landlordProposal.leaseEnd}</strong> · Assumed PPA term end:{' '}
+                      <strong>{landlordProposal.ppaTermEnd}</strong>
+                    </p>
+                  </div>
+                )}
+
+                {isFieldIncluded('leaseGapTerms') && landlordProposal && (
                   <div className="rounded-xl border border-warning/40 bg-warning-soft p-3.5 space-y-1">
                     <div className="flex items-center gap-1.5 font-semibold text-warning">
                       <AlertTriangle size={14} />
                       Lease / PPA Term Gap ({landlordProposal.termGapYears} years)
                     </div>
                     <p className="text-ink">
-                      Lease end: <strong>{landlordProposal.leaseEnd}</strong> · Assumed PPA term end:{' '}
-                      <strong>{landlordProposal.ppaTermEnd}</strong>. {landlordProposal.endOfLeaseRestoration}
+                      {landlordProposal.endOfLeaseRestoration}
                     </p>
+                  </div>
+                )}
+
+                {isLandlordStale && (
+                  <div role="alert" className="rounded-xl border border-warning/50 bg-warning-soft p-3 text-xs text-warning">
+                    <strong>Stale proposal notice:</strong> This link is bound to revision {grant.scenarioRevision}, which has been invalidated or superseded by a newer draft. Granting consent is disabled until an updated proposal is shared.
                   </div>
                 )}
 
@@ -338,7 +419,13 @@ export default function SharedProposalPage() {
                     </label>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="primary" icon={<CheckCircle2 size={14} />} onClick={() => handleLandlordDecision('GRANTED_DEMO')}>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      icon={<CheckCircle2 size={14} />}
+                      disabled={isLandlordStale || !landlordProposal}
+                      onClick={() => handleLandlordDecision('GRANTED_DEMO')}
+                    >
                       Grant Consent (GRANTED_DEMO)
                     </Button>
                     <Button size="sm" variant="secondary" onClick={() => handleLandlordDecision('CHANGES_REQUESTED_DEMO')}>
@@ -491,7 +578,12 @@ export default function SharedProposalPage() {
                     />
                   </label>
                   <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="primary" onClick={() => handleApproverDecision('APPROVED_DEMO')}>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={isApproverStale}
+                      onClick={() => handleApproverDecision('APPROVED_DEMO')}
+                    >
                       Approve exact version (APPROVED_DEMO)
                     </Button>
                     <Button size="sm" variant="secondary" onClick={() => handleApproverDecision('CHANGES_REQUESTED')}>

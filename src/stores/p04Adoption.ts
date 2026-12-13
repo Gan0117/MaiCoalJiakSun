@@ -48,6 +48,7 @@ export interface ProjectAdoptionSlice {
   rfqDraft: RfqDraft | null;
   workstreams: AdoptionWorkstream[];
   rawMilestones: { id: string; title: string; status: string }[];
+  lastBlockers: Blocker[];
   milestones: Milestone[];
   approvals: ApprovalRecord[];
   reports: ReportRecord[];
@@ -60,6 +61,7 @@ interface P04AdoptionState {
   loading: boolean;
   error: string | null;
   loadProjectAdoption: (projectId: string, blockers?: Blocker[]) => Promise<void>;
+  addQuote: (projectId: string, quote: Quote, actorRole?: Role) => void;
   updateQuote: (projectId: string, quoteId: string, patch: Partial<Quote>) => void;
   confirmQuoteForDraft: (projectId: string, scenarioId: string, quoteId: string, actorRole: Role) => void;
   runQuoteBSensitivity: (projectId: string) => Promise<QuoteSensitivityResult | null>;
@@ -73,8 +75,8 @@ interface P04AdoptionState {
   respondToLandlordProposal: (
     projectId: string,
     status: LandlordConsentStatus,
-    opts: { actorRole: Role; actorName: string; note?: string },
-  ) => void;
+    opts: { actorRole: Role; actorName: string; note?: string; expectedRevision?: number },
+  ) => { ok: boolean; error?: string };
   saveRfqDraft: (projectId: string, draft: RfqDraft) => void;
   transitionAdoptionWorkstream: (
     projectId: string,
@@ -131,6 +133,7 @@ function emptySlice(projectId: string): ProjectAdoptionSlice {
     rfqDraft: null,
     workstreams: [],
     rawMilestones: [],
+    lastBlockers: [],
     milestones: [],
     approvals: [],
     reports: [],
@@ -182,7 +185,8 @@ export const useP04Adoption = create<P04AdoptionState>((set, get) => ({
       const workstreams = existing?.workstreams.length
         ? existing.workstreams
         : createInitialWorkstreams(now, projectId === 'PROJ-C');
-      const milestones = resolveMilestones(rawMilestones, workstreams, blockers);
+      const effectiveBlockers = blockers.length > 0 ? blockers : existing?.lastBlockers ?? [];
+      const milestones = resolveMilestones(rawMilestones, workstreams, effectiveBlockers);
       set((state) => ({
         loading: false,
         byProject: {
@@ -197,6 +201,7 @@ export const useP04Adoption = create<P04AdoptionState>((set, get) => ({
             rfqDraft: existing?.rfqDraft ?? (projectId === 'PROJ-A' ? defaultRfqDraft(projectId) : null),
             workstreams,
             rawMilestones,
+            lastBlockers: effectiveBlockers,
             milestones,
           },
         },
@@ -205,6 +210,33 @@ export const useP04Adoption = create<P04AdoptionState>((set, get) => ({
       if (currentResetGeneration() !== gen) return;
       set({ loading: false, error: toServiceError(err).message });
     }
+  },
+
+  addQuote(projectId, quote, actorRole = 'PROVIDER') {
+    set((state) => {
+      const slice = state.byProject[projectId] ?? emptySlice(projectId);
+      if (slice.quotes.some((q) => q.id === quote.id)) return state;
+      return {
+        byProject: {
+          ...state.byProject,
+          [projectId]: {
+            ...slice,
+            quotes: [...slice.quotes, quote],
+          },
+        },
+        auditLog: [
+          makeAudit(
+            actorRole,
+            quote.provider,
+            'QUOTE_SUBMITTED_DEMO',
+            quote.id,
+            slice.rfqDraft?.scenarioId ?? 'P-LOAN',
+            `Added indicative quotation (${quote.capacityKwp} kWp, RM ${quote.capexRm ?? 'N/A'}).`,
+          ),
+          ...state.auditLog,
+        ],
+      };
+    });
   },
 
   updateQuote(projectId, quoteId, patch) {
@@ -375,6 +407,24 @@ export const useP04Adoption = create<P04AdoptionState>((set, get) => ({
   },
 
   respondToLandlordProposal(projectId, status, opts) {
+    const existing = get().byProject[projectId]?.landlordProposal;
+    if (!existing) {
+      return { ok: false, error: `No landlord proposal exists for project ${projectId}.` };
+    }
+    if (status === 'GRANTED_DEMO') {
+      if (existing.invalidatedByChange) {
+        return {
+          ok: false,
+          error: 'Proposal was invalidated by a material scenario change and cannot be approved until re-issued.',
+        };
+      }
+      if (opts.expectedRevision != null && existing.scenarioRevision !== opts.expectedRevision) {
+        return {
+          ok: false,
+          error: `Share link revision (${opts.expectedRevision}) does not match active proposal revision (${existing.scenarioRevision}).`,
+        };
+      }
+    }
     const now = new Date().toISOString();
     set((state) => {
       const slice = state.byProject[projectId];
@@ -406,7 +456,7 @@ export const useP04Adoption = create<P04AdoptionState>((set, get) => ({
             ...slice,
             landlordProposal: updated,
             workstreams,
-            milestones: resolveMilestones(slice.rawMilestones, workstreams, []),
+            milestones: resolveMilestones(slice.rawMilestones, workstreams, slice.lastBlockers),
           },
         },
         auditLog: [
@@ -416,6 +466,7 @@ export const useP04Adoption = create<P04AdoptionState>((set, get) => ({
       };
     });
     emit({ type: 'CONSENT_CHANGED', projectId });
+    return { ok: true };
   },
 
   saveRfqDraft(projectId, draft) {
@@ -441,7 +492,8 @@ export const useP04Adoption = create<P04AdoptionState>((set, get) => ({
       const curr = state.byProject[projectId];
       if (!curr) return state;
       const workstreams = curr.workstreams.map((w) => (w.id === workstreamId ? result.workstream : w));
-      const milestones = resolveMilestones(curr.rawMilestones, workstreams, opts.blockers ?? []);
+      const blockers = opts.blockers ?? curr.lastBlockers;
+      const milestones = resolveMilestones(curr.rawMilestones, workstreams, blockers);
       return {
         byProject: {
           ...state.byProject,
@@ -544,7 +596,11 @@ export const useP04Adoption = create<P04AdoptionState>((set, get) => ({
       return {
         byProject: {
           ...state.byProject,
-          [projectId]: { ...slice, milestones: resolveMilestones(slice.rawMilestones, slice.workstreams, blockers) },
+          [projectId]: {
+            ...slice,
+            lastBlockers: blockers,
+            milestones: resolveMilestones(slice.rawMilestones, slice.workstreams, blockers),
+          },
         },
       };
     });
@@ -621,7 +677,7 @@ subscribe((event) => {
           ...state.byProject,
           [event.projectId]: {
             ...slice,
-            milestones: resolveMilestones(slice.rawMilestones, slice.workstreams, []),
+            milestones: resolveMilestones(slice.rawMilestones, slice.workstreams, slice.lastBlockers),
           },
         },
       };

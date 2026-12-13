@@ -184,7 +184,12 @@ export function buildReportRecord(input: BuildReportInput): ReportRecord {
   // Aggregate-only REGIONAL guard (FR-096, NFR-023)
   if (input.templateId === 'REGIONAL') {
     const agg = input.regionalAggregate;
-    const isSuppressed = !agg || agg.suppressed || (agg.groupCount != null && agg.groupCount < 5);
+    const isSuppressed =
+      !agg ||
+      agg.suppressed ||
+      agg.groupCount === null ||
+      agg.groupCount === undefined ||
+      agg.groupCount < 5;
     const sections: ReportSection[] = isSuppressed
       ? [
           {
@@ -273,7 +278,7 @@ export function buildReportRecord(input: BuildReportInput): ReportRecord {
     });
   }
 
-  if (res && (isFieldAllowed('energyMetrics', incSet, excSet) || isFieldAllowed('capacity', incSet, excSet))) {
+  if (res && isFieldAllowed('energyMetrics', incSet, excSet)) {
     sections.push({
       heading: 'Energy & Capacity Summary',
       rows: [
@@ -284,6 +289,14 @@ export function buildReportRecord(input: BuildReportInput): ReportRecord {
         { label: 'Curtailment', value: formatNum(res.curtailmentKwh.value, 'kWh/yr'), provenance: res.curtailmentKwh.evidence.quality },
         { label: 'Remaining grid import', value: formatNum(res.gridImportKwh.value, 'kWh/yr'), provenance: res.gridImportKwh.evidence.quality },
         { label: 'Physical on-site renewable share', value: formatNum(res.renewableSharePct.value, '%'), provenance: res.renewableSharePct.evidence.quality },
+      ],
+    });
+  } else if (res && isFieldAllowed('capacity', incSet, excSet)) {
+    // Capacity-only scope (e.g. LANDLORD default): do NOT expose tenant energy consumption or generation data.
+    sections.push({
+      heading: 'Proposed System Capacity',
+      rows: [
+        { label: 'Proposed DC capacity', value: formatNum(res.capacityKwp.value, 'kWp'), provenance: res.capacityKwp.evidence.quality },
       ],
     });
   }
@@ -313,41 +326,69 @@ export function buildReportRecord(input: BuildReportInput): ReportRecord {
 
   if (input.templateId === 'LANDLORD' && input.landlordProposal) {
     const lp = input.landlordProposal;
-    sections.push({
-      heading: 'Property Consent & Lease Alignment (Limited Landlord Scope)',
-      rows: [
-        { label: 'Proposal ID & status', value: `${lp.id} · ${lp.status}` },
-        { label: 'Proposed equipment', value: lp.proposedEquipmentSummary },
-        { label: 'Installation zones', value: lp.installationZones },
-        { label: 'Lease end date', value: lp.leaseEnd },
-        { label: 'Assumed PPA / term end', value: lp.ppaTermEnd },
-        { label: 'Lease-to-term gap', value: `${lp.termGapYears} years (requires written extension or removal terms)` },
-        { label: 'Roof access & disruptions', value: `${lp.roofAccessTerms} — ${lp.expectedDisruptions}` },
-        { label: 'Maintenance & insurance', value: lp.maintenanceAndInsurance },
-        { label: 'End-of-lease restoration', value: lp.endOfLeaseRestoration },
-      ],
-      notes: ['Excluded by default: bank statements, raw TNB bills, and tenant working capital.'],
-    });
+    const rows: ReportSection['rows'] = [];
+    if (isFieldAllowed('capacity', incSet, excSet)) {
+      rows.push({ label: 'Proposal ID & status', value: `${lp.id} · ${lp.status}` });
+      rows.push({ label: 'Proposed equipment', value: lp.proposedEquipmentSummary });
+    }
+    if (isFieldAllowed('siteSchematic', incSet, excSet)) {
+      rows.push({ label: 'Installation zones', value: lp.installationZones });
+    }
+    if (isFieldAllowed('proposalDates', incSet, excSet)) {
+      rows.push({ label: 'Lease end date', value: lp.leaseEnd });
+      rows.push({ label: 'Assumed PPA / term end', value: lp.ppaTermEnd });
+    }
+    if (isFieldAllowed('leaseGapTerms', incSet, excSet)) {
+      rows.push({ label: 'Lease-to-term gap', value: `${lp.termGapYears} years (requires written extension or removal terms)` });
+      rows.push({ label: 'End-of-lease restoration', value: lp.endOfLeaseRestoration });
+    }
+    if (isFieldAllowed('responsibilities', incSet, excSet)) {
+      rows.push({ label: 'Roof access & disruptions', value: `${lp.roofAccessTerms} — ${lp.expectedDisruptions}` });
+      rows.push({ label: 'Maintenance & insurance', value: lp.maintenanceAndInsurance });
+    }
+    if (rows.length > 0) {
+      sections.push({
+        heading: 'Property Consent & Lease Alignment (Limited Landlord Scope)',
+        rows,
+        notes: ['Excluded by default: bank statements, raw TNB bills, and tenant working capital.'],
+      });
+    }
   }
 
   if (input.templateId === 'RFQ' && input.rfqDraft) {
     const rfq = input.rfqDraft;
-    sections.push({
-      heading: 'RFQ Technical & Commercial Scope',
-      rows: [
-        { label: 'RFQ ID & status', value: `${rfq.id} · ${rfq.status}` },
-        { label: 'Technical scope', value: rfq.technicalScope },
-        { label: 'Site summary', value: rfq.siteSummary },
-        { label: 'Capacity range', value: `${rfq.capacityRangeKwp[0]}–${rfq.capacityRangeKwp[1]} kWp DC` },
-        { label: 'Expected annual generation', value: formatNum(rfq.expectedAnnualGenerationKwh, 'kWh/yr') },
-        { label: 'Required warranties', value: rfq.requiredWarranties },
-        { label: 'Commercial model preference', value: rfq.commercialModelPreference },
-        { label: 'Quote submission deadline', value: rfq.quoteDeadline },
-      ],
-    });
+    const rows: ReportSection['rows'] = [];
+    if (isFieldAllowed('technicalScope', incSet, excSet)) {
+      rows.push({ label: 'RFQ ID & status', value: `${rfq.id} · ${rfq.status}` });
+      rows.push({ label: 'Technical scope', value: rfq.technicalScope });
+      rows.push({ label: 'Commercial model preference', value: rfq.commercialModelPreference });
+      rows.push({ label: 'Quote submission deadline', value: rfq.quoteDeadline });
+    }
+    if (isFieldAllowed('siteSummary', incSet, excSet)) {
+      rows.push({ label: 'Site summary', value: rfq.siteSummary });
+    }
+    if (isFieldAllowed('capacityRange', incSet, excSet)) {
+      rows.push({ label: 'Capacity range', value: `${rfq.capacityRangeKwp[0]}–${rfq.capacityRangeKwp[1]} kWp DC` });
+    }
+    if (isFieldAllowed('expectedGeneration', incSet, excSet)) {
+      rows.push({ label: 'Expected annual generation', value: formatNum(rfq.expectedAnnualGenerationKwh, 'kWh/yr') });
+    }
+    if (isFieldAllowed('warrantyRequirements', incSet, excSet)) {
+      rows.push({ label: 'Required warranties', value: rfq.requiredWarranties });
+    }
+    if (rows.length > 0) {
+      sections.push({
+        heading: 'RFQ Technical & Commercial Scope',
+        rows,
+      });
+    }
   }
 
-  if (input.templateId === 'FINANCE' && input.financeApplication) {
+  if (
+    input.templateId === 'FINANCE' &&
+    input.financeApplication &&
+    isFieldAllowed('financingChecklist', incSet, excSet)
+  ) {
     const fin = input.financeApplication;
     sections.push({
       heading: 'Financing Application & Document Readiness',
@@ -367,7 +408,11 @@ export function buildReportRecord(input: BuildReportInput): ReportRecord {
     });
   }
 
-  if (input.templateId === 'COMPLIANCE' && res) {
+  if (
+    input.templateId === 'COMPLIANCE' &&
+    res &&
+    (isFieldAllowed('ruleChecks', incSet, excSet) || isFieldAllowed('policyStatus', incSet, excSet))
+  ) {
     sections.push({
       heading: 'Versioned Policy & Rule Checks',
       rows: res.ruleChecks.map((rc) => ({
@@ -378,21 +423,35 @@ export function buildReportRecord(input: BuildReportInput): ReportRecord {
     });
   }
 
-  if (input.templateId === 'ESG' && res) {
+  if (
+    input.templateId === 'ESG' &&
+    res &&
+    (isFieldAllowed('renewableShare', incSet, excSet) || isFieldAllowed('emissionsMethod', incSet, excSet))
+  ) {
     const avoidedCo2Kg = res.selfUseKwh.value != null ? res.selfUseKwh.value * 0.74 : null;
-    sections.push({
-      heading: 'Projected Renewable Transition & Emissions Method (Not Certified)',
-      rows: [
-        { label: 'Physical on-site renewable share', value: formatNum(res.renewableSharePct.value, '%') },
-        { label: 'Contractual procurement claim (tracked separately)', value: formatNum(res.contractualClaimPct?.value ?? 0, '%') },
-        { label: 'Provisional Peninsular GEF (2024)', value: '0.740 kg CO2e/kWh (ST provisional)' },
-        { label: 'Illustrative annual physical emissions avoided', value: avoidedCo2Kg != null ? `${NUM.format(avoidedCo2Kg / 1000)} tCO2e/yr` : 'N/A' },
-      ],
-      notes: ['This projection is NOT a verified GHG inventory or renewable energy certificate.'],
-    });
+    const rows: ReportSection['rows'] = [];
+    if (isFieldAllowed('renewableShare', incSet, excSet)) {
+      rows.push({ label: 'Physical on-site renewable share', value: formatNum(res.renewableSharePct.value, '%') });
+      rows.push({ label: 'Contractual procurement claim (tracked separately)', value: formatNum(res.contractualClaimPct?.value ?? 0, '%') });
+    }
+    if (isFieldAllowed('emissionsMethod', incSet, excSet)) {
+      rows.push({ label: 'Provisional Peninsular GEF (2024)', value: '0.740 kg CO2e/kWh (ST provisional)' });
+      rows.push({ label: 'Illustrative annual physical emissions avoided', value: avoidedCo2Kg != null ? `${NUM.format(avoidedCo2Kg / 1000)} tCO2e/yr` : 'N/A' });
+    }
+    if (rows.length > 0) {
+      sections.push({
+        heading: 'Projected Renewable Transition & Emissions Method (Not Certified)',
+        rows,
+        notes: ['This projection is NOT a verified GHG inventory or renewable energy certificate.'],
+      });
+    }
   }
 
-  if (input.templateId === 'MONITOR' && input.observations) {
+  if (
+    input.templateId === 'MONITOR' &&
+    input.observations &&
+    (isFieldAllowed('baselineVsActual', incSet, excSet) || isFieldAllowed('deviations', incSet, excSet))
+  ) {
     sections.push({
       heading: 'Observed Performance vs Immutable Approved Baseline',
       rows: input.observations.map((o) => ({
@@ -403,12 +462,17 @@ export function buildReportRecord(input: BuildReportInput): ReportRecord {
     });
   }
 
-  const blockers = (res?.blockers ?? []).map((b) => `[${b.severity}/${b.status}] ${b.id} (${b.category}, owner: ${b.ownerRole})`);
-  const nextSteps = (res?.blockers ?? [])
-    .filter((b) => b.status !== 'RESOLVED')
-    .flatMap((b) => b.nextActions)
-    .slice(0, 5);
-  if (nextSteps.length === 0) {
+  const blockers = isFieldAllowed('blockers', incSet, excSet)
+    ? (res?.blockers ?? []).map((b) => `[${b.severity}/${b.status}] ${b.id} (${b.category}, owner: ${b.ownerRole})`)
+    : [];
+  const nextSteps =
+    !excSet.has('nextSteps') && (incSet.has('nextSteps') || !meta.defaultIncludedFields.includes('nextSteps'))
+      ? (res?.blockers ?? [])
+          .filter((b) => b.status !== 'RESOLVED')
+          .flatMap((b) => b.nextActions)
+          .slice(0, 5)
+      : [];
+  if (nextSteps.length === 0 && !excSet.has('nextSteps') && incSet.has('nextSteps')) {
     nextSteps.push('Confirm versioned assumptions and obtain authorised human sign-off before external commitment.');
   }
 
