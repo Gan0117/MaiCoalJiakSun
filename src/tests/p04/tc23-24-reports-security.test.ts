@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { RegionalAggregateDto, ReportTemplateId } from '@/contracts/p04';
-import { buildReportRecord, escapeHtml, REPORT_TEMPLATES } from '@/domain/adoption/reports';
+import {
+  buildReportRecord,
+  escapeHtml,
+  filterAccessibleReports,
+  REPORT_TEMPLATES,
+  resolveAccessiblePreviewReport,
+} from '@/domain/adoption/reports';
 import { services } from '@/services';
 import { useP04Adoption } from '@/stores/p04Adoption';
 import { useP04Copilot } from '@/stores/p04Copilot';
@@ -294,5 +300,95 @@ describe('TC-23 & TC-24: All 9 report templates, XSS escaping, redaction, REGION
     expect(useP04Monitoring.getState().revisionAuditLog).toEqual([]);
     expect(useP04Copilot.getState().threads).toEqual({});
     expect(useP04Copilot.getState().pendingAction).toBeNull();
+  });
+
+  it('enforces explicit field allowlist redaction for LANDLORD, MONITOR, and REGIONAL and isolates REGIONAL history/preview', async () => {
+    const evalResp = await services.evaluateScenario({
+      projectId: 'PROJ-A',
+      scenarioId: 'P-LOAN',
+      revision: 1,
+      inputHash: 'FIXTURE',
+    });
+    const landlordProposal = await services.getLandlordProposal('PROJ-A');
+    const observations = await services.getMonitoringObservations('PROJ-C');
+    const aggregates = await services.getRegionalAggregates({ role: 'REGIONAL' });
+    const allAgg = aggregates.find((a) => a.zoneId === 'ALL')!;
+
+    // 1. LANDLORD with empty allowlist (all fields unchecked) must NOT expose tenant energy metrics or capacity
+    const emptyLandlord = buildReportRecord({
+      templateId: 'LANDLORD',
+      projectId: 'PROJ-A',
+      projectLabel: 'Kulai Precision Components (demo)',
+      scenarioResult: evalResp.result,
+      scenarioStatus: 'DRAFT',
+      policyVersionIds: ['ATAP-2026'],
+      recipientRole: 'LANDLORD',
+      purpose: 'Empty allowlist check',
+      includedFields: [],
+      landlordProposal,
+    });
+    expect(emptyLandlord.sections).toHaveLength(0);
+    expect(emptyLandlord.blockers).toHaveLength(0);
+    expect(emptyLandlord.nextSteps).toHaveLength(0);
+    expect(emptyLandlord.htmlPreview).not.toContain('On-site self-use');
+    expect(emptyLandlord.htmlPreview).not.toContain('Annual generation');
+    expect(emptyLandlord.htmlPreview).not.toContain('Remaining grid import');
+    expect(emptyLandlord.htmlPreview).not.toContain('200 kWp');
+
+    // 2. MONITOR with only baselineSummary must NOT expose actual, weather-adjusted, or deviation values
+    const baselineOnlyMonitor = buildReportRecord({
+      templateId: 'MONITOR',
+      projectId: 'PROJ-C',
+      projectLabel: 'Kulai Precision Components (installed)',
+      scenarioResult: evalResp.result,
+      scenarioStatus: 'INSTALLED_SIMULATED',
+      policyVersionIds: ['ATAP-2026'],
+      recipientRole: 'BUSINESS',
+      purpose: 'Baseline-only monitor check',
+      includedFields: ['baselineSummary'],
+      observations,
+    });
+    expect(baselineOnlyMonitor.sections).toHaveLength(1);
+    expect(baselineOnlyMonitor.sections[0].heading).toContain('Baseline Summary');
+    expect(baselineOnlyMonitor.htmlPreview).not.toContain('OBS-RAIN');
+    expect(baselineOnlyMonitor.htmlPreview).not.toContain('20,000');
+    expect(baselineOnlyMonitor.htmlPreview).not.toContain('20,800');
+    expect(baselineOnlyMonitor.htmlPreview).not.toContain('-3.85');
+
+    // 3. REGIONAL excluding barrierCounts omits barrier distribution in both sections and HTML while keeping privacy notice
+    const regionalNoBarriers = buildReportRecord({
+      templateId: 'REGIONAL',
+      projectId: 'REGIONAL-AGGREGATE',
+      projectLabel: 'Regional Aggregate',
+      scenarioResult: null,
+      scenarioStatus: 'DRAFT',
+      policyVersionIds: [],
+      recipientRole: 'REGIONAL',
+      purpose: 'Exclude barrierCounts check',
+      includedFields: ['regionalAggregates', 'suppressionNotice'],
+      excludedFields: ['barrierCounts'],
+      regionalAggregate: allAgg,
+    });
+    expect(regionalNoBarriers.sections.some((s) => s.heading.includes('Regional Aggregate Summary'))).toBe(true);
+    expect(regionalNoBarriers.sections.some((s) => s.heading.includes('Barrier Counts'))).toBe(false);
+    expect(regionalNoBarriers.sections.some((s) => s.heading.includes('Privacy'))).toBe(true);
+    expect(regionalNoBarriers.htmlPreview).not.toContain('Overlapping Barrier Counts');
+
+    // 4. REGIONAL role isolation on report history & active viewingHistoryReport
+    const enterpriseBrief = buildReportRecord({
+      templateId: 'BRIEF',
+      projectId: 'PROJ-A',
+      projectLabel: 'Kulai Precision Components (demo)',
+      scenarioResult: evalResp.result,
+      scenarioStatus: 'DRAFT',
+      policyVersionIds: ['ATAP-2026'],
+      recipientRole: 'BUSINESS',
+      purpose: 'Board brief',
+    });
+    const mixedHistory = [enterpriseBrief, regionalNoBarriers];
+    expect(filterAccessibleReports(mixedHistory, 'REGIONAL').map((r) => r.templateId)).toEqual(['REGIONAL']);
+    expect(filterAccessibleReports(mixedHistory, 'BUSINESS')).toHaveLength(2);
+    expect(resolveAccessiblePreviewReport(enterpriseBrief, regionalNoBarriers, 'REGIONAL').templateId).toBe('REGIONAL');
+    expect(resolveAccessiblePreviewReport(enterpriseBrief, regionalNoBarriers, 'BUSINESS').templateId).toBe('BRIEF');
   });
 });
