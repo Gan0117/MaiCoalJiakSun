@@ -9,7 +9,7 @@
  * - Live template preview matching exported HTML 1:1 (sandboxed iframe),
  *   field-level redaction toggles, static-file non-recall disclosure,
  *   REGIONAL strict aggregate-only DTO guard (<5 group suppression),
- *   A4 print CSS (`window.print()`) + HTML-escaped download, and report history.
+ *   A4 print CSS (report-only iframe/popup print) + HTML-escaped download, and report history.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
@@ -34,7 +34,13 @@ import type {
   ShareRecipientRole,
 } from '@/contracts/p04';
 import rawFixture from '@/fixtures/enerpath.v1.json';
-import { buildReportHtml, buildReportRecord, REPORT_TEMPLATES } from '@/domain/adoption/reports';
+import {
+  buildReportHtml,
+  buildReportRecord,
+  filterAccessibleReports,
+  REPORT_TEMPLATES,
+  resolveAccessiblePreviewReport,
+} from '@/domain/adoption/reports';
 import { downloadHtml, useSnapshots } from '@/features/studio/snapshots';
 import { services } from '@/services';
 import { subscribe } from '@/stores/events';
@@ -173,12 +179,15 @@ export default function ReportsPage() {
 
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  // Enforce REGIONAL lock if user switches to REGIONAL role
+  // Enforce REGIONAL lock and clear any enterprise history preview on role transition
   useEffect(() => {
-    if (isRegionalRole && templateId !== 'REGIONAL') {
-      setTemplateId('REGIONAL');
-      const regMeta = REPORT_TEMPLATES.find((t) => t.id === 'REGIONAL');
-      if (regMeta) setIncludedFields([...regMeta.defaultIncludedFields]);
+    if (isRegionalRole) {
+      setViewingHistoryReport((prev) => (prev && prev.templateId === 'REGIONAL' ? prev : null));
+      if (templateId !== 'REGIONAL') {
+        setTemplateId('REGIONAL');
+        const regMeta = REPORT_TEMPLATES.find((t) => t.id === 'REGIONAL');
+        if (regMeta) setIncludedFields([...regMeta.defaultIncludedFields]);
+      }
     }
   }, [isRegionalRole, templateId]);
 
@@ -331,11 +340,12 @@ export default function ReportsPage() {
     selectedRegionalDto,
   ]);
 
-  const previewReport = viewingHistoryReport ?? liveReport;
-  const historyKey = templateId === 'REGIONAL' ? 'REGIONAL-AGGREGATE' : (selectedSnapshot?.projectId ?? resolvedProjectId);
-  const historyReports = adoptionByProject[historyKey]?.reports ?? [];
+  const previewReport = resolveAccessiblePreviewReport(viewingHistoryReport, liveReport, role);
+  const historyKey = isRegionalRole || templateId === 'REGIONAL' ? 'REGIONAL-AGGREGATE' : (selectedSnapshot?.projectId ?? resolvedProjectId);
+  const historyReports = filterAccessibleReports(adoptionByProject[historyKey]?.reports ?? [], role);
 
   const handleSaveToHistory = () => {
+    if (isRegionalRole && liveReport.templateId !== 'REGIONAL') return;
     const id = `RPT-${liveReport.templateId}-${Date.now()}`;
     const generatedAt = new Date().toISOString();
     const stamped: ReportRecord = {
@@ -350,6 +360,7 @@ export default function ReportsPage() {
 
   const handleDownloadHtml = () => {
     if (previewReport.suppressed) return;
+    if (isRegionalRole && previewReport.templateId !== 'REGIONAL') return;
     const filename = `${previewReport.projectId}-${previewReport.templateId}-rev${previewReport.scenarioRevision}.html`.toLowerCase();
     downloadHtml(filename, previewReport.htmlPreview);
     setStatusNotice(`Downloaded HTML-escaped report ${filename}. Static exported files cannot be recalled after download.`);
@@ -357,6 +368,7 @@ export default function ReportsPage() {
 
   const handlePrint = () => {
     if (previewReport.suppressed) return;
+    if (isRegionalRole && previewReport.templateId !== 'REGIONAL') return;
     try {
       const win = iframeRef.current?.contentWindow;
       if (win) {
@@ -365,7 +377,7 @@ export default function ReportsPage() {
         return;
       }
     } catch {
-      // Fallback: open a dedicated print window containing ONLY the report HTML
+      // Fallback: open a dedicated report-only window containing ONLY the report HTML
     }
     const blobUrl = URL.createObjectURL(new Blob([previewReport.htmlPreview], { type: 'text/html;charset=utf-8' }));
     const popup = window.open(blobUrl, '_blank', 'noopener,noreferrer');
@@ -378,7 +390,9 @@ export default function ReportsPage() {
       return;
     }
     URL.revokeObjectURL(blobUrl);
-    window.print();
+    setStatusNotice(
+      'Unable to open a report-only print window (pop-ups may be blocked). Allow pop-ups for this site or click "Download HTML" to print the exported report file.',
+    );
   };
 
   const handleConfirmShare = (payload: ConfirmSharePayload) => {
