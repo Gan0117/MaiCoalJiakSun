@@ -19,7 +19,8 @@ import type { Placement, Yard } from './scenery';
 import { disposeObject, instancedProps, loadProps, propKey } from './sceneryProps';
 import { factoryRoofDetails, factoryRoofTexture, photovoltaicTexture, vegetationShadows, yardDetails } from './sceneDetails';
 import { factoryYardActivity, industrialDetails, nearAccessRoad, utilityPlacements, type AccessRoad } from './industrialDetails';
-import { daylightEnvironment, decorateFactoryRoof, dressSurface, factoryCladding } from './surfaceMaterials';
+import { decorateFactoryRoof, dressSurface, factoryCladding } from './surfaceMaterials';
+import { daylightEnvironment } from '@/lib/daylightEnv';
 import { buildingGroundShadows } from './urbanContext';
 
 export interface SiteDesignSpec {
@@ -298,6 +299,7 @@ export class SiteLayer implements CustomLayerInterface {
   private map: MLMap | null = null;
   private renderer: THREE.WebGLRenderer | null = null;
   private camera = new THREE.Camera();
+  private proj = new THREE.Matrix4();
   private sites = new Map<string, SiteEntry>();
   private specs: SiteSpec[] = [];
   private options: SiteLayerOptions = { models: true, solarAccess: false, panels: true, dimensions: true, scenery: true };
@@ -310,7 +312,8 @@ export class SiteLayer implements CustomLayerInterface {
     this.renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
     this.renderer.autoClear = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.0;
     map.on('sourcedata', this.onRoadData);
     this.rebuild();
   }
@@ -377,9 +380,9 @@ export class SiteLayer implements CustomLayerInterface {
       if (!e) {
         const scene = new THREE.Scene();
         scene.environment = daylightEnvironment();
-        scene.environmentIntensity = 0.2;
-        scene.add(new THREE.HemisphereLight('#ffffff', '#8a948c', 1.6));
-        const sun = new THREE.DirectionalLight('#ffffff', 2.2);
+        scene.environmentIntensity = 0.25;
+        scene.add(new THREE.HemisphereLight('#ffffff', '#8a948c', 1.2));
+        const sun = new THREE.DirectionalLight('#ffffff', 1.65);
         sun.position.set(-60, 120, 90);
         scene.add(sun);
         e = { spec, scene, transform: localToMercator(spec.origin), model: null, design: new THREE.Group(), dressing: new THREE.Group(), dressingKey: '' };
@@ -442,11 +445,11 @@ export class SiteLayer implements CustomLayerInterface {
     const r = this.renderer;
     const map = this.map;
     if (!r || !map || map.getZoom() < SITE_MIN_ZOOM) return;
-    const proj = new THREE.Matrix4().fromArray(Array.from(matrix));
+    this.proj.fromArray(matrix as ArrayLike<number>);
+    r.resetState();
     for (const e of this.sites.values()) {
       if (!this.options.models && !e.spec.design && !(this.options.scenery && e.spec.dressing)) continue;
-      this.camera.projectionMatrix = proj.clone().multiply(e.transform);
-      r.resetState();
+      this.camera.projectionMatrix.multiplyMatrices(this.proj, e.transform);
       r.render(e.scene, this.camera);
     }
   }

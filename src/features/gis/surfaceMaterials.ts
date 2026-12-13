@@ -1,31 +1,17 @@
 /** Small, repeatable material maps at metre scale; no external imagery or texture requests. */
 import * as THREE from 'three';
+export { daylightEnvironment } from '@/lib/daylightEnv';
 import { hash01 } from './scenery';
 import { factoryRoofTexture } from './sceneDetails';
 
 export type SurfaceKind = 'concrete' | 'asphalt' | 'grass' | 'cladding';
 
-let daylightCube: THREE.CubeTexture | null = null;
-/** Soft sky/ground reflections give PBR glass and metal a believable daylight environment. */
-export function daylightEnvironment(): THREE.CubeTexture {
-  if (daylightCube) return daylightCube;
-  const faces = Array.from({ length: 6 }, (_, face) => {
-    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
-    const ctx = canvas.getContext('2d')!;
-    const gradient = ctx.createLinearGradient(0, 0, 0, 64);
-    if (face === 2) { gradient.addColorStop(0, '#e7eef0'); gradient.addColorStop(1, '#c5d6df'); }
-    else if (face === 3) { gradient.addColorStop(0, '#a3a995'); gradient.addColorStop(1, '#858e7e'); }
-    else { gradient.addColorStop(0, '#c9dce5'); gradient.addColorStop(0.5, '#e0e5e0'); gradient.addColorStop(0.55, '#c2c6b8'); gradient.addColorStop(1, '#8c9983'); }
-    ctx.fillStyle = gradient; ctx.fillRect(0, 0, 64, 64);
-    return canvas;
-  });
-  daylightCube = new THREE.CubeTexture(faces);
-  daylightCube.colorSpace = THREE.SRGBColorSpace;
-  daylightCube.needsUpdate = true;
-  return daylightCube;
-}
+const baseCanvasCache = new Map<SurfaceKind, HTMLCanvasElement>();
+const surfaceTextureCache = new Map<string, THREE.CanvasTexture>();
 
-export function surfaceTexture(kind: SurfaceKind, width: number, depth: number): THREE.CanvasTexture {
+function baseSurfaceCanvas(kind: SurfaceKind): HTMLCanvasElement {
+  const cached = baseCanvasCache.get(kind);
+  if (cached) return cached;
   const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -72,12 +58,24 @@ export function surfaceTexture(kind: SurfaceKind, width: number, depth: number):
       for (let y = 32; y < size; y += 128) { ctx.fillStyle = '#9aa6a7'; ctx.fillRect(x + 6, y, 1.5, 1.5); }
     }
   }
-  const texture = new THREE.CanvasTexture(canvas);
+  baseCanvasCache.set(kind, canvas);
+  return canvas;
+}
+
+export function surfaceTexture(kind: SurfaceKind, width: number, depth: number): THREE.CanvasTexture {
+  const tile = kind === 'cladding' ? 8 : 12;
+  const rx = width / tile;
+  const ry = depth / tile;
+  const key = `${kind}:${rx.toFixed(3)}:${ry.toFixed(3)}`;
+  const cached = surfaceTextureCache.get(key);
+  if (cached) return cached;
+  const texture = new THREE.CanvasTexture(baseSurfaceCanvas(kind));
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  const tile = kind === 'cladding' ? 8 : 12;
-  texture.repeat.set(width / tile, depth / tile);
+  texture.repeat.set(rx, ry);
   texture.anisotropy = 8;
+  texture.userData.shared = true;
+  surfaceTextureCache.set(key, texture);
   return texture;
 }
 
