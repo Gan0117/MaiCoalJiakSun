@@ -198,7 +198,7 @@ export const useP04Adoption = create<P04AdoptionState>((set, get) => ({
             quotes: existing?.quotes.length ? existing.quotes : quotes,
             financeApplication: existing?.financeApplication ?? financeApplication,
             landlordProposal: existing?.landlordProposal ?? landlordProposal,
-            rfqDraft: existing?.rfqDraft ?? (projectId === 'PROJ-A' ? defaultRfqDraft(projectId) : null),
+            rfqDraft: existing?.rfqDraft ?? defaultRfqDraft(projectId),
             workstreams,
             rawMilestones,
             lastBlockers: effectiveBlockers,

@@ -3,14 +3,17 @@
  * Every tab reads the same Studio evaluation (one revision); nothing here
  * recomputes policy, finance or blockers. Those come from the shared P02 engine.
  */
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CircleAlert, CircleCheck, CircleDashed, CircleHelp, CircleMinus, CircleX, ExternalLink } from 'lucide-react';
 import type { Blocker, ScenarioResult } from '@/contracts/domain';
 import type { P02Blocker } from '@/domain/blockers/engine';
 import type { PolicyRuleTrace } from '@/domain/policy/evaluation';
+import { resolveMilestones } from '@/domain/adoption/workflow';
 import { useAsync } from '@/hooks/useAsync';
 import { useFormat } from '@/i18n';
 import { services } from '@/services';
+import { useP04Adoption } from '@/stores/p04Adoption';
 import { Badge, type Tone } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/components/ui/cn';
@@ -336,40 +339,87 @@ const MILESTONE_UI: Record<MilestoneState, { tone: Tone; label: string; icon: Re
 export function RoadmapTab({ projectId }: { projectId: string }) {
   const ev = useStudio((s) => s.evaluation);
   const revision = useStudio((s) => s.revision);
+  const pathway = useStudio((s) => s.pathway);
+  const adoptionSlice = useP04Adoption((s) => s.byProject[projectId]);
+  const loadProjectAdoption = useP04Adoption((s) => s.loadProjectAdoption);
   const road = useAsync((_s) => services.getRoadmap(projectId), [projectId]);
   const res = currentResult(ev, revision);
   const blockers = res?.blockers ?? [];
-  if (road.status === 'loading') return <p className="text-[13px] text-muted">Loading roadmap…</p>;
-  if (road.status === 'error') return <p className="text-[13px] text-danger">Roadmap unavailable. <button type="button" className="underline" onClick={road.reload}>Retry</button></p>;
-  const items = road.data ?? [];
+
+  useEffect(() => {
+    if (!adoptionSlice?.loaded) {
+      void loadProjectAdoption(projectId, blockers);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, adoptionSlice?.loaded, loadProjectAdoption]);
+
+  if (!adoptionSlice?.loaded && road.status === 'loading') return <p className="text-[13px] text-muted">Loading roadmap…</p>;
+  if (!adoptionSlice?.loaded && road.status === 'error') return <p className="text-[13px] text-danger">Roadmap unavailable. <button type="button" className="underline" onClick={road.reload}>Retry</button></p>;
+
+  const rawItems = adoptionSlice?.rawMilestones?.length ? adoptionSlice.rawMilestones : (road.data ?? []);
+  const resolved = adoptionSlice?.loaded
+    ? resolveMilestones(rawItems, adoptionSlice.workstreams, blockers)
+    : rawItems.map((m) => {
+        const { state, blocker } = milestoneState(m, blockers);
+        return {
+          id: m.id,
+          title: m.title,
+          status: state === 'DONE' ? 'COMPLETED_DEMO' : state === 'BLOCKED' ? 'BLOCKED' : state === 'NOT_STARTED' ? 'NOT_STARTED' : 'PENDING',
+          ownerRole: 'BUSINESS' as const,
+          dependsOn: [] as string[],
+          blockedByBlockerIds: blocker ? [blocker.id] : [],
+          blockedReason: blocker ? `Blocked by ${blocker.category} · owner ${title(blocker.ownerRole)}. ${blocker.nextActions[0] ?? ''}` : undefined,
+          workstreamId: 'INTERNAL_APPROVAL' as const,
+          evidence: [] as string[],
+          nextAction: blocker?.nextActions[0] ?? 'Open Adoption Workspace to progress milestone.',
+        };
+      });
+
+  const statusToState = (s: string): MilestoneState =>
+    s === 'COMPLETED_DEMO' || s === 'APPROVED_DEMO'
+      ? 'DONE'
+      : s === 'BLOCKED' || s === 'DECLINED_DEMO'
+        ? 'BLOCKED'
+        : s === 'NOT_STARTED'
+          ? 'NOT_STARTED'
+          : 'PENDING';
+
   return (
     <div className="space-y-3">
       {!res && <Pending ev={ev} revision={revision} />}
-      {items.length === 0 ? (
+      {resolved.length === 0 ? (
         <p className="text-[13px] text-muted">No roadmap is recorded for this project.</p>
       ) : (
         <>
           <StackBar label="Milestone progress" parts={[
-            { label: 'Done', value: items.filter((m) => milestoneState(m, blockers).state === 'DONE').length, tone: 'green' },
-            { label: 'Blocked', value: items.filter((m) => milestoneState(m, blockers).state === 'BLOCKED').length, tone: 'red' },
-            { label: 'Pending', value: items.filter((m) => milestoneState(m, blockers).state === 'PENDING').length, tone: 'amber' },
-            { label: 'Not started', value: items.filter((m) => milestoneState(m, blockers).state === 'NOT_STARTED').length, tone: 'slate' },
+            { label: 'Done', value: resolved.filter((m) => statusToState(m.status) === 'DONE').length, tone: 'green' },
+            { label: 'Blocked', value: resolved.filter((m) => statusToState(m.status) === 'BLOCKED').length, tone: 'red' },
+            { label: 'Pending', value: resolved.filter((m) => statusToState(m.status) === 'PENDING').length, tone: 'amber' },
+            { label: 'Not started', value: resolved.filter((m) => statusToState(m.status) === 'NOT_STARTED').length, tone: 'slate' },
           ]} />
-          <Rail items={items.map((m, i) => {
-            const { state, blocker } = milestoneState(m, blockers);
+          <Rail items={resolved.map((m, i) => {
+            const state = statusToState(m.status);
             const railState: RailState = state === 'DONE' ? 'done' : state === 'BLOCKED' ? 'blocked' : state === 'PENDING' ? 'active' : 'todo';
+            const detailParts = [
+              `Owner ${title(m.ownerRole)}`,
+              m.blockedReason ? m.blockedReason : m.nextAction,
+              m.evidence.length > 0 ? `Evidence: ${m.evidence.join(', ')}` : null,
+            ].filter(Boolean);
             return {
               id: m.id,
               title: `${i + 1}. ${m.title}`,
               state: railState,
               stateLabel: MILESTONE_UI[state].label,
-              detail: blocker ? `Blocked by ${blocker.category} · owner ${title(blocker.ownerRole)}. ${blocker.nextActions[0] ?? ''}` : undefined,
+              detail: detailParts.join(' · '),
             };
           })} />
         </>
       )}
       <p className="text-[11px] text-subtle">An internal decision does not imply external permits or approvals.</p>
-      <Link to={`/app/projects/${projectId}/adoption`} className="inline-flex items-center gap-1 text-[12px] font-medium text-accent-strong hover:underline">
+      <Link
+        to={`/app/projects/${projectId}/adoption${pathway ? `?scenario=${encodeURIComponent(pathway.id)}` : ''}`}
+        className="inline-flex items-center gap-1 text-[12px] font-medium text-accent-strong hover:underline"
+      >
         Open Adoption Workspace <ArrowRight size={12} />
       </Link>
     </div>

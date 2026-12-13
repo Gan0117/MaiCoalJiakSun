@@ -20,6 +20,7 @@ import {
 import type { Role } from '@/contracts/domain';
 import type { Quote, QuoteSensitivityResult } from '@/contracts/p04';
 import { compareQuotes, findLowestComparableQuote } from '@/domain/adoption/quotes';
+import { canMutateProject } from '@/features/auth/permissions';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -134,7 +135,8 @@ export function QuoteComparisonPanel({
     );
   };
 
-  const canConfirm = role !== 'REGIONAL';
+  const canMutate = canMutateProject(role);
+  const canConfirm = canMutate;
 
   return (
     <div className="space-y-4">
@@ -166,6 +168,7 @@ export function QuoteComparisonPanel({
             size="sm"
             variant="secondary"
             icon={<FileUp size={14} />}
+            disabled={!canMutate}
             onClick={handleMockUpload}
           >
             Upload / extract mock quote
@@ -451,6 +454,7 @@ export function QuoteComparisonPanel({
                       size="sm"
                       variant="secondary"
                       icon={<Edit3 size={12} />}
+                      disabled={!canMutate}
                       onClick={() => setEditingQuote(r.quote)}
                     >
                       Edit fields

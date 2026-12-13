@@ -26,7 +26,10 @@ import {
 } from 'lucide-react';
 import type { DataQuality, Role } from '@/contracts/domain';
 import type { CopilotCitation, CopilotMessage } from '@/contracts/p04';
+import { FACTORIES, factoryForProject } from '@/domain/enterprise/factories';
 import { useT } from '@/i18n';
+import { getFixture } from '@/fixtures/loader';
+import { useP02Evaluation } from '@/stores/p02Evaluation';
 import { useP04Copilot } from '@/stores/p04Copilot';
 import { useProjects } from '@/stores/projects';
 import { ROLE_LABELS, useSession } from '@/stores/session';
@@ -34,8 +37,6 @@ import { useStudio } from '@/features/studio/studioStore';
 import { Badge, type Tone } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/components/ui/cn';
-
-const FIXTURE_DATA_TIMESTAMP = '2026-12-05';
 
 function deriveActiveScreen(pathname: string): string {
   if (pathname.includes('/monitor/review')) return 'Diagnosis Review';
@@ -114,7 +115,7 @@ function getSuggestedPrompts(role: Role, screen: string): SuggestedPrompt[] {
   ];
 }
 
-export function CopilotDrawer() {
+export function CopilotDrawer({ hideTrigger = false }: { hideTrigger?: boolean } = {}) {
   const t = useT();
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -126,6 +127,8 @@ export function CopilotDrawer() {
   const studioPathway = useStudio((s) => s.pathway);
   const studioRevision = useStudio((s) => s.revision);
   const studioResult = useStudio((s) => s.evaluation.result);
+  const p02Records = useP02Evaluation((s) => s.records);
+  const fixtureTimestamp = getFixture().asOf;
 
   const drawerOpen = useP04Copilot((s) => s.drawerOpen);
   const threads = useP04Copilot((s) => s.threads);
@@ -142,6 +145,7 @@ export function CopilotDrawer() {
   const [appliedBanner, setAppliedBanner] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const routeProjectId = useMemo(() => pathname.match(/^\/app\/projects\/([^/]+)/)?.[1] ?? null, [pathname]);
   const isRegional = role === 'REGIONAL';
@@ -154,8 +158,26 @@ export function CopilotDrawer() {
     return scenarioSelections[effectiveProjectId] ?? 'P-LOAN';
   }, [isRegional, studioProjectId, effectiveProjectId, studioPathway, scenarioSelections]);
 
-  const effectiveRevision = studioProjectId === effectiveProjectId && studioRevision > 0 ? studioRevision : 1;
-  const effectiveScenarioResult = !isRegional && studioProjectId === effectiveProjectId ? studioResult : null;
+  const evaluatedScenarioRecord = useMemo(() => {
+    if (isRegional) return null;
+    const matches = Object.values(p02Records).filter(
+      (rec) =>
+        rec.status === 'success' &&
+        rec.response.projectId === effectiveProjectId &&
+        rec.response.scenarioId === effectiveScenarioId,
+    );
+    return matches[matches.length - 1]?.response ?? null;
+  }, [isRegional, p02Records, effectiveProjectId, effectiveScenarioId]);
+
+  const effectiveRevision =
+    studioProjectId === effectiveProjectId && studioRevision > 0
+      ? studioRevision
+      : (evaluatedScenarioRecord?.evaluation?.revision ?? 1);
+  const effectiveScenarioResult = !isRegional
+    ? (studioProjectId === effectiveProjectId ? studioResult : null) ??
+      evaluatedScenarioRecord?.evaluation?.result ??
+      null
+    : null;
 
   const threadKey = isRegional ? 'REGIONAL-AGGREGATE' : effectiveProjectId;
   const messages: CopilotMessage[] = threads[threadKey] ?? [];
@@ -172,11 +194,19 @@ export function CopilotDrawer() {
     return () => document.removeEventListener('keydown', onKey);
   }, [drawerOpen, closeDrawer]);
 
-  // Focus input when opened.
+  // Focus input when opened, and restore focus to trigger element when closed.
   useEffect(() => {
     if (drawerOpen) {
+      previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const id = window.setTimeout(() => inputRef.current?.focus(), 60);
       return () => clearTimeout(id);
+    }
+    const prev = previousFocusRef.current;
+    previousFocusRef.current = null;
+    if (prev && prev.isConnected) {
+      prev.focus();
+    } else {
+      document.querySelector<HTMLElement>('[data-testid="copilot-trigger"]')?.focus();
     }
   }, [drawerOpen]);
 
@@ -229,8 +259,10 @@ export function CopilotDrawer() {
     if (confirmed.kind === 'OPEN_STUDIO_DRAFT') {
       const revEvent = String(confirmed.payload.revisionId ?? 'REV-C-002');
       const addKwp = String(confirmed.payload.proposedAdditionalKwp ?? 50);
-      const targetProject = revEvent.startsWith('REV-C') ? 'PROJ-C' : pid;
-      const url = `/app/projects/${targetProject}/studio?revisionEvent=${encodeURIComponent(revEvent)}&additionalKwp=${encodeURIComponent(addKwp)}`;
+      const baseline = String(confirmed.payload.parentSnapshotId ?? 'SNAP-C-001');
+      const sourceProject = revEvent.startsWith('REV-C') ? 'PROJ-C' : pid;
+      const targetProject = factoryForProject(FACTORIES, sourceProject)?.projectId ?? sourceProject;
+      const url = `/app/projects/${targetProject}/studio?revisionEvent=${encodeURIComponent(revEvent)}&additionalKwp=${encodeURIComponent(addKwp)}&baseline=${encodeURIComponent(baseline)}`;
       navigate(url, { state: { copilotAction: confirmed } });
       setAppliedBanner(`Opened Studio expansion draft (${revEvent}, +${addKwp} kWp). Installed baseline unchanged.`);
       return;
@@ -266,15 +298,18 @@ export function CopilotDrawer() {
   return (
     <>
       {/* Persistent bottom-right floating trigger button, clear of Studio bottom controls */}
-      {!drawerOpen && (
+      {!hideTrigger && (
         <button
           type="button"
           onClick={openDrawer}
           aria-label={t('copilot.open')}
+          aria-hidden={drawerOpen}
+          tabIndex={drawerOpen ? -1 : 0}
           data-testid="copilot-trigger"
           className={cn(
             'fixed right-4 z-[85] inline-flex items-center gap-2 rounded-full border border-border-strong bg-ink px-4 py-2.5 text-[13px] font-medium text-white shadow-[var(--shadow-pop)] transition-transform hover:scale-[1.02] hover:bg-black focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
             isStudioRoute ? 'bottom-24' : 'bottom-5',
+            drawerOpen && 'hidden',
           )}
         >
           <Sparkles size={15} className="text-accent" aria-hidden="true" />
@@ -352,7 +387,7 @@ export function CopilotDrawer() {
                   {ROLE_LABELS[role]}
                 </Badge>
                 <Badge tone="neutral" title="Fixture data timestamp">
-                  Data: {FIXTURE_DATA_TIMESTAMP}
+                  Data: {fixtureTimestamp}
                 </Badge>
               </div>
 

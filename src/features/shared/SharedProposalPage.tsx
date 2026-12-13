@@ -21,6 +21,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { ApprovalDecision, LandlordConsentStatus } from '@/contracts/p04';
+import { useSnapshots } from '@/features/studio/snapshots';
 import { useP04Sharing } from '@/stores/p04Sharing';
 import { useP04Adoption } from '@/stores/p04Adoption';
 import { Page } from '@/components/layout/Page';
@@ -174,13 +175,18 @@ export default function SharedProposalPage() {
     setError(null);
     setSubmittedMessage(null);
     const capex = Number(providerCapex);
-    const om = Number(providerOm);
+    const trimmedOm = providerOm.trim();
+    const parsedOm = trimmedOm === '' ? null : Number(trimmedOm);
     if (!Number.isFinite(capex) || capex <= 0) {
       setError('Enter a valid indicative CAPEX in RM.');
       return;
     }
+    if (parsedOm !== null && (!Number.isFinite(parsedOm) || parsedOm < 0)) {
+      setError('Enter a valid non-negative annual O&M amount in RM, or leave blank if excluded.');
+      return;
+    }
     const providerName = responderName.trim() || grant.recipientLabel;
-    const annualOm = Number.isFinite(om) && om >= 0 ? om : null;
+    const annualOm = parsedOm;
     const capacityKwp = rfqDraft?.capacityRangeKwp ? Math.round((rfqDraft.capacityRangeKwp[0] + rfqDraft.capacityRangeKwp[1]) / 2) : 200;
     const quoteId = `QUOTE-SHARE-${Date.now().toString(36).toUpperCase()}`;
     addQuote(
@@ -223,6 +229,7 @@ export default function SharedProposalPage() {
 
   const handleFinanceDecision = (decision: 'INDICATIVE_OFFER_DEMO' | 'DECLINED_DEMO') => {
     setError(null);
+    setSubmittedMessage(null);
     const actor = responderName.trim() || grant.recipientLabel;
     const res = transitionLoan(grant.projectId, decision, {
       actor: 'FINANCE',
@@ -233,9 +240,7 @@ export default function SharedProposalPage() {
           : undefined,
     });
     if (!res.ok) {
-      setSubmittedMessage(
-        `Recorded lender feedback (${decision === 'DECLINED_DEMO' ? 'Decline feedback' : 'Indicative terms'}) for ${grant.scenarioId} rev ${grant.scenarioRevision}. Note: ${res.error}`,
-      );
+      setError(res.error ?? `Cannot record ${decision} while loan workflow is in ${financeApp?.state ?? 'current'} state.`);
       return;
     }
     setSubmittedMessage(
@@ -258,19 +263,29 @@ export default function SharedProposalPage() {
       setError('Please enter a decision rationale before recording your review.');
       return;
     }
+    const matchedSnap = useSnapshots
+      .getState()
+      .snapshots.filter((s) => s.projectId === grant.projectId && s.scenarioId === grant.scenarioId && s.revision === grant.scenarioRevision)
+      .slice(-1)[0];
+    const openBlockers = (slice?.lastBlockers ?? [])
+      .filter((b) => b.status !== 'RESOLVED')
+      .map((b) => b.id);
     recordInternalApproval(grant.projectId, {
       scenarioId: grant.scenarioId,
       scenarioRevision: grant.scenarioRevision,
-      snapshotId: `SHARE-${grant.id}`,
-      calculationVersion: 'p02-1.0.0',
-      policyVersionIds: ['POL-ATAP-2026-01'],
+      snapshotId: matchedSnap?.id ?? `SHARE-${grant.id}`,
+      calculationVersion: matchedSnap?.calculationVersion ?? 'ENERPATH-FIXTURE-1.0.0',
+      policyVersionIds: matchedSnap?.policyVersionIds ?? ['ATAP-2026', 'TARIFF-2025'],
       decision,
       reviewerRole: 'APPROVER',
       reviewerName: responderName.trim() || grant.recipientLabel,
       reason: note.trim(),
       doNothingBaselineSummary: 'Retain existing grid supply with RM 0 solar commitment.',
-      assumptionsSnapshot: [`Bound to ${grant.scenarioId} rev ${grant.scenarioRevision}`],
-      remainingBlockers: [],
+      assumptionsSnapshot: [
+        `Bound to ${grant.scenarioId} rev ${grant.scenarioRevision}`,
+        ...(matchedSnap ? [`Captured snapshot assumptions (${Object.keys(matchedSnap.assumptions).length} parameters)`] : []),
+      ],
+      remainingBlockers: openBlockers,
     });
     setSubmittedMessage(
       `Recorded version-bound approval decision ${decision} for ${grant.scenarioId} rev ${grant.scenarioRevision}.`,
@@ -543,7 +558,12 @@ export default function SharedProposalPage() {
 
                 {/* Finance Partner Response Form */}
                 <div className="rounded-xl border border-border bg-surface-sunken/40 p-4 space-y-3">
-                  <div className="font-semibold text-ink">Record Lender Response (DEMO)</div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="font-semibold text-ink">Record Lender Response (DEMO)</div>
+                    {financeApp && (
+                      <Badge tone="neutral">Workflow stage: {financeApp.state}</Badge>
+                    )}
+                  </div>
                   <label className="block">
                     <span className="font-medium text-ink">Credit officer note / indicative conditions</span>
                     <input

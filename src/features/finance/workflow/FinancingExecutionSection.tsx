@@ -26,22 +26,38 @@ export function FinancingExecutionSection({
   scenarioId,
   scenarioRevision,
   targetCapacityKwp,
+  initialTab,
+  systemCapexRm,
+  upfrontRm,
+  monthlyDebtRm,
+  calculationVersion,
+  policyVersionIds,
   onSelectScenario,
 }: {
   projectId: string;
   scenarioId: string;
   scenarioRevision: number;
   targetCapacityKwp: number;
+  initialTab?: ExecutionTab;
+  systemCapexRm?: number | null;
+  upfrontRm?: number | null;
+  monthlyDebtRm?: number | null;
+  calculationVersion?: string;
+  policyVersionIds?: string[];
   onSelectScenario: (nextScenarioId: string) => void;
 }) {
   const role = useSession((s) => s.role);
-  const [tab, setTab] = useState<ExecutionTab>('quotes');
+  const [tab, setTab] = useState<ExecutionTab>(initialTab ?? 'quotes');
   const [fundingSources, setFundingSources] = useState<FundingSourceRecord[]>([]);
-  const [uploadedQuotes, setUploadedQuotes] = useState<Quote[]>([]);
+
+  useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
 
   const slice = useP04Adoption((s) => s.byProject[projectId]);
   const loadingAdoption = useP04Adoption((s) => s.loading);
   const loadProjectAdoption = useP04Adoption((s) => s.loadProjectAdoption);
+  const addQuote = useP04Adoption((s) => s.addQuote);
   const updateQuote = useP04Adoption((s) => s.updateQuote);
   const confirmQuoteForDraft = useP04Adoption((s) => s.confirmQuoteForDraft);
   const runQuoteBSensitivity = useP04Adoption((s) => s.runQuoteBSensitivity);
@@ -52,11 +68,6 @@ export function FinancingExecutionSection({
   const grants = useP04Sharing((s) => s.grants);
   const createShareGrant = useP04Sharing((s) => s.createShareGrant);
   const revokeShareGrant = useP04Sharing((s) => s.revokeShareGrant);
-
-  // Reset local uploaded quotes when switching projects so quotes never leak across projects.
-  useEffect(() => {
-    setUploadedQuotes([]);
-  }, [projectId]);
 
   useEffect(() => {
     if (role === 'REGIONAL') return;
@@ -75,17 +86,10 @@ export function FinancingExecutionSection({
     };
   }, [projectId, role, loadProjectAdoption]);
 
-  const allQuotes = useMemo(() => {
-    const base = slice?.quotes ?? [];
-    return [...base, ...uploadedQuotes];
-  }, [slice?.quotes, uploadedQuotes]);
+  const allQuotes = useMemo(() => slice?.quotes ?? [], [slice?.quotes]);
 
   const handleUpdateQuote = (quoteId: string, patch: Partial<Quote>) => {
-    if (uploadedQuotes.some((q) => q.id === quoteId)) {
-      setUploadedQuotes((prev) => prev.map((q) => (q.id === quoteId ? { ...q, ...patch } : q)));
-    } else {
-      updateQuote(projectId, quoteId, patch);
-    }
+    updateQuote(projectId, quoteId, patch);
   };
 
   const handleConfirmQuoteForDraft = async (quote: Quote) => {
@@ -93,8 +97,20 @@ export function FinancingExecutionSection({
     const baseDraft =
       readScenarioDraft(projectId, scenarioId)?.input ??
       (await services.getScenarioDraft(projectId, scenarioId));
-    if (baseDraft && quote.capexRm != null) {
-      const nextInput = structuredClone(baseDraft);
+    if (!baseDraft) return;
+    const nextInput = structuredClone(baseDraft);
+    if (quote.modelType === 'PPA') {
+      nextInput.financeInput.financingModel = 'PPA';
+      nextInput.financeInput.systemCapexRm = quote.capexRm ?? 0;
+      if (quote.ppaRateRmPerKwh != null) {
+        nextInput.financeInput.assumptions.ppaRateRmPerKwh = quote.ppaRateRmPerKwh;
+      }
+      if (quote.contractDurationYears != null && quote.contractDurationYears > 0) {
+        nextInput.financeInput.assumptions.ppaTermYears = quote.contractDurationYears;
+      }
+    } else if (quote.capexRm != null) {
+      nextInput.financeInput.financingModel =
+        scenarioId === 'P-CASH' ? 'CASH' : scenarioId === 'P-GET' ? 'PROCUREMENT' : 'LOAN';
       nextInput.financeInput.systemCapexRm = quote.capexRm;
       if (quote.capacityKwp > 0) {
         nextInput.financeInput.assumptions.capexRmPerKwp = Math.round(quote.capexRm / quote.capacityKwp);
@@ -103,15 +119,17 @@ export function FinancingExecutionSection({
             quote.annualOmAfterIncludedRm / quote.capexRm;
         }
       }
-      const saved = saveScenarioDraft(projectId, scenarioId, nextInput);
-      await evaluateSharedScenario({
-        projectId,
-        scenarioId,
-        revision: saved.revision,
-        inputHash: hashScenarioInputs(saved.input),
-        scenarioInput: saved.input,
-      });
+    } else {
+      return;
     }
+    const saved = saveScenarioDraft(projectId, scenarioId, nextInput);
+    await evaluateSharedScenario({
+      projectId,
+      scenarioId,
+      revision: saved.revision,
+      inputHash: hashScenarioInputs(saved.input),
+      scenarioInput: saved.input,
+    });
   };
 
   if (role === 'REGIONAL') return null;
@@ -163,7 +181,7 @@ export function FinancingExecutionSection({
               quoteBSensitivity={slice?.quoteBSensitivity ?? null}
               role={role}
               onUpdateQuote={handleUpdateQuote}
-              onAddMockQuote={(q) => setUploadedQuotes((prev) => [...prev, q])}
+              onAddMockQuote={(q) => addQuote(projectId, q, role)}
               onRunQuoteBSensitivity={() => runQuoteBSensitivity(projectId)}
               onConfirmQuoteForDraft={handleConfirmQuoteForDraft}
             />
@@ -207,8 +225,15 @@ export function FinancingExecutionSection({
               <LoanWorkflowPanel
                 application={slice.financeApplication}
                 role={role}
-                calculationVersion="p02-1.0.0"
-                policyVersionIds={['POL-ATAP-2026-01']}
+                scenarioId={scenarioId}
+                scenarioRevision={scenarioRevision}
+                calculationVersion={calculationVersion ?? 'p02-1.0.0'}
+                policyVersionIds={policyVersionIds ?? ['POL-ATAP-2026-01']}
+                liveRequestedRm={
+                  systemCapexRm != null && upfrontRm != null ? Math.max(0, systemCapexRm - upfrontRm) : null
+                }
+                liveEquityRm={upfrontRm ?? null}
+                liveMonthlyPaymentRm={monthlyDebtRm ?? null}
                 onTransitionLoan={(nextState, opts) => transitionLoan(projectId, nextState, opts)}
                 onRecordDisbursement={(actor) => recordDisbursement(projectId, actor)}
                 onExploreAlternativeScenario={(nextId) => onSelectScenario(nextId)}

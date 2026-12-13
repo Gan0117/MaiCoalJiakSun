@@ -25,6 +25,7 @@ import type {
   LoanWorkflowState,
 } from '@/contracts/p04';
 import { LOAN_TRANSITIONS, LOAN_WORKFLOW_STATES } from '@/domain/adoption/workflow';
+import { canMutateProject } from '@/features/auth/permissions';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ApprovalDialog } from '@/components/p04/ApprovalDialog';
@@ -33,8 +34,13 @@ import { SimulationBanner } from '@/components/evidence/SimulationBanner';
 export interface LoanWorkflowPanelProps {
   application: FinanceApplication;
   role: Role;
+  scenarioId?: string;
+  scenarioRevision?: number;
   calculationVersion: string;
   policyVersionIds: string[];
+  liveRequestedRm?: number | null;
+  liveEquityRm?: number | null;
+  liveMonthlyPaymentRm?: number | null;
   onTransitionLoan: (
     targetState: LoanWorkflowState,
     opts: {
@@ -92,8 +98,13 @@ const RECOVERY_PATHS = [
 export function LoanWorkflowPanel({
   application,
   role,
+  scenarioId,
+  scenarioRevision = 1,
   calculationVersion,
   policyVersionIds,
+  liveRequestedRm,
+  liveEquityRm,
+  liveMonthlyPaymentRm,
   onTransitionLoan,
   onRecordDisbursement,
   onExploreAlternativeScenario,
@@ -239,9 +250,10 @@ export function LoanWorkflowPanel({
               12-State Financing Workflow ({application.id} · {application.scenarioId})
             </h3>
             <p className="text-xs text-muted">
-              Requested loan: <strong className="text-ink">{fmtRm(application.requestedRm)}</strong> · Equity:{' '}
-              <strong className="text-ink">{fmtRm(application.equityRm)}</strong> · Est. monthly debt:{' '}
-              <strong className="text-ink">{fmtRm(application.monthlyPaymentRm)}/mo</strong>
+              Requested loan: <strong className="text-ink">{fmtRm(liveRequestedRm ?? application.requestedRm)}</strong> · Equity:{' '}
+              <strong className="text-ink">{fmtRm(liveEquityRm ?? application.equityRm)}</strong> · Est. monthly debt:{' '}
+              <strong className="text-ink">{fmtRm(liveMonthlyPaymentRm ?? application.monthlyPaymentRm)}/mo</strong>
+              {liveRequestedRm != null && ' (synced with active draft)'}
             </p>
           </div>
           <Badge tone={application.state === 'DECLINED_DEMO' ? 'danger' : application.state === 'ACCEPTED_DEMO' ? 'success' : 'info'}>
@@ -337,6 +349,7 @@ export function LoanWorkflowPanel({
 
           <div className="flex flex-wrap items-center gap-2">
             {allowedNext.map((target) => {
+              const canMutate = canMutateProject(role);
               if (target === 'APPROVED_DEMO') {
                 return (
                   <Button
@@ -344,6 +357,7 @@ export function LoanWorkflowPanel({
                     size="sm"
                     variant="primary"
                     icon={<FileCheck size={14} />}
+                    disabled={!canMutate}
                     onClick={() =>
                       attempt('APPROVED_DEMO', {
                         externalEvidence: {
@@ -367,6 +381,7 @@ export function LoanWorkflowPanel({
                     size="sm"
                     variant="primary"
                     icon={<CheckCircle2 size={14} />}
+                    disabled={!canMutate}
                     onClick={() => setAcceptDialogOpen(true)}
                   >
                     Confirm offer acceptance (human review)
@@ -380,6 +395,7 @@ export function LoanWorkflowPanel({
                     size="sm"
                     variant="danger"
                     icon={<XCircle size={14} />}
+                    disabled={!canMutate}
                     onClick={() => attempt('DECLINED_DEMO', { declineReason })}
                   >
                     Simulate lender decline (DECLINED_DEMO)
@@ -392,6 +408,7 @@ export function LoanWorkflowPanel({
                   size="sm"
                   variant={target === 'WITHDRAWN' ? 'ghost' : 'secondary'}
                   icon={<ArrowRight size={13} />}
+                  disabled={!canMutate}
                   onClick={() => attempt(target)}
                 >
                   Move to {STATE_LABEL[target]}
@@ -404,6 +421,7 @@ export function LoanWorkflowPanel({
                 size="sm"
                 variant="primary"
                 icon={<Banknote size={14} />}
+                disabled={!canMutateProject(role)}
                 onClick={handleDisburse}
               >
                 Record funding disbursement (separate step)
@@ -463,14 +481,14 @@ export function LoanWorkflowPanel({
       <ApprovalDialog
         open={acceptDialogOpen}
         onClose={() => setAcceptDialogOpen(false)}
-        scenarioId={application.scenarioId}
-        scenarioRevision={1}
+        scenarioId={scenarioId ?? application.scenarioId}
+        scenarioRevision={scenarioRevision}
         calculationVersion={calculationVersion}
         policyVersionIds={policyVersionIds}
         reviewerRole={role}
         assumptions={[
-          `Requested loan principal: ${fmtRm(application.requestedRm)} (${application.lenderDisplay})`,
-          `Equity contribution: ${fmtRm(application.equityRm)} (operating reserve ${fmtRm(application.minOperatingReserveRm)} preserved)`,
+          `Requested loan principal: ${fmtRm(liveRequestedRm ?? application.requestedRm)} (${application.lenderDisplay})`,
+          `Equity contribution: ${fmtRm(liveEquityRm ?? application.equityRm)} (operating reserve ${fmtRm(application.minOperatingReserveRm)} preserved)`,
           `External approval reference: ${application.externalApprovalEvidence?.referenceId ?? 'Not recorded'}`,
           'Offer acceptance does NOT equal funding disbursement or installation start.',
         ]}

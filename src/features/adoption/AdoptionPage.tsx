@@ -10,7 +10,7 @@
  * - Activity / Audit Log (FR-100)
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useOutletContext, useParams } from 'react-router-dom';
+import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
@@ -37,10 +37,12 @@ import {
 import { readScenarioDraft, useP02Drafts } from '@/stores/p02Drafts';
 import { useProjectList } from '@/features/projects/useProjectList';
 import { Page } from '@/components/layout/Page';
+import { SimulationBanner } from '@/components/evidence/SimulationBanner';
 import { Badge } from '@/components/ui/Badge';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { LoadingBlock, UnauthorisedState } from '@/components/feedback/States';
 import { ProjectContextHeader } from '@/components/p04/ProjectContextHeader';
+import { canAccessBusinessWorkspace, canMutateProject, roleReadOnlyNotice } from '@/features/auth/permissions';
 import { useT } from '@/i18n';
 import { WorkstreamDrawer } from './WorkstreamDrawer';
 
@@ -57,12 +59,12 @@ const PROCUREMENT_STEPS: {
   title: string;
   subtitle: string;
   workstreamId: WorkstreamId;
-  linkTo?: string;
+  routeSuffix?: 'finance';
 }[] = [
   { step: 1, title: 'Shortlist suppliers', subtitle: 'SEDA public directory vs demo installers', workstreamId: 'RFQ' },
   { step: 2, title: 'Scoped RFQ', subtitle: 'Redacted technical scope & handoff', workstreamId: 'RFQ' },
-  { step: 3, title: 'Compare quotes', subtitle: '12-field normalised comparison', workstreamId: 'FINANCING', linkTo: '/app/finance' },
-  { step: 4, title: 'Confirm funding', subtitle: 'Readiness pack & 12-state loan', workstreamId: 'FINANCING', linkTo: '/app/finance' },
+  { step: 3, title: 'Compare quotes', subtitle: '12-field normalised comparison', workstreamId: 'FINANCING', routeSuffix: 'finance' },
+  { step: 4, title: 'Confirm funding', subtitle: 'Readiness pack & 12-state loan', workstreamId: 'FINANCING', routeSuffix: 'finance' },
 ];
 
 export default function AdoptionPage() {
@@ -82,9 +84,34 @@ export default function AdoptionPage() {
   );
   const scenarioId = scenarioSelections[projectId] || projectSummary?.selectedScenarioId || 'P-LOAN';
 
+  const [searchParams] = useSearchParams();
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [activeWorkstreamId, setActiveWorkstreamId] = useState<WorkstreamId | null>(null);
   const [providers, setProviders] = useState<ProviderDirectoryEntry[]>([]);
+
+  useEffect(() => {
+    const scenarioParam = searchParams.get('scenario');
+    if (scenarioParam && SCENARIO_OPTIONS.some((o) => o.id === scenarioParam)) {
+      selectScenario(projectId, scenarioParam);
+    }
+    const tabParam = searchParams.get('tab');
+    if (!tabParam) return;
+    const map: Record<string, WorkstreamId> = {
+      landlord: 'PROPERTY_CONSENT',
+      consent: 'PROPERTY_CONSENT',
+      rfq: 'RFQ',
+      approval: 'INTERNAL_APPROVAL',
+      checklist: 'FINANCING',
+      financing: 'FINANCING',
+      inspection: 'SITE_INSPECTION',
+      regulatory: 'REGULATORY',
+      contract: 'CONTRACT',
+      installation: 'INSTALLATION',
+      verification: 'VERIFICATION',
+    };
+    const target = map[tabParam.toLowerCase()];
+    if (target) setActiveWorkstreamId(target);
+  }, [searchParams, projectId, selectScenario]);
 
   // P04 stores
   const slice = useP04Adoption((s) => s.byProject[projectId]);
@@ -145,7 +172,7 @@ export default function AdoptionPage() {
   }, [projectId, role, loadProjectAdoption]);
 
   useEffect(() => {
-    if (role === 'REGIONAL') return;
+    if (!canAccessBusinessWorkspace(role)) return;
     const ac = new AbortController();
     const draft = readScenarioDraft(projectId, scenarioId);
     if (draft) {
@@ -185,7 +212,7 @@ export default function AdoptionPage() {
     return [...adoptionAuditLog, ...sharingAuditLog].sort((a, b) => (a.at < b.at ? 1 : -1));
   }, [adoptionAuditLog, sharingAuditLog]);
 
-  if (role === 'REGIONAL') {
+  if (!canAccessBusinessWorkspace(role)) {
     return (
       <Page title={t('nav.adoption')}>
         <UnauthorisedState
@@ -235,6 +262,12 @@ export default function AdoptionPage() {
           staleNotice={slice?.staleNotice ?? null}
         />
 
+        {!canMutateProject(role) && (
+          <SimulationBanner kind="conditional">
+            {roleReadOnlyNotice(role)}
+          </SimulationBanner>
+        )}
+
         {/* 4-Step Solar Procurement Strip (required data-tour="procurement") */}
         <section
           data-tour="procurement"
@@ -264,8 +297,8 @@ export default function AdoptionPage() {
                   <div className="mt-0.5 text-[11px] text-muted">{st.subtitle}</div>
                 </div>
                 <div className="mt-2.5">
-                  {st.linkTo ? (
-                    <Link to={st.linkTo} className="text-[11px] font-medium text-accent-strong underline">
+                  {st.routeSuffix ? (
+                    <Link to={`/app/projects/${projectId}/${st.routeSuffix}`} className="text-[11px] font-medium text-accent-strong underline">
                       Open in Finance Hub →
                     </Link>
                   ) : (

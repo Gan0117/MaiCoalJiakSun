@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom';
 import { CheckCircle2, FileCheck2, FileWarning, Lock, Share2, Upload, XCircle } from 'lucide-react';
 import type { Role } from '@/contracts/domain';
 import type { FinanceApplication, FinanceDocumentState, ShareGrant } from '@/contracts/p04';
+import { canMutateProject } from '@/features/auth/permissions';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmShareDialog, type ConfirmSharePayload } from '@/components/p04/ConfirmShareDialog';
@@ -98,7 +99,7 @@ export function FinanceReadinessPanel({
           size="sm"
           icon={<Share2 size={14} />}
           onClick={() => setShareOpen(true)}
-          disabled={role === 'REGIONAL'}
+          disabled={!canMutateProject(role)}
         >
           Export / Share Bank Pack (consent-gated)
         </Button>
@@ -120,6 +121,7 @@ export function FinanceReadinessPanel({
           <tbody className="divide-y divide-border">
             {application.documents.map((doc) => {
               const isMissing = doc.state === 'MISSING';
+              const canMutate = canMutateProject(role);
               return (
                 <tr key={doc.id} className="hover:bg-surface-sunken/40">
                   <td className="px-3 py-2.5 font-medium text-ink">
@@ -145,7 +147,7 @@ export function FinanceReadinessPanel({
                       <input
                         type="checkbox"
                         checked={doc.sharedWithLender}
-                        disabled={isMissing}
+                        disabled={isMissing || !canMutate}
                         onChange={(e) =>
                           onUpdateDocument(doc.id, { sharedWithLender: e.target.checked })
                         }
@@ -163,6 +165,7 @@ export function FinanceReadinessPanel({
                           size="sm"
                           variant="secondary"
                           icon={<Upload size={12} />}
+                          disabled={!canMutate}
                           onClick={() => handleAttachMock(doc.id, doc.name)}
                         >
                           Attach mock evidence
@@ -174,6 +177,7 @@ export function FinanceReadinessPanel({
                               size="sm"
                               variant="secondary"
                               icon={<CheckCircle2 size={12} />}
+                              disabled={!canMutate}
                               onClick={() =>
                                 onUpdateDocument(doc.id, {
                                   state: 'VERIFIED_DEMO',
@@ -187,6 +191,7 @@ export function FinanceReadinessPanel({
                           <Button
                             size="sm"
                             variant="ghost"
+                            disabled={!canMutate}
                             onClick={() =>
                               onUpdateDocument(doc.id, {
                                 state: 'MISSING',
@@ -263,6 +268,7 @@ export function FinanceReadinessPanel({
                     size="sm"
                     variant="danger"
                     icon={<XCircle size={12} />}
+                    disabled={!canMutateProject(role)}
                     onClick={() => onRevokeGrant(g.id)}
                   >
                     Revoke link

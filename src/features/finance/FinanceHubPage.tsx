@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { FinanceInput } from '@/domain/finance/calculations';
 import type { RankingObjective } from '@/domain/optimisation/ranking';
 import { Page } from '@/components/layout/Page';
@@ -18,6 +19,7 @@ import { useAssessment } from '@/stores/assessment';
 import { useProjects } from '@/stores/projects';
 import { useSession } from '@/stores/session';
 import { clearScenarioDraft, saveScenarioDraft } from '@/stores/p02Drafts';
+import { canAccessBusinessWorkspace, canMutateProject, roleReadOnlyNotice } from '@/features/auth/permissions';
 import { PolicyImpactNotice } from '@/features/policy/PolicyImpactNotice';
 import { FinanceDataTable } from './FinanceDataTable';
 import { FinanceForecast } from './FinanceForecast';
@@ -35,10 +37,37 @@ export default function FinanceHubPage({ showHeader = true }: { showHeader?: boo
   const assessmentDraft = useAssessment((s) => (project ? s.drafts[project.id] : undefined));
   const draft = useP02ScenarioDraft(project?.id ?? '', scenarioId, assessmentDraft);
 
+  const [searchParams] = useSearchParams();
+  const whatIfParam = searchParams.get('whatIf');
+  const weatherFactorParam = searchParams.get('weatherFactor');
+  const tabParam = searchParams.get('tab');
+
   const [tab, setTab] = useState<FinanceTab>('overview');
   const [objective, setObjective] = useState<RankingObjective>('LIFECYCLE_VALUE');
   const [retryCount, setRetryCount] = useState(0);
+  const [whatIfBanner, setWhatIfBanner] = useState<string | null>(null);
+  const [executionInitialTab, setExecutionInitialTab] = useState<'quotes' | 'readiness' | 'loan' | 'sources' | undefined>(undefined);
+  const executionRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    if (whatIfParam) {
+      setTab('sensitivity');
+      const wfText = weatherFactorParam ? ` (weather factor ${weatherFactorParam}×)` : '';
+      setWhatIfBanner(`Opened Copilot sensitivity draft ${whatIfParam}${wfText}. Approved scenario baselines remain unchanged.`);
+    } else {
+      setWhatIfBanner(null);
+    }
+    if (tabParam === 'checklist' || tabParam === 'readiness') {
+      setExecutionInitialTab('readiness');
+      requestAnimationFrame(() => {
+        executionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    } else if (tabParam === 'loan' || tabParam === 'quotes' || tabParam === 'sources') {
+      setExecutionInitialTab(tabParam);
+    }
+  }, [whatIfParam, weatherFactorParam, tabParam]);
+
+  const canMutate = canMutateProject(role);
   const bundle = draft.evaluation.response?.evaluation;
   const pathways = useAsync(
     () =>
@@ -48,11 +77,11 @@ export default function FinanceHubPage({ showHeader = true }: { showHeader?: boo
         draft.scenarioInput ? { scenarioId, input: draft.scenarioInput } : undefined,
       ),
     [project?.id, scenarioId, objective, draft.request?.inputHash, retryCount],
-    role !== 'REGIONAL' && Boolean(project?.id && scenarioId),
+    canAccessBusinessWorkspace(role) && Boolean(project?.id && scenarioId),
   );
 
   function patchFinance(mutator: (next: FinanceInput) => void) {
-    if (!project || !draft.scenarioInput) return;
+    if (!canMutate || !project || !draft.scenarioInput) return;
     const next = structuredClone(draft.scenarioInput);
     mutator(next.financeInput);
     next.policyInput.acCapacityKw = next.financeInput.energy.generation.capacityKwp;
@@ -60,12 +89,12 @@ export default function FinanceHubPage({ showHeader = true }: { showHeader?: boo
   }
 
   function resetDraft() {
-    if (!project) return;
+    if (!canMutate || !project) return;
     clearScenarioDraft(project.id, scenarioId);
   }
 
   const content = (() => {
-    if (role === 'REGIONAL') {
+    if (!canAccessBusinessWorkspace(role)) {
       return (
         <UnauthorisedState
           action={
@@ -119,6 +148,18 @@ export default function FinanceHubPage({ showHeader = true }: { showHeader?: boo
 
         <PolicyImpactNotice updates={draft.policyUpdates} stale={draft.evaluation.stale} onApply={draft.applyPolicyUpdates} />
 
+        {!canMutate && (
+          <SimulationBanner kind="conditional">
+            {roleReadOnlyNotice(role)}
+          </SimulationBanner>
+        )}
+
+        {whatIfBanner && (
+          <SimulationBanner kind="conditional">
+            {whatIfBanner}
+          </SimulationBanner>
+        )}
+
         {draft.evaluation.status === 'error' && draft.evaluation.error && (
           <ErrorState error={draft.evaluation.error} onRetry={() => setRetryCount((n) => n + 1)} />
         )}
@@ -164,6 +205,7 @@ export default function FinanceHubPage({ showHeader = true }: { showHeader?: boo
                   <FinanceInputsPanel
                     input={bundle.scenarioInput.financeInput}
                     edited={draft.edited}
+                    readOnly={!canMutate}
                     onPatch={patchFinance}
                     onReset={resetDraft}
                   />
@@ -310,12 +352,18 @@ export default function FinanceHubPage({ showHeader = true }: { showHeader?: boo
         )}
 
         {/* Package 04 Financing Readiness, Quotations & Loan Execution */}
-        <div data-p04-slot="funding-readiness">
+        <div ref={executionRef} data-p04-slot="funding-readiness">
           <FinancingExecutionSection
             projectId={project.id}
             scenarioId={scenarioId}
             scenarioRevision={bundle?.revision ?? 1}
             targetCapacityKwp={bundle?.result.capacityKwp.value ?? 200}
+            initialTab={executionInitialTab}
+            systemCapexRm={fin?.systemCapexRm ?? null}
+            upfrontRm={fin?.upfrontRm ?? null}
+            monthlyDebtRm={fin?.monthlyDebtRm ?? null}
+            calculationVersion={bundle?.result.calculationVersion}
+            policyVersionIds={bundle?.scenarioInput.policyVersionIds}
             onSelectScenario={(nextId) => selectScenario(project.id, nextId)}
           />
         </div>

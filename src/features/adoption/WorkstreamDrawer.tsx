@@ -10,7 +10,7 @@
  * 8) INSTALLATION (FR-079) — asset kWp / date / inverter / meter proof → SIMULATED_INSTALLED
  * 9) VERIFICATION — bridge to Energy Monitor
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -40,8 +40,10 @@ import type {
   ShareGrant,
   WorkstreamStatus,
 } from '@/contracts/p04';
+import { buildReportRecord } from '@/domain/adoption/reports';
 import { evaluateApprovalStaleness } from '@/domain/adoption/workflow';
-import { useSnapshots } from '@/features/studio/snapshots';
+import { downloadHtml, useSnapshots } from '@/features/studio/snapshots';
+import { canApproveInternal, canMutateProject, roleReadOnlyNotice } from '@/features/auth/permissions';
 import { emit } from '@/stores/events';
 import { Badge } from '@/components/ui/Badge';
 import { Button, ButtonLink } from '@/components/ui/Button';
@@ -118,6 +120,10 @@ export function WorkstreamDrawer({
   const [shareOpen, setShareOpen] = useState(false);
   const [noDirectAccountDemo, setNoDirectAccountDemo] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error' | 'info'; text: string } | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const canMutate = canMutateProject(role);
+  const canApprove = canApproveInternal(role);
 
   // Regulatory / Contract / Installation proof inputs
   const [regProofRef, setRegProofRef] = useState('SEDA-ATAP-REF-DEMO-2026');
@@ -133,6 +139,29 @@ export function WorkstreamDrawer({
   const [rfqSelectedProviders, setRfqSelectedProviders] = useState<string[]>(
     rfqDraft?.selectedProviderIds ?? ['PROV-DEMO-A', 'PROV-DEMO-B', 'PROV-DEMO-C'],
   );
+
+  useEffect(() => {
+    if (!workstream) {
+      const prev = previousFocusRef.current;
+      if (prev && prev.isConnected) {
+        prev.focus();
+        previousFocusRef.current = null;
+      }
+      return;
+    }
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusTimer = window.setTimeout(() => closeBtnRef.current?.focus(), 40);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !approvalOpen && !shareOpen) {
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [workstream, approvalOpen, shareOpen, onClose]);
 
   useEffect(() => {
     setFeedback(null);
@@ -220,6 +249,7 @@ export function WorkstreamDrawer({
             <p className="mt-1 text-xs text-muted">{workstream.notes}</p>
           </div>
           <button
+            ref={closeBtnRef}
             type="button"
             onClick={onClose}
             aria-label="Close workstream drawer"
@@ -231,6 +261,11 @@ export function WorkstreamDrawer({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 text-xs">
+          {!canMutate && (
+            <SimulationBanner kind="conditional">
+              {roleReadOnlyNotice(role)}
+            </SimulationBanner>
+          )}
           {feedback && (
             <div
               role={feedback.tone === 'error' ? 'alert' : 'status'}
@@ -308,12 +343,13 @@ export function WorkstreamDrawer({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <Button variant="primary" size="sm" icon={<CheckCircle2 size={14} />} onClick={() => setApprovalOpen(true)}>
+                <Button variant="primary" size="sm" icon={<CheckCircle2 size={14} />} disabled={!canApprove} onClick={() => setApprovalOpen(true)}>
                   Open version-bound Approval Dialog
                 </Button>
                 <Button
                   variant="secondary"
                   size="sm"
+                  disabled={!canMutate}
                   onClick={() => {
                     emit({
                       type: 'ASSESSMENT_INPUT_CHANGED',
@@ -435,7 +471,7 @@ export function WorkstreamDrawer({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button variant="primary" size="sm" icon={<Share2 size={14} />} onClick={() => setShareOpen(true)}>
+                    <Button variant="primary" size="sm" icon={<Share2 size={14} />} disabled={!canMutate} onClick={() => setShareOpen(true)}>
                       Create revocable landlord share link
                     </Button>
                   </div>
@@ -464,7 +500,7 @@ export function WorkstreamDrawer({
                             Open stakeholder view
                           </Link>
                           {g.status === 'ACTIVE_DEMO' && (
-                            <Button size="sm" variant="danger" icon={<XCircle size={12} />} onClick={() => onRevokeShareGrant(g.id)}>
+                            <Button size="sm" variant="danger" icon={<XCircle size={12} />} disabled={!canMutate} onClick={() => onRevokeShareGrant(g.id)}>
                               Revoke
                             </Button>
                           )}
@@ -504,12 +540,12 @@ export function WorkstreamDrawer({
                 <p className="text-muted">Current state: <strong className="text-ink">{workstream.status}</strong></p>
                 <div className="flex flex-wrap gap-2 pt-1">
                   {workstream.status === 'NOT_STARTED' && (
-                    <Button size="sm" variant="primary" onClick={() => runTransition('PENDING', { note: 'Site inspection requested from EPC engineer.' })}>
+                    <Button size="sm" variant="primary" disabled={!canMutate} onClick={() => runTransition('PENDING', { note: 'Site inspection requested from EPC engineer.' })}>
                       1. Request site inspection
                     </Button>
                   )}
                   {workstream.status === 'PENDING' && (
-                    <Button size="sm" variant="primary" onClick={() => runTransition('SCHEDULED', { note: 'Structural & electrical inspection scheduled (demo).' })}>
+                    <Button size="sm" variant="primary" disabled={!canMutate} onClick={() => runTransition('SCHEDULED', { note: 'Structural & electrical inspection scheduled (demo).' })}>
                       2. Mark scheduled
                     </Button>
                   )}
@@ -518,6 +554,7 @@ export function WorkstreamDrawer({
                       <Button
                         size="sm"
                         variant="primary"
+                        disabled={!canMutate}
                         onClick={() =>
                           runTransition('COMPLETED_DEMO', {
                             hasExternalProof: true,
@@ -530,6 +567,7 @@ export function WorkstreamDrawer({
                       <Button
                         size="sm"
                         variant="secondary"
+                        disabled={!canMutate}
                         onClick={() =>
                           runTransition('CONDITIONAL', {
                             note: 'Conditional pass: minor purlin reinforcement required on Zone B.',
@@ -541,6 +579,7 @@ export function WorkstreamDrawer({
                       <Button
                         size="sm"
                         variant="danger"
+                        disabled={!canMutate}
                         onClick={() =>
                           runTransition('DECLINED_DEMO', {
                             note: 'Inspection FAILED: roof structure cannot support full 200 kWp load.',
@@ -641,18 +680,35 @@ export function WorkstreamDrawer({
                   size="sm"
                   variant="secondary"
                   icon={<Download size={13} />}
+                  disabled={!canMutate}
                   onClick={() => {
-                    if (rfqDraft) {
-                      onSaveRfqDraft({
-                        ...rfqDraft,
-                        technicalScope: rfqScope,
-                        quoteDeadline: rfqDeadline,
-                        selectedProviderIds: rfqSelectedProviders,
-                        status: 'EXPORTED_DEMO',
-                        deliveryMode: 'DOWNLOAD',
-                      });
+                    const updatedDraft = rfqDraft
+                      ? {
+                          ...rfqDraft,
+                          technicalScope: rfqScope,
+                          quoteDeadline: rfqDeadline,
+                          selectedProviderIds: rfqSelectedProviders,
+                          status: 'EXPORTED_DEMO' as const,
+                          deliveryMode: 'DOWNLOAD' as const,
+                        }
+                      : null;
+                    if (updatedDraft) {
+                      onSaveRfqDraft(updatedDraft);
                     }
-                    setFeedback({ tone: 'success', text: 'RFQ scope saved and marked EXPORTED_DEMO (download pack ready).' });
+                    const pack = buildReportRecord({
+                      templateId: 'RFQ',
+                      projectId,
+                      projectLabel: projectId,
+                      scenarioResult,
+                      scenarioStatus: 'DRAFT',
+                      policyVersionIds,
+                      recipientRole: 'PROVIDER',
+                      purpose: 'Comparable redacted solar RFQ pack (internal bank statements & bills excluded).',
+                      rfqDraft: updatedDraft,
+                    });
+                    const filename = `${projectId.toLowerCase()}-rfq-rev${scenarioRevision}.html`;
+                    downloadHtml(filename, pack.htmlPreview);
+                    setFeedback({ tone: 'success', text: `RFQ scope saved as EXPORTED_DEMO and downloaded ${filename}.` });
                   }}
                 >
                   Save &amp; Download RFQ pack
@@ -661,6 +717,7 @@ export function WorkstreamDrawer({
                   size="sm"
                   variant="primary"
                   icon={<Send size={13} />}
+                  disabled={!canMutate}
                   onClick={() => {
                     if (rfqDraft) {
                       onSaveRfqDraft({
@@ -715,7 +772,7 @@ export function WorkstreamDrawer({
                   <p className="text-muted">No financing application loaded for this project.</p>
                 )}
                 <div className="pt-2">
-                  <ButtonLink to="/app/finance" variant="primary" size="sm" icon={<ArrowUpRight size={14} />}>
+                  <ButtonLink to={`/app/projects/${projectId}/finance`} variant="primary" size="sm" icon={<ArrowUpRight size={14} />}>
                     Open Finance Hub (Quotes, Bank Pack &amp; 12-State Loan Workflow)
                   </ButtonLink>
                 </div>
@@ -746,7 +803,7 @@ export function WorkstreamDrawer({
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {workstream.status === 'NOT_STARTED' && (
-                    <Button size="sm" variant="secondary" onClick={() => runTransition('PENDING', { note: 'Regulatory submission drafted.' })}>
+                    <Button size="sm" variant="secondary" disabled={!canMutate} onClick={() => runTransition('PENDING', { note: 'Regulatory submission drafted.' })}>
                       Start regulatory filing (demo)
                     </Button>
                   )}
@@ -754,7 +811,7 @@ export function WorkstreamDrawer({
                     size="sm"
                     variant="primary"
                     icon={<FileCheck2 size={14} />}
-                    disabled={!regProofRef.trim()}
+                    disabled={!canMutate || !regProofRef.trim()}
                     onClick={() =>
                       runTransition('APPROVED_DEMO', {
                         hasExternalProof: true,
@@ -791,12 +848,12 @@ export function WorkstreamDrawer({
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {workstream.status === 'NOT_STARTED' && (
-                    <Button size="sm" variant="secondary" onClick={() => runTransition('DRAFT', { note: 'Commercial contract draft under legal review.' })}>
+                    <Button size="sm" variant="secondary" disabled={!canMutate} onClick={() => runTransition('DRAFT', { note: 'Commercial contract draft under legal review.' })}>
                       Move to Draft
                     </Button>
                   )}
                   {workstream.status === 'DRAFT' && (
-                    <Button size="sm" variant="secondary" onClick={() => runTransition('PENDING', { note: 'Awaiting offline wet/external signature.' })}>
+                    <Button size="sm" variant="secondary" disabled={!canMutate} onClick={() => runTransition('PENDING', { note: 'Awaiting offline wet/external signature.' })}>
                       Move to Pending signature
                     </Button>
                   )}
@@ -804,7 +861,7 @@ export function WorkstreamDrawer({
                     size="sm"
                     variant="primary"
                     icon={<FileSignature size={14} />}
-                    disabled={!contractRef.trim() || workstream.status === 'NOT_STARTED' || workstream.status === 'DRAFT'}
+                    disabled={!canMutate || !contractRef.trim() || workstream.status === 'NOT_STARTED' || workstream.status === 'DRAFT'}
                     onClick={() =>
                       runTransition('APPROVED_DEMO', {
                         hasExternalProof: true,
@@ -865,7 +922,7 @@ export function WorkstreamDrawer({
               </div>
               <div className="flex flex-wrap gap-2">
                 {workstream.status === 'NOT_STARTED' && (
-                  <Button size="sm" variant="secondary" icon={<Wrench size={13} />} onClick={() => runTransition('IN_PROGRESS', { note: 'Installation underway on factory roof (demo).' })}>
+                  <Button size="sm" variant="secondary" icon={<Wrench size={13} />} disabled={!canMutate} onClick={() => runTransition('IN_PROGRESS', { note: 'Installation underway on factory roof (demo).' })}>
                     Mark installation underway
                   </Button>
                 )}
@@ -874,7 +931,7 @@ export function WorkstreamDrawer({
                     size="sm"
                     variant="primary"
                     icon={<CheckCircle2 size={14} />}
-                    disabled={!installKwp || !inverterSerial.trim() || !meterProofRef.trim()}
+                    disabled={!canMutate || !installKwp || !inverterSerial.trim() || !meterProofRef.trim()}
                     onClick={() =>
                       runTransition('COMPLETED_DEMO', {
                         hasExternalProof: true,
@@ -897,7 +954,7 @@ export function WorkstreamDrawer({
                 <p className="text-muted">
                   Once commissioning proof is recorded, import actual monthly bills or inverter CSV readings in Energy Monitor to compare performance against the immutable approved baseline snapshot.
                 </p>
-                <ButtonLink to="/app/monitor" variant="primary" size="sm" icon={<ArrowUpRight size={14} />}>
+                <ButtonLink to={`/app/projects/${projectId}/monitor`} variant="primary" size="sm" icon={<ArrowUpRight size={14} />}>
                   Open Energy Monitor
                 </ButtonLink>
               </div>
