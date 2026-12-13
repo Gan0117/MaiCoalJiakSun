@@ -2,6 +2,7 @@
  * P03 expandable panels: assumptions (FR-060), change explanation (FR-061),
  * saved versions, comparison, brief export and decision review (FR-063, FR-064, FR-066).
  */
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Link } from 'react-router-dom';
@@ -61,7 +62,7 @@ function AssumptionRow({ k, label, unit, scale, min, max, step, source, original
   return (
     <li className={cn('rounded-md border p-2 text-[12px]', override !== undefined ? 'border-accent' : 'border-border')}>
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="font-medium text-ink">{label} <span className="font-normal text-muted">({unit})</span></label>
+        <span className="flex items-center gap-1"><label htmlFor={id} className="font-medium text-ink">{label} <span className="font-normal text-muted">({unit})</span></label><InfoTip size={12}>Source: {source}</InfoTip></span>
         {override !== undefined && <Badge tone="accent">Override</Badge>}
       </div>
       <form className="mt-1 flex gap-1.5" noValidate onSubmit={(e) => { e.preventDefault(); if (valid && changed) onApply(v / scale); }}>
@@ -75,7 +76,6 @@ function AssumptionRow({ k, label, unit, scale, min, max, step, source, original
         Default {fmtA(original, scale, unit)}{override !== undefined ? ` · override ${fmtA(override, scale, unit)}` : ''}
         {text !== '' && !valid ? ` · enter ${min}–${max}` : ''}
       </p>
-      <p className="text-[11px] text-subtle">Source: {source}</p>
     </li>
   );
 }
@@ -226,7 +226,7 @@ export function VersionsPanel({ projectId, projectName }: { projectId: string; p
 
       <div>
         <h3 className="mb-1 font-medium text-ink">Saved versions ({snapshots.length})</h3>
-        {snapshots.length === 0 && <p className="text-muted">None yet. Saved versions are immutable snapshots of input and result.</p>}
+        {snapshots.length === 0 && <p className="text-muted">None yet</p>}
         <ul className="space-y-1.5">
           {snapshots.map((s) => {
             const review = reviews.find((r) => r.snapshotId === s.id);
@@ -288,7 +288,6 @@ export function VersionsPanel({ projectId, projectName }: { projectId: string; p
                 </table>
               </div>
               {cmp.warnings.map((w) => <p key={w} className="text-[11px] text-warning">{w}</p>)}
-              <p className="text-[11px] text-subtle">Each column is its own saved snapshot; values are not recombined. Highlighted rows differ.</p>
             </div>
           )}
         </div>

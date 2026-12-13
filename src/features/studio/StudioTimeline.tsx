@@ -1,4 +1,5 @@
 /** P03 bottom timeline: daily energy flow (FR-055), lifecycle 0–25 (FR-056), planned stages (FR-057). */
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useEffect, useMemo, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { useFormat } from '@/i18n';
@@ -108,9 +109,9 @@ function Daily() {
           {[0, 12, 24, 36, 47].map((i) => <text key={i} x={x(i)} y={H - 6} fontSize={9} fill="#667085" textAnchor={i === 0 ? 'start' : i === 47 ? 'end' : 'middle'}>{profile[i].time}</text>)}
           {!hasSolar && <text x={L + pw / 2} y={T + ph - 8} fontSize={10} fill="#98a2b3" textAnchor="middle">No on-site solar in this pathway (0 kW all day)</text>}
         </svg>
-        <p className="text-[11px] text-subtle">
-          Simulated average-day profile, not live or metered data. Illustrative solar and single-shift load shapes are scaled to this month's modelled totals
-          ({f.number(m.potentialGenerationKwh, 0)} kWh solar, {f.number(m.demandKwh, 0)} kWh demand{bundle.energy.loadProfileAssumed ? '; load profile assumed' : ''}). No battery is modelled.
+        <p className="flex items-center gap-1 text-[11px] text-subtle">
+          Simulated average day
+          <InfoTip size={12}>Not live or metered data. Illustrative solar and single-shift load shapes are scaled to this month's modelled totals ({f.number(m.potentialGenerationKwh, 0)} kWh solar, {f.number(m.demandKwh, 0)} kWh demand{bundle.energy.loadProfileAssumed ? '; load profile assumed' : ''}). No battery is modelled.</InfoTip>
         </p>
       </div>
       <div className="space-y-2" aria-live="polite">
@@ -258,7 +259,7 @@ function Lifecycle() {
       <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted">
         {markers.map((m) => <li key={`${m.kind}-${m.year}-l`}><button type="button" className="inline-flex items-center gap-1.5 hover:underline" onClick={() => setYear(m.year)}><span className={cn('h-2 w-2 rounded-full', MARKER_TONE[m.kind])} />Y{m.year} · {m.label}</button></li>)}
       </ul>
-      <p className="text-[11px] text-subtle">{kase === 'EXPECTED' ? 'Base case.' : sens?.explanation} Cases change documented weather/yield assumptions; they are scenarios, not statistical intervals. Equity cash-flow basis; figures are indicative.</p>
+      <p className="flex items-center gap-1 text-[11px] text-subtle">{kase === 'EXPECTED' ? 'Base case' : 'Sensitivity case'}<InfoTip size={12}>{kase === 'EXPECTED' ? '' : `${sens?.explanation ?? ''} `}Cases change documented weather/yield assumptions; they are scenarios, not statistical intervals. Equity cash-flow basis; figures are indicative.</InfoTip></p>
     </div>
   );
 }
@@ -296,7 +297,6 @@ function Stages({ future, onStagePv }: { future: boolean; onStagePv: (showsPv: b
         ))}
       </ol>
       {issue && <p className="text-warning">{issue}</p>}
-      <p className="text-[11px] text-subtle">Projected stages from the dates you enter; the viewport shows the proposed PV only from the installation stage. Not a construction schedule or approval timeline.</p>
     </div>
   );
 }

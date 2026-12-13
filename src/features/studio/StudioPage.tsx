@@ -3,6 +3,7 @@
  * original factory → select pathway → proposed panels → synchronised 3D +
  * SVG Roof Plan → valid/invalid drag → numeric capacity in whole panels.
  */
+import { InfoTip } from '@/components/ui/InfoTip';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
@@ -409,26 +410,28 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
             </div>
           }
         >
-          <strong>
-            Proposed expansion simulation draft ({revisionEvent}
-            {additionalKwp ? ` · +${additionalKwp} kWp` : ''}).
-          </strong>{' '}
+          <span className="inline-flex items-center gap-1.5">
+            <strong>
+              Expansion draft{additionalKwp ? ` · +${additionalKwp} kWp` : ''}
+            </strong>
+            <InfoTip className="text-current opacity-70">
           Loaded into an unsaved draft linked to monitoring diagnosis event {revisionEvent}. Baseline <strong>{baselineSnapshot}</strong> and installed{' '}
           <strong>{Math.round(((st.pathway?.canonicalPanels ?? 400) * st.moduleW) / 1000)} kWp</strong> remain unchanged until human approval and commissioning evidence are recorded.
+            </InfoTip>
+          </span>
         </SimulationBanner>
       )}
       {evCurrent && ev.status === 'unsupported' && (
-        <SimulationBanner kind="warning" className="shrink-0">
-          <strong>Unsupported / awaiting evaluation.</strong> This draft (revision {st.revision}) has no supported typed evaluation. Earlier results are not shown as if they were recalculated.
+        <SimulationBanner kind="warning" className="shrink-0" title="Awaiting evaluation">
+          This draft (revision {st.revision}) has no supported typed evaluation. Earlier results are not shown as if they were recalculated.
         </SimulationBanner>
       )}
       {st.tenure !== 'RECORDED' && (
-        <SimulationBanner kind="warning" className="shrink-0">
-          <strong>Ownership what-if: {st.tenure === 'RENTED_NO_CONSENT' ? 'rented, no owner consent' : 'rented, simulated consent'}.</strong>{' '}
+        <SimulationBanner kind="warning" className="shrink-0" title={`Ownership what-if: ${st.tenure === 'RENTED_NO_CONSENT' ? 'rented, no owner consent' : 'rented, simulated consent'}`}>
           {layout ? 'The proposed array is shown as conditional. ' : ''}This changes the evaluation only; the saved draft and the actual consent record are unchanged.
         </SimulationBanner>
       )}
-      {evCurrent && ev.status === 'error' && <SimulationBanner kind="warning" className="shrink-0">Evaluation failed: {ev.note}. The draft is kept; approval stays unavailable.</SimulationBanner>}
+      {evCurrent && ev.status === 'error' && <SimulationBanner kind="warning" className="shrink-0" title="Evaluation failed">{ev.note}. The draft is kept; approval stays unavailable.</SimulationBanner>}
 
       <div className="solar-studio-body relative flex min-h-0 flex-1">
         {/* Pathways (collapsible) */}
@@ -450,7 +453,6 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
               <Toggle on={showDims} onClick={() => setShowDims((v) => !v)} label="Dimensions" />
               <Toggle on={showObstacles} onClick={() => setShowObstacles((v) => !v)} label="Obstacles" />
               <Toggle on={showSun} onClick={() => setShowSun((v) => !v)} label="Sun access" />
-              <p className="text-muted">Schematic demo geometry · not a survey</p>
             </div>}
             {pathTab === 'system' && <>
             <PathCard active={!st.pathway} icon={<Factory size={16} />} title="Original baseline" body="Existing factory, no proposed assets." onClick={() => st.selectPathway(null)} result={canonical.data?.['P-BASE'] ?? null} baseline />
@@ -470,8 +472,9 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
               />
             ))}
             {st.pathway?.kind === 'PROCUREMENT' && (
-              <p className="px-4 py-3 text-[12px] text-muted">
-                {st.pathway.id} is a contractual green-electricity route: certificates and a supply contract, with no physical change to the factory. No panels are drawn.
+              <p className="flex items-center gap-1 px-4 py-3 text-[12px] text-muted">
+                Contract only, no panels
+                <InfoTip size={12}>{st.pathway.id} is a contractual green-electricity route: certificates and a supply contract, with no physical change to the factory.</InfoTip>
               </p>
             )}
             {layout && check && (
@@ -577,8 +580,8 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
               <Info size={14} aria-hidden="true" /> Why results changed
             </button>
           ))}
-          {(!webgl || contextLost) && <SimulationBanner kind="offline" className="m-2">{contextLost ? '3D WebGL context was lost. Switching to the Roof Plan preserves the same geometry and editing.' : '3D needs WebGL, which is unavailable here. The Roof Plan offers the same editing.'}</SimulationBanner>}
-          {shellFailed && <SimulationBanner kind="offline" className="m-2">The Hi3D building model could not load; a simple block is shown. Geometry and editing are unaffected.</SimulationBanner>}
+          {(!webgl || contextLost) && <SimulationBanner kind="offline" className="m-2" title="3D unavailable, showing Roof Plan">{contextLost ? '3D WebGL context was lost. Switching to the Roof Plan preserves the same geometry and editing.' : '3D needs WebGL, which is unavailable here. The Roof Plan offers the same editing.'}</SimulationBanner>}
+          {shellFailed && <SimulationBanner kind="offline" className="m-2" title="Simple building shown">The Hi3D building model could not load; a simple block is shown. Geometry and editing are unaffected.</SimulationBanner>}
           <div className={cn('grid min-h-0 flex-1', view === 'split' ? 'grid-rows-2 xl:grid-cols-2 xl:grid-rows-1' : 'grid-cols-1')}>
             {view !== 'plan' && webgl && !contextLost && (
               <div className="relative min-h-[300px]">
@@ -1066,7 +1069,7 @@ function DesignsCard({ projectId, model }: { projectId: string; model: SceneMode
         <Button type="submit" size="sm" variant={current ? 'secondary' : 'primary'} icon={<Save size={13} />}>{current ? 'Save copy' : 'Save'}</Button>
       </form>
       {!current && designs.length > 0 && <p className="mt-1 text-[11px] text-warning">The roof has unsaved changes.</p>}
-      {designs.length === 0 && <p className="mt-1 text-[11px] text-subtle">No saved designs yet. Try a layout, save it, try another and compare.</p>}
+      {designs.length === 0 && <p className="mt-1 text-[11px] text-subtle">No saved designs yet</p>}
       <ul className="mt-2 grid gap-1.5">
         {designs.map((d) => {
           const on = d === current;
