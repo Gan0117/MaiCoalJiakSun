@@ -140,12 +140,12 @@ export function FinancingExecutionSection({
         <div className="flex items-center gap-2">
           <Wallet size={16} className="text-accent-strong" />
           <h2 className="text-sm font-semibold text-ink">
-            Financing Execution, Quotations &amp; Lender Readiness
+            Quotes &amp; financing
           </h2>
-          <Badge tone="sim">Package 04 · Demo workflow</Badge>
+          <Badge tone="sim">Demo data</Badge>
         </div>
         <span className="text-xs text-muted">
-          Active scenario: <strong className="text-ink">{scenarioId}</strong> (rev {scenarioRevision})
+          <strong className="text-ink">{scenarioId}</strong> rev {scenarioRevision}
         </span>
       </div>
 
@@ -154,16 +154,16 @@ export function FinancingExecutionSection({
         onChange={setTab}
         label="Financing execution tabs"
         tabs={[
-          { value: 'quotes', label: 'Quotation Intelligence', count: allQuotes.length },
+          { value: 'quotes', label: 'Quotes', count: allQuotes.length },
           {
             value: 'readiness',
-            label: 'Readiness & Bank Pack',
+            label: 'Bank readiness',
             count: slice?.financeApplication
               ? slice.financeApplication.documents.filter((d) => d.state === 'MISSING').length
               : undefined,
           },
-          { value: 'loan', label: 'Loan Application' },
-          { value: 'sources', label: 'Funding Sources', count: fundingSources.length },
+          { value: 'loan', label: 'Loan application' },
+          { value: 'sources', label: 'Funding sources', count: fundingSources.length },
         ]}
       />
 

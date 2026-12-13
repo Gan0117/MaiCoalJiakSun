@@ -33,8 +33,8 @@ export function FundingSourcesPanel({ sources }: FundingSourcesPanelProps) {
 
   return (
     <div className="space-y-4">
-      <SimulationBanner kind="demo">
-        <strong>Source separation (FR-072):</strong> Verified public programme references (such as MGTC GITA) are strictly separated from fictional demo lenders (e.g. <em>Demo Bank A (fictional)</em>). No bank partnership, endorsement, or tax eligibility is implied.
+      <SimulationBanner kind="demo" title="Programmes and demo lenders">
+        Real programmes (e.g. MGTC GITA) are shown apart from demo lenders. No bank partnership is implied.
       </SimulationBanner>
 
       {/* Filter bar */}
@@ -108,7 +108,7 @@ export function FundingSourcesPanel({ sources }: FundingSourcesPanelProps) {
                   </div>
                 </div>
 
-                <p className="text-xs leading-relaxed text-ink">{src.summary}</p>
+                <p className="line-clamp-2 text-xs leading-relaxed text-ink" title={src.summary}>{src.summary}</p>
               </div>
 
               <div className="mt-4 space-y-1.5 border-t border-border pt-3 text-[11px] text-muted">

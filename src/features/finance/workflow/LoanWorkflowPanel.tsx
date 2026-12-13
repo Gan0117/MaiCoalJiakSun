@@ -6,6 +6,8 @@
  * - Simulating DECLINED_DEMO emits FINANCE_DECLINED, keeps BL-LOAN open, and exposes
  *   alternative recovery drafts (P-PPA, P-LOAN-150, co-investment) with no auto-commitment
  */
+import { humanize } from '@/lib/humanize';
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useState } from 'react';
 import {
   AlertTriangle,
@@ -138,7 +140,7 @@ export function LoanWorkflowPanel({
     }
     if (targetState === 'DECLINED_DEMO') {
       setNotice(
-        'Financing decline recorded (FINANCE_DECLINED emitted). Blocker BL-LOAN remains OPEN. Review alternative recovery drafts below — no auto-commitment has been made.',
+        'Financing decline recorded. The loan blocker stays open. Review the alternatives below — no auto-commitment has been made.',
       );
     } else {
       setNotice(`Application ${application.id} moved to ${STATE_LABEL[targetState]}.`);
@@ -162,7 +164,7 @@ export function LoanWorkflowPanel({
       setError(res.error ?? 'Could not record disbursement.');
       return;
     }
-    setNotice('Simulated funding disbursement recorded (DISBURSED_DEMO).');
+    setNotice('Simulated funding disbursement recorded.');
   };
 
   // Determine 4 separated milestones
@@ -179,8 +181,9 @@ export function LoanWorkflowPanel({
       {/* AI-cannot-approve notice (FR-076 / NFR-032) */}
       <SimulationBanner kind="conditional">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <strong>Human-in-the-loop governance (FR-076, FR-078):</strong> AI cannot submit, approve, decline, accept, or disburse financing. Every external approval requires an explicit evidence reference, and offer acceptance never implies funding disbursement.
+          <div className="flex items-center gap-1.5">
+            <strong>You decide every step</strong>
+            <InfoTip className="text-current opacity-70">AI never submits or accepts financing; each approval needs evidence.</InfoTip>
           </div>
           <Button
             size="sm"
@@ -197,48 +200,36 @@ export function LoanWorkflowPanel({
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-border bg-surface p-3.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">1. Indicative Offer</span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted">1. Indicative offer<InfoTip size={12}>Non-binding rate &amp; tenure estimate from {application.lenderDisplay}. Does not guarantee credit approval.</InfoTip></span>
             <Badge tone={hasIndicative ? 'info' : 'neutral'}>{hasIndicative ? 'Issued (demo)' : 'Not issued'}</Badge>
           </div>
-          <p className="mt-1.5 text-xs text-muted">
-            Non-binding rate &amp; tenure estimate from {application.lenderDisplay}. Does not guarantee credit approval.
-          </p>
         </div>
 
         <div className="rounded-xl border border-border bg-surface p-3.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">2. External Approval</span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted">2. Bank approval<InfoTip size={12}>{application.externalApprovalEvidence
+                ? `Ref: ${application.externalApprovalEvidence.referenceId} (${application.externalApprovalEvidence.label})`
+                : 'Requires external Letter of Offer reference ID recorded by an authorised role.'}</InfoTip></span>
             <Badge tone={hasExternalApproval ? 'success' : 'neutral'}>
               {hasExternalApproval ? 'Evidenced' : 'Pending proof'}
             </Badge>
           </div>
-          <p className="mt-1.5 text-xs text-muted">
-            {application.externalApprovalEvidence
-              ? `Ref: ${application.externalApprovalEvidence.referenceId} (${application.externalApprovalEvidence.label})`
-              : 'Requires external Letter of Offer reference ID recorded by an authorised role.'}
-          </p>
         </div>
 
         <div className="rounded-xl border border-border bg-surface p-3.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">3. Offer Acceptance</span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted">3. Acceptance<InfoTip size={12}>Requires explicit human confirmation via review dialog. Distinct from funding disbursement.</InfoTip></span>
             <Badge tone={hasAccepted ? 'success' : 'neutral'}>{hasAccepted ? 'Accepted (demo)' : 'Not accepted'}</Badge>
           </div>
-          <p className="mt-1.5 text-xs text-muted">
-            Requires explicit human confirmation via review dialog. Distinct from funding disbursement.
-          </p>
         </div>
 
         <div className="rounded-xl border border-border bg-surface p-3.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">4. Disbursement</span>
-            <Badge tone={hasDisbursed ? 'accent' : 'neutral'}>{application.disbursementStatus}</Badge>
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted">4. Disbursement<InfoTip size={12}>{hasDisbursed
+                ? 'Simulated disbursement recorded after offer acceptance.'
+                : 'Funds are not disbursed until separately confirmed after acceptance.'}</InfoTip></span>
+            <Badge tone={hasDisbursed ? 'accent' : 'neutral'}>{humanize(application.disbursementStatus)}</Badge>
           </div>
-          <p className="mt-1.5 text-xs text-muted">
-            {hasDisbursed
-              ? 'Simulated disbursement recorded after offer acceptance.'
-              : 'Funds are not disbursed until separately confirmed after acceptance.'}
-          </p>
         </div>
       </div>
 
@@ -246,18 +237,18 @@ export function LoanWorkflowPanel({
       <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-ink">
-              12-State Financing Workflow ({application.id} · {application.scenarioId})
+            <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+              Loan application
+              <InfoTip>{application.id} · {application.scenarioId}{liveRequestedRm != null ? ' · synced with the active draft' : ''}</InfoTip>
             </h3>
             <p className="text-xs text-muted">
-              Requested loan: <strong className="text-ink">{fmtRm(liveRequestedRm ?? application.requestedRm)}</strong> · Equity:{' '}
-              <strong className="text-ink">{fmtRm(liveEquityRm ?? application.equityRm)}</strong> · Est. monthly debt:{' '}
-              <strong className="text-ink">{fmtRm(liveMonthlyPaymentRm ?? application.monthlyPaymentRm)}/mo</strong>
-              {liveRequestedRm != null && ' (synced with active draft)'}
+              Loan <strong className="text-ink">{fmtRm(liveRequestedRm ?? application.requestedRm)}</strong> · Equity{' '}
+              <strong className="text-ink">{fmtRm(liveEquityRm ?? application.equityRm)}</strong> · Monthly{' '}
+              <strong className="text-ink">{fmtRm(liveMonthlyPaymentRm ?? application.monthlyPaymentRm)}</strong>
             </p>
           </div>
           <Badge tone={application.state === 'DECLINED_DEMO' ? 'danger' : application.state === 'ACCEPTED_DEMO' ? 'success' : 'info'}>
-            Current: {application.state}
+            {humanize(application.state)}
           </Badge>
         </div>
 
@@ -305,7 +296,7 @@ export function LoanWorkflowPanel({
             <div className="flex items-start gap-2 text-xs text-warning">
               <AlertTriangle size={14} className="mt-0.5 shrink-0" />
               <span>
-                {missingDocsCount} required document(s) are still missing in the Readiness tab. Attach mock evidence there to unlock <strong>READY_FOR_SUBMISSION</strong>.
+                {missingDocsCount} required document(s) missing. Add them in the Readiness tab.
               </span>
             </div>
           )}
@@ -398,7 +389,7 @@ export function LoanWorkflowPanel({
                     disabled={!canMutate}
                     onClick={() => attempt('DECLINED_DEMO', { declineReason })}
                   >
-                    Simulate lender decline (DECLINED_DEMO)
+                    Simulate lender decline
                   </Button>
                 );
               }
@@ -438,7 +429,7 @@ export function LoanWorkflowPanel({
             <div className="flex items-center gap-2">
               <AlertTriangle size={16} className="text-danger" />
               <h4 className="text-sm font-semibold text-danger">
-                Financing Declined (DEMO) — Blocker BL-LOAN Remains Open
+                Financing declined
               </h4>
             </div>
             <Badge tone="danger">No auto-commitment</Badge>
@@ -446,22 +437,17 @@ export function LoanWorkflowPanel({
           <p className="text-xs text-ink">
             <strong>Recorded decline reason:</strong> {application.declineReason}
           </p>
-          <p className="text-xs text-muted">
-            Select an alternative recovery draft below to inspect its economics without automatically committing to any pathway:
-          </p>
           <div className="grid gap-3 md:grid-cols-3">
             {alternatives.map((alt) => (
               <div key={alt.scenarioId} className="flex flex-col justify-between rounded-lg border border-border bg-surface p-3">
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-ink">{alt.label}</span>
-                    <Badge tone="info">{alt.scenarioId}</Badge>
+                    <span className="flex items-center gap-1 text-xs font-semibold text-ink">{alt.label}<InfoTip size={12}>{alt.rationale}</InfoTip></span>
                   </div>
                   <div className="mt-1.5 text-[11px] text-muted">
                     Upfront: <strong className="text-ink">{fmtRm(alt.upfrontRm)}</strong> · Est. annual net:{' '}
                     <strong className="text-ink">{fmtRm(alt.annualNetRm)}/yr</strong>
                   </div>
-                  <p className="mt-1.5 text-[11px] text-muted">{alt.rationale}</p>
                 </div>
                 <Button
                   size="sm"

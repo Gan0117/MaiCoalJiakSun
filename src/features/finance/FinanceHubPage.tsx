@@ -1,3 +1,5 @@
+import { humanize } from '@/lib/humanize';
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { FinanceInput } from '@/domain/finance/calculations';
@@ -15,6 +17,7 @@ import { useP02Project } from '@/hooks/useP02Project';
 import { useP02ScenarioDraft } from '@/hooks/useP02ScenarioDraft';
 import { useFormat, useT } from '@/i18n';
 import { services } from '@/services';
+import { BarList, CHART_COLORS } from '@/components/charts';
 import { useAssessment } from '@/stores/assessment';
 import { useProjects } from '@/stores/projects';
 import { useSession } from '@/stores/session';
@@ -125,13 +128,13 @@ export default function FinanceHubPage({ showHeader = true }: { showHeader?: boo
           <PageHeader
             meta={
               <>
-                <Badge tone="sim">DEMO · Illustrative economics</Badge>
+                <Badge tone="sim">Demo data</Badge>
                 <Badge tone="neutral">{project.name}</Badge>
                 {bundle && <Badge tone="info">Revision #{bundle.revision}</Badge>}
               </>
             }
             title={t('nav.finance')}
-            subtitle="Working-capital guardrails, loan/PPA/cash comparison, 25-year cashflow projection, and financing execution."
+            subtitle="Costs, financing options and 25-year cashflow."
             actions={
               projects.length > 1 ? (
                 <SelectInput
@@ -149,13 +152,11 @@ export default function FinanceHubPage({ showHeader = true }: { showHeader?: boo
         <PolicyImpactNotice updates={draft.policyUpdates} stale={draft.evaluation.stale} onApply={draft.applyPolicyUpdates} />
 
         {!canMutate && (
-          <SimulationBanner kind="conditional">
-            {roleReadOnlyNotice(role)}
-          </SimulationBanner>
+          <SimulationBanner kind="conditional" title="View only">{roleReadOnlyNotice(role)}</SimulationBanner>
         )}
 
         {whatIfBanner && (
-          <SimulationBanner kind="conditional">
+          <SimulationBanner kind="conditional" title="What-if preview">
             {whatIfBanner}
           </SimulationBanner>
         )}
@@ -192,9 +193,9 @@ export default function FinanceHubPage({ showHeader = true }: { showHeader?: boo
               onChange={setTab}
               label="Finance Hub sections"
               tabs={[
-                { value: 'overview', label: 'Simulator & Forecast' },
+                { value: 'overview', label: 'Simulator' },
                 { value: 'comparison', label: t('p02.comparison'), count: pathways.data?.recommendations.length },
-                { value: 'data', label: 'Year 0–25 Data' },
+                { value: 'data', label: 'Yearly data' },
                 { value: 'sensitivity', label: t('p02.sensitivity'), count: bundle.sensitivities.length },
               ]}
             />
@@ -212,8 +213,8 @@ export default function FinanceHubPage({ showHeader = true }: { showHeader?: boo
                 </div>
                 <div className="space-y-4 lg:col-span-7">
                   <FinanceForecast finance={fin} assumptions={bundle.scenarioInput.financeInput.assumptions} />
-                  <SimulationBanner kind="demo">
-                    Financing comparisons and indicative loan figures are deterministic prototype calculations. External lender approval and bank disbursement are tracked separately in Financing Readiness.
+                  <SimulationBanner kind="demo" title="Indicative figures">
+                    Bank approval is tracked in Financing Readiness.
                   </SimulationBanner>
                 </div>
               </div>
@@ -223,7 +224,7 @@ export default function FinanceHubPage({ showHeader = true }: { showHeader?: boo
               <Card>
                 <CardHeader
                   title={t('p02.comparison')}
-                  subtitle="Live ranking across feasible pathways respecting working-capital guardrails and policy constraints"
+                  subtitle="Feasible options, best first"
                   action={
                     <SelectInput
                       label=""
@@ -244,6 +245,22 @@ export default function FinanceHubPage({ showHeader = true }: { showHeader?: boo
                   {pathways.status === 'error' && <ErrorState error={pathways.error} onRetry={pathways.reload} />}
                   {pathways.status === 'success' && (
                     <>
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <div className="rounded-lg border border-border p-4">
+                          <div className="mb-3 text-[13px] font-semibold text-ink">25-year NPV by pathway</div>
+                          <BarList
+                            items={pathways.data.recommendations.map((r) => ({ label: `#${r.rank} ${r.label}`, value: r.npvRm, color: r.rank === 1 ? CHART_COLORS.accent : CHART_COLORS.accentSoft, strong: r.rank === 1 }))}
+                            format={(v) => f.rm(v, 0)}
+                          />
+                        </div>
+                        <div className="rounded-lg border border-border p-4">
+                          <div className="mb-3 text-[13px] font-semibold text-ink">Upfront capital by pathway</div>
+                          <BarList
+                            items={pathways.data.recommendations.map((r) => ({ label: `#${r.rank} ${r.label}`, value: r.upfrontRm, color: CHART_COLORS.amber }))}
+                            format={(v) => f.rm(v, 0)}
+                          />
+                        </div>
+                      </div>
                       <div className="overflow-x-auto">
                         <table className="w-full border-collapse text-left text-xs">
                           <thead>
@@ -261,25 +278,24 @@ export default function FinanceHubPage({ showHeader = true }: { showHeader?: boo
                               <tr className="bg-surface-sunken/50">
                                 <td className="py-2.5 pr-3 font-medium text-ink">Baseline: {pathways.data.baseline.label}</td>
                                 <td className="px-3 py-2.5"><Badge tone="neutral">BASELINE</Badge></td>
-                                <td className="px-3 py-2.5 text-right font-mono">{f.rm(pathways.data.baseline.upfrontRm, 0)}</td>
-                                <td className="px-3 py-2.5 text-right font-mono">{f.rm(pathways.data.baseline.yearOneNetBenefitRm, 0)}</td>
-                                <td className="px-3 py-2.5 text-right font-mono">{f.rm(pathways.data.baseline.npvRm, 0)}</td>
-                                <td className="px-3 py-2.5 text-right font-mono">{f.pct(pathways.data.baseline.targetClaimPct, 1)}</td>
+                                <td className="px-3 py-2.5 text-right tabular-nums">{f.rm(pathways.data.baseline.upfrontRm, 0)}</td>
+                                <td className="px-3 py-2.5 text-right tabular-nums">{f.rm(pathways.data.baseline.yearOneNetBenefitRm, 0)}</td>
+                                <td className="px-3 py-2.5 text-right tabular-nums">{f.rm(pathways.data.baseline.npvRm, 0)}</td>
+                                <td className="px-3 py-2.5 text-right tabular-nums">{f.pct(pathways.data.baseline.targetClaimPct, 1)}</td>
                               </tr>
                             )}
                             {pathways.data.recommendations.map((rec) => (
                               <tr key={rec.scenarioId}>
                                 <td className="py-2.5 pr-3">
-                                  <p className="font-semibold text-ink">#{rec.rank} {rec.label}</p>
-                                  <p className="text-[11px] text-muted">{rec.reason}</p>
+                                  <p className="flex items-center gap-1 font-semibold text-ink">#{rec.rank} {rec.label}<InfoTip size={12}>{rec.reason}</InfoTip></p>
                                 </td>
                                 <td className="px-3 py-2.5">
-                                  <Badge tone={rec.readyToCommit ? 'success' : 'warning'}>{rec.screening}</Badge>
+                                  <Badge tone={rec.readyToCommit ? 'success' : 'warning'}>{humanize(rec.screening)}</Badge>
                                 </td>
-                                <td className="px-3 py-2.5 text-right font-mono">{f.rm(rec.upfrontRm, 0)}</td>
-                                <td className="px-3 py-2.5 text-right font-mono">{f.rm(rec.yearOneNetBenefitRm, 0)}</td>
-                                <td className="px-3 py-2.5 text-right font-mono">{f.rm(rec.npvRm, 0)}</td>
-                                <td className="px-3 py-2.5 text-right font-mono">{f.pct(rec.targetClaimPct, 1)}</td>
+                                <td className="px-3 py-2.5 text-right tabular-nums">{f.rm(rec.upfrontRm, 0)}</td>
+                                <td className="px-3 py-2.5 text-right tabular-nums">{f.rm(rec.yearOneNetBenefitRm, 0)}</td>
+                                <td className="px-3 py-2.5 text-right tabular-nums">{f.rm(rec.npvRm, 0)}</td>
+                                <td className="px-3 py-2.5 text-right tabular-nums">{f.pct(rec.targetClaimPct, 1)}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -316,7 +332,7 @@ export default function FinanceHubPage({ showHeader = true }: { showHeader?: boo
 
             {tab === 'sensitivity' && (
               <Card>
-                <CardHeader title={t('p02.sensitivity')} subtitle="Stress tests across irradiation, demand shifts, tariff changes, and CAPEX overruns" />
+                <CardHeader title={t('p02.sensitivity')} subtitle="Sun, demand, tariff and CAPEX stress tests" />
                 <CardBody>
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-left text-xs">
@@ -332,12 +348,11 @@ export default function FinanceHubPage({ showHeader = true }: { showHeader?: boo
                         {bundle.sensitivities.map((s) => (
                           <tr key={s.label}>
                             <td className="py-2.5 pr-3">
-                              <p className="font-semibold text-ink">{s.label} (weather factor {s.weatherFactor}×)</p>
-                              <p className="text-[11px] text-muted">{s.explanation}</p>
+                              <p className="flex items-center gap-1 font-semibold text-ink">{s.label}<InfoTip size={12}>Weather factor {s.weatherFactor}×. {s.explanation}</InfoTip></p>
                             </td>
-                            <td className="px-3 py-2.5 text-right font-mono">{f.rm(s.result.yearOneNetBenefitRm, 0)}</td>
-                            <td className="px-3 py-2.5 text-right font-mono">{f.rm(s.result.npvRm, 0)}</td>
-                            <td className="px-3 py-2.5 text-right font-mono">
+                            <td className="px-3 py-2.5 text-right tabular-nums">{f.rm(s.result.yearOneNetBenefitRm, 0)}</td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">{f.rm(s.result.npvRm, 0)}</td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">
                               {s.result.paybackYears !== null ? `${f.number(s.result.paybackYears, 1)} yrs` : 'N/A'}
                             </td>
                           </tr>
@@ -389,7 +404,7 @@ function MetricBox({
   return (
     <div className={`rounded-lg border p-3.5 shadow-[var(--shadow-card)] ${border}`}>
       <p className="text-[11.5px] font-medium text-muted">{label}</p>
-      <p className="mt-1 font-mono text-lg font-bold text-ink">{value}</p>
+      <p className="mt-1 text-[22px] font-bold leading-tight tracking-tight tabular-nums text-ink">{value}</p>
       <p className="mt-0.5 truncate text-[11px] text-muted" title={sub}>
         {sub}
       </p>
