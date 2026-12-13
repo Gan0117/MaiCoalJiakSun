@@ -3,6 +3,7 @@
  * Supports multi-series grouped bars or lines, explicit units, null-safe handling,
  * and print-friendly layout.
  */
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useState } from 'react';
 import { BarChart3, Table2 } from 'lucide-react';
 import { cn } from '@/components/ui/cn';
@@ -61,8 +62,10 @@ export function ChartWithTable({
     <div className={cn('rounded-xl border border-border bg-surface p-4', className)}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-ink">{title}</h3>
-          {subtitle && <p className="mt-0.5 text-xs text-muted">{subtitle}</p>}
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+            {title}
+            {subtitle && <InfoTip>{subtitle}</InfoTip>}
+          </h3>
         </div>
         <button
           type="button"

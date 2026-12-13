@@ -4,11 +4,20 @@
  * switching project or scenario when dirty drafts exist.
  */
 import { useState } from 'react';
-import { AlertCircle, Layers } from 'lucide-react';
+import type React from 'react';
+import { AlertCircle } from 'lucide-react';
 import type { Role } from '@/contracts/domain';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
+import { InfoTip } from '@/components/ui/InfoTip';
+import { humanize } from '@/lib/humanize';
+
+const STATUS_LABEL: Record<ProjectContextHeaderProps['scenarioStatus'], string> = {
+  DRAFT: 'Draft',
+  APPROVED_DEMO: 'Approved',
+  INSTALLED_SIMULATED: 'Installed (simulated)',
+};
 
 export interface ProjectContextHeaderProps {
   projectId: string;
@@ -22,6 +31,12 @@ export interface ProjectContextHeaderProps {
   hasUnsavedDraft?: boolean;
   staleNotice?: string | null;
   dataAsOf?: string;
+  /** Page title. Rendered like every other page header. */
+  title?: string;
+  /** Explanation of the page, shown behind an (i). */
+  info?: string;
+  /** Extra page actions placed next to the scenario picker. */
+  actions?: React.ReactNode;
 }
 
 export function ProjectContextHeader({
@@ -36,6 +51,9 @@ export function ProjectContextHeader({
   hasUnsavedDraft = false,
   staleNotice,
   dataAsOf = '2026-12-05',
+  title,
+  info,
+  actions,
 }: ProjectContextHeaderProps) {
   const [pendingScenario, setPendingScenario] = useState<string | null>(null);
 
@@ -49,27 +67,35 @@ export function ProjectContextHeader({
   };
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Layers size={16} className="text-accent" aria-hidden="true" />
-          <span className="text-sm font-semibold text-ink">{projectName}</span>
-          <Badge tone="neutral">{projectId}</Badge>
-          <Badge tone={scenarioStatus === 'APPROVED_DEMO' ? 'success' : scenarioStatus === 'INSTALLED_SIMULATED' ? 'sim' : 'info'}>
-            {scenarioId} · rev {scenarioRevision} ({scenarioStatus})
-          </Badge>
-          {hasUnsavedDraft && <Badge tone="warning">Unsaved draft</Badge>}
+    <div className="mb-2 space-y-2">
+      {/* Same layout as PageHeader: chips, title, actions on the right. */}
+      <header className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="mb-1.5 flex flex-wrap items-center gap-2">
+            <Badge tone="neutral">{projectName}</Badge>
+            <Badge tone={scenarioStatus === 'APPROVED_DEMO' ? 'success' : scenarioStatus === 'INSTALLED_SIMULATED' ? 'sim' : 'info'}>
+              {scenarioId} · rev {scenarioRevision} · {STATUS_LABEL[scenarioStatus]}
+            </Badge>
+            {hasUnsavedDraft && <Badge tone="warning">Unsaved draft</Badge>}
+            <InfoTip size={13}>Project {projectId} · data as of {dataAsOf} · viewing as {humanize(role)}</InfoTip>
+          </div>
+          {title && (
+            <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-ink sm:text-2xl">
+              <span className="min-w-0">{title}</span>
+              {info && <InfoTip size={16}>{info}</InfoTip>}
+            </h1>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           {availableScenarios && availableScenarios.length > 0 && onSelectScenario && (
             <label className="flex items-center gap-1.5 text-xs text-muted">
-              <span>Scenario:</span>
+              <span>Scenario</span>
               <select
                 aria-label="Select scenario"
                 value={scenarioId}
                 onChange={(e) => handleScenarioChange(e.target.value)}
-                className="rounded-md border border-border-strong bg-surface px-2 py-1 text-xs font-medium text-ink"
+                className="h-9 min-w-0 max-w-full rounded-md border border-border-strong bg-surface px-2.5 text-[13px] font-medium text-ink"
               >
                 {availableScenarios.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -79,17 +105,16 @@ export function ProjectContextHeader({
               </select>
             </label>
           )}
-          <Badge tone="neutral">Role: {role}</Badge>
-          <Badge tone="sim">Fixture as of {dataAsOf}</Badge>
+          {actions}
         </div>
-      </div>
+      </header>
 
       {staleNotice && (
         <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-xs text-ink" role="status">
           <AlertCircle size={15} className="mt-0.5 shrink-0 text-warning" />
-          <span>
-            <strong className="text-warning">Review required: </strong>
-            {staleNotice}
+          <span className="flex items-center gap-1">
+            <strong className="text-warning">Review required</strong>
+            <InfoTip size={12}>{staleNotice}</InfoTip>
           </span>
         </div>
       )}
