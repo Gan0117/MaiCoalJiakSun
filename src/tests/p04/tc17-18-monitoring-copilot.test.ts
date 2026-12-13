@@ -268,6 +268,27 @@ describe('TC-18: Expansion cases, mandatory alternatives, REV-C-002 human review
     expect(regionalPrivate.refusal).toBe(true);
     expect(regionalPrivate.contextChips.projectId).toBe('REGIONAL-AGGREGATE');
     expect(regionalPrivate.contextChips.scenarioId).toBe('AGGREGATE');
-    expect(regionalPrivate.citations.every((c) => c.route.startsWith('/regional'))).toBe(true);
+    expect(regionalPrivate.citations.every((c) => c.route === '/app/reports')).toBe(true);
+
+    // 4. Word-boundary intent classification (no false positives on "current", "budget", "training")
+    const budgetReply = generateCopilotResponse({
+      prompt: 'What is our budget for this project?',
+      role: 'BUSINESS',
+      projectId: 'PROJ-A',
+      scenarioId: 'P-LOAN',
+      panel: 'finance',
+      dataTimestamp: '2026-12-05',
+    });
+    expect(budgetReply.intent).toBe('COMPARE_FINANCING');
+
+    const currentReply = generateCopilotResponse({
+      prompt: 'Give me an overview of the current pathway.',
+      role: 'BUSINESS',
+      projectId: 'PROJ-A',
+      scenarioId: 'P-LOAN',
+      panel: 'studio',
+      dataTimestamp: '2026-12-05',
+    });
+    expect(currentReply.intent).toBe('EXPLAIN_RECOMMENDATION');
   });
 });

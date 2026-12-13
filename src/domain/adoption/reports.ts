@@ -426,7 +426,7 @@ export function buildReportRecord(input: BuildReportInput): ReportRecord {
   if (
     input.templateId === 'ESG' &&
     res &&
-    (isFieldAllowed('renewableShare', incSet, excSet) || isFieldAllowed('emissionsMethod', incSet, excSet))
+    (isFieldAllowed('renewableShare', incSet, excSet) || isFieldAllowed('emissionsMethodology', incSet, excSet))
   ) {
     const avoidedCo2Kg = res.selfUseKwh.value != null ? res.selfUseKwh.value * 0.74 : null;
     const rows: ReportSection['rows'] = [];
@@ -434,7 +434,7 @@ export function buildReportRecord(input: BuildReportInput): ReportRecord {
       rows.push({ label: 'Physical on-site renewable share', value: formatNum(res.renewableSharePct.value, '%') });
       rows.push({ label: 'Contractual procurement claim (tracked separately)', value: formatNum(res.contractualClaimPct?.value ?? 0, '%') });
     }
-    if (isFieldAllowed('emissionsMethod', incSet, excSet)) {
+    if (isFieldAllowed('emissionsMethodology', incSet, excSet)) {
       rows.push({ label: 'Provisional Peninsular GEF (2024)', value: '0.740 kg CO2e/kWh (ST provisional)' });
       rows.push({ label: 'Illustrative annual physical emissions avoided', value: avoidedCo2Kg != null ? `${NUM.format(avoidedCo2Kg / 1000)} tCO2e/yr` : 'N/A' });
     }
@@ -450,7 +450,9 @@ export function buildReportRecord(input: BuildReportInput): ReportRecord {
   if (
     input.templateId === 'MONITOR' &&
     input.observations &&
-    (isFieldAllowed('baselineVsActual', incSet, excSet) || isFieldAllowed('deviations', incSet, excSet))
+    (isFieldAllowed('monitoringObservations', incSet, excSet) ||
+      isFieldAllowed('deviationAnalysis', incSet, excSet) ||
+      isFieldAllowed('baselineSummary', incSet, excSet))
   ) {
     sections.push({
       heading: 'Observed Performance vs Immutable Approved Baseline',

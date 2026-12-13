@@ -159,12 +159,13 @@ export function FinancingExecutionSection({
               scenarioId={scenarioId}
               targetCapacityKwp={targetCapacityKwp}
               quotes={allQuotes}
-              confirmedQuoteId={slice?.confirmedQuoteId ?? null}
-              quoteBSensitivityActive={slice?.quoteBSensitivityActive ?? false}
+              selectedQuoteId={slice?.selectedQuoteId ?? null}
+              quoteBSensitivity={slice?.quoteBSensitivity ?? null}
+              role={role}
               onUpdateQuote={handleUpdateQuote}
-              onConfirmQuoteForDraft={handleConfirmQuoteForDraft}
-              onToggleQuoteBSensitivity={() => runQuoteBSensitivity(projectId, role)}
               onAddMockQuote={(q) => setUploadedQuotes((prev) => [...prev, q])}
+              onRunQuoteBSensitivity={() => runQuoteBSensitivity(projectId)}
+              onConfirmQuoteForDraft={handleConfirmQuoteForDraft}
             />
           )}
 
@@ -172,13 +173,27 @@ export function FinancingExecutionSection({
             (slice?.financeApplication ? (
               <FinanceReadinessPanel
                 projectId={projectId}
-                scenarioId={scenarioId}
-                scenarioRevision={scenarioRevision}
                 application={slice.financeApplication}
+                role={role}
                 grants={grants}
-                onUpdateDoc={(docId, patch) => updateFinanceDocument(projectId, docId, patch, role)}
-                onCreateShareGrant={createShareGrant}
-                onRevokeShareGrant={(grantId) => revokeShareGrant(grantId, role)}
+                onUpdateDocument={(docId, patch) => updateFinanceDocument(projectId, docId, patch)}
+                onCreateBankShare={(payload) =>
+                  createShareGrant({
+                    projectId,
+                    scenarioId,
+                    scenarioRevision,
+                    templateId: 'FINANCE',
+                    recipientRole: payload.recipientRole,
+                    recipientLabel: payload.recipientLabel,
+                    purpose: payload.purpose,
+                    includedFields: payload.includedFields,
+                    excludedFields: payload.excludedFields,
+                    expiresInDays: payload.expiresInDays,
+                    grantedByRole: role,
+                    staticExportDisclaimerAccepted: payload.staticExportDisclaimerAccepted,
+                  })
+                }
+                onRevokeGrant={(grantId) => revokeShareGrant(grantId, role)}
               />
             ) : (
               <EmptyState
@@ -190,18 +205,13 @@ export function FinancingExecutionSection({
           {tab === 'loan' &&
             (slice?.financeApplication ? (
               <LoanWorkflowPanel
-                projectId={projectId}
-                scenarioId={scenarioId}
-                scenarioRevision={scenarioRevision}
-                role={role}
                 application={slice.financeApplication}
-                onTransitionLoan={(nextState, reason, evidenceRef) =>
-                  transitionLoan(projectId, nextState, role, reason, evidenceRef)
-                }
-                onRecordDisbursement={(evidenceRef) =>
-                  recordDisbursement(projectId, role, evidenceRef)
-                }
-                onSelectAlternativeScenario={(nextId) => onSelectScenario(nextId)}
+                role={role}
+                calculationVersion="p02-1.0.0"
+                policyVersionIds={['POL-ATAP-2026-01']}
+                onTransitionLoan={(nextState, opts) => transitionLoan(projectId, nextState, opts)}
+                onRecordDisbursement={(actor) => recordDisbursement(projectId, actor)}
+                onExploreAlternativeScenario={(nextId) => onSelectScenario(nextId)}
               />
             ) : (
               <EmptyState

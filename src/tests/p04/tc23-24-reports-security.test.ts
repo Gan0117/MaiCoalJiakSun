@@ -156,6 +156,53 @@ describe('TC-23 & TC-24: All 9 report templates, XSS escaping, redaction, REGION
     expect(redactedBrief.sections.some((s) => s.heading.includes('Financial Indicators'))).toBe(false);
     expect(redactedBrief.htmlPreview).not.toContain('611,626.00');
     expect(redactedBrief.htmlPreview).not.toContain('5,091.14');
+
+    // LANDLORD default report includes capacity only — never tenant energy consumption/generation
+    const landlordProposal = await services.getLandlordProposal('PROJ-A');
+    const landlordReport = buildReportRecord({
+      templateId: 'LANDLORD',
+      projectId: 'PROJ-A',
+      projectLabel: 'Kulai Precision Components (demo)',
+      scenarioResult: evalResp.result,
+      scenarioStatus: 'DRAFT',
+      policyVersionIds: ['ATAP-2026'],
+      recipientRole: 'LANDLORD',
+      purpose: 'Roof consent review',
+      landlordProposal,
+    });
+    expect(landlordReport.htmlPreview).toContain('200 kWp');
+    expect(landlordReport.htmlPreview).not.toContain('On-site self-use');
+    expect(landlordReport.htmlPreview).not.toContain('Remaining grid import');
+    expect(landlordReport.blockers).toHaveLength(0);
+
+    // Unknown groupCount (null) must suppress REGIONAL reports
+    const nullGroupRegional = buildReportRecord({
+      templateId: 'REGIONAL',
+      projectId: 'REGIONAL-AGGREGATE',
+      projectLabel: 'Regional',
+      scenarioResult: null,
+      scenarioStatus: 'DRAFT',
+      policyVersionIds: [],
+      recipientRole: 'REGIONAL',
+      purpose: 'Null count check',
+      regionalAggregate: {
+        zoneId: 'UNKNOWN_COUNT',
+        period: '2026-Q4',
+        groupCount: null,
+        suppressed: false,
+        assessed: null,
+        feasible: null,
+        rfq: null,
+        financingArranged: null,
+        signed: null,
+        implemented: null,
+        potentialCapacityKwp: null,
+        verifiedCapacityKwp: null,
+        barrierCounts: {},
+        synthetic: true,
+      },
+    });
+    expect(nullGroupRegional.suppressed).toBe(true);
   });
 
   it('enforces aggregate-only REGIONAL report and suppresses groups with count < 5', async () => {
