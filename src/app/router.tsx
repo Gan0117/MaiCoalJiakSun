@@ -5,10 +5,18 @@
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
+import { LoadingBlock } from '@/components/feedback/States';
+import { RouteErrorBoundary } from '@/components/feedback/RouteErrorBoundary';
 import NotFoundPage from '@/features/not-found/NotFoundPage';
-import { FactoryStudioRoute, StudioSlot } from '@/features/enterprise/FactoryStudio';
 import ProjectContext from '@/features/project/ProjectContext';
 import { HOME_PATH, NAV_ITEMS } from './navigation';
+
+const FactoryStudioRoute = lazy(() =>
+  import('@/features/enterprise/FactoryStudio').then((m) => ({ default: m.FactoryStudioRoute })),
+);
+const StudioSlot = lazy(() =>
+  import('@/features/enterprise/FactoryStudio').then((m) => ({ default: m.StudioSlot })),
+);
 
 const PAGES: Record<string, LazyExoticComponent<ComponentType>> = {
   explore: lazy(() => import('@/features/explore/FactoryMapPage')),
@@ -36,14 +44,21 @@ for (const item of NAV_ITEMS) {
   if (!PAGES[item.key]) throw new Error(`No page registered for nav item "${item.key}"`);
 }
 
+const routeFallback = (
+  <div className="p-6">
+    <LoadingBlock rows={4} />
+  </div>
+);
+
 export const routes: RouteObject[] = [
   { path: '/', element: <Navigate to={HOME_PATH} replace /> },
   // Isolated bare layout for external stakeholders: no sidebar, Copilot, or Reset Demo.
   {
     path: '/shared/:shareId',
+    errorElement: <RouteErrorBoundary />,
     element: (
       <div className="min-h-full bg-canvas">
-        <Suspense fallback={null}>
+        <Suspense fallback={routeFallback}>
           <SharedProposalPage />
         </Suspense>
       </div>
@@ -51,6 +66,7 @@ export const routes: RouteObject[] = [
   },
   {
     element: <AppShell />,
+    errorElement: <RouteErrorBoundary />,
     children: [
       { path: '/app', element: <Navigate to={HOME_PATH} replace /> },
       ...NAV_ITEMS.map((item) => {
@@ -58,28 +74,29 @@ export const routes: RouteObject[] = [
         return {
           path: item.path,
           element: (
-            <Suspense fallback={null}>
+            <Suspense fallback={routeFallback}>
               <PageComponent />
             </Suspense>
           ),
         };
       }),
-      { path: '/app/factories/:factoryId/studio', element: <div className="solar-workspace h-full"><Suspense fallback={null}><FactoryStudioRoute /></Suspense></div> },
+      { path: '/app/factories/:factoryId/studio', element: <div className="solar-workspace h-full"><Suspense fallback={routeFallback}><FactoryStudioRoute /></Suspense></div> },
       {
         path: '/app/projects/:projectId',
         element: <ProjectContext />,
+        errorElement: <RouteErrorBoundary />,
         children: [
-          { path: 'studio', element: <div className="solar-workspace h-full"><Suspense fallback={null}><StudioSlot /></Suspense></div> },
-          { path: 'policy', element: <Suspense fallback={null}><PAGES.policy /></Suspense> },
-          { path: 'finance', element: <Suspense fallback={null}><PAGES.finance /></Suspense> },
-          { path: 'adoption', element: <Suspense fallback={null}><PAGES.adoption /></Suspense> },
-          { path: 'monitor', element: <Suspense fallback={null}><PAGES.monitor /></Suspense> },
-          { path: 'monitor/review/:eventId', element: <Suspense fallback={null}><DiagnosisReviewPage /></Suspense> },
-          { path: 'reports', element: <Suspense fallback={null}><PAGES.reports /></Suspense> },
+          { path: 'studio', element: <div className="solar-workspace h-full"><Suspense fallback={routeFallback}><StudioSlot /></Suspense></div> },
+          { path: 'policy', element: <Suspense fallback={routeFallback}><PAGES.policy /></Suspense> },
+          { path: 'finance', element: <Suspense fallback={routeFallback}><PAGES.finance /></Suspense> },
+          { path: 'adoption', element: <Suspense fallback={routeFallback}><PAGES.adoption /></Suspense> },
+          { path: 'monitor', element: <Suspense fallback={routeFallback}><PAGES.monitor /></Suspense> },
+          { path: 'monitor/review/:eventId', element: <Suspense fallback={routeFallback}><DiagnosisReviewPage /></Suspense> },
+          { path: 'reports', element: <Suspense fallback={routeFallback}><PAGES.reports /></Suspense> },
         ],
       },
-      { path: '/admin/policies', element: <Suspense fallback={null}><PolicyAdminListPage /></Suspense> },
-      { path: '/admin/policies/:id', element: <Suspense fallback={null}><PolicyAdminDetailPage /></Suspense> },
+      { path: '/admin/policies', element: <Suspense fallback={routeFallback}><PolicyAdminListPage /></Suspense> },
+      { path: '/admin/policies/:id', element: <Suspense fallback={routeFallback}><PolicyAdminDetailPage /></Suspense> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

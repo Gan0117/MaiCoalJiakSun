@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { useT } from '@/i18n';
-import { CopilotDrawer } from '@/features/copilot/CopilotDrawer';
+import { CopilotLauncher } from '@/features/copilot/CopilotLauncher';
 import { GuidedTour } from './GuidedTour';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -50,7 +50,7 @@ export function AppShell() {
         <Outlet />
       </main>
 
-      <CopilotDrawer />
+      <CopilotLauncher />
       <GuidedTour />
     </div>
   );
