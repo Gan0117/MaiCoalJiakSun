@@ -30,6 +30,7 @@ const PAGES: Record<string, LazyExoticComponent<ComponentType>> = {
   privacy: lazy(() => import('@/features/privacy/PrivacyPage')),
 };
 
+const EvidenceReviewPage = lazy(() => import('@/features/assessment/EvidenceReviewPage'));
 const DiagnosisReviewPage = lazy(() => import('@/features/monitor/DiagnosisReviewPage'));
 const SharedProposalPage = lazy(() => import('@/features/shared/SharedProposalPage'));
 const PolicyAdminListPage = lazy(() =>
@@ -81,11 +82,13 @@ export const routes: RouteObject[] = [
         };
       }),
       { path: '/app/factories/:factoryId/studio', element: <div className="solar-workspace h-full"><Suspense fallback={routeFallback}><FactoryStudioRoute /></Suspense></div> },
+      { path: '/app/assessment/review', element: <Suspense fallback={routeFallback}><EvidenceReviewPage /></Suspense> },
       {
         path: '/app/projects/:projectId',
         element: <ProjectContext />,
         errorElement: <RouteErrorBoundary />,
         children: [
+          { path: 'assessment/review', element: <Suspense fallback={routeFallback}><EvidenceReviewPage /></Suspense> },
           { path: 'studio', element: <div className="solar-workspace h-full"><Suspense fallback={routeFallback}><StudioSlot /></Suspense></div> },
           { path: 'policy', element: <Suspense fallback={routeFallback}><PAGES.policy /></Suspense> },
           { path: 'finance', element: <Suspense fallback={routeFallback}><PAGES.finance /></Suspense> },
