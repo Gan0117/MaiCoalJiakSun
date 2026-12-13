@@ -34,17 +34,17 @@ const FORBIDDEN_PATTERNS = [
 export function classifyCopilotIntent(prompt: string): CopilotIntent {
   const q = prompt.trim();
   if (FORBIDDEN_PATTERNS.some((rx) => rx.test(q))) return 'FORBIDDEN_ACTION';
-  if (/low[- ]?weather|prolonged|poor weather|worst[- ]?case|rainy.*simulat/i.test(q)) return 'SIMULATE_LOW_WEATHER';
-  if (/why.*generat|lower generat|drop|20,000|20800|25,000|diagnos|rain|fault|residual/i.test(q)) return 'DIAGNOSE_GENERATION';
-  if (/expan|demand growth|50\s*kwp|100\s*kwp|add.*panel|2028/i.test(q)) return 'ASSESS_EXPANSION';
-  if (/consent|landlord|lease|rent|tenant|5[- ]?year/i.test(q)) return 'RESOLVE_CONSENT';
+  if (/low[- ]?weather|prolonged|poor weather|worst[- ]?case|\brainy\b.*simulat/i.test(q)) return 'SIMULATE_LOW_WEATHER';
+  if (/why.*generat|lower generat|\bdrop\b|20,000|20800|25,000|diagnos|\brain(y|fall)?\b|\bfault\b|\bresidual\b/i.test(q)) return 'DIAGNOSE_GENERATION';
+  if (/expan|demand growth|50\s*kwp|100\s*kwp|add.*panel|\b2028\b/i.test(q)) return 'ASSESS_EXPANSION';
+  if (/\bconsent\b|\blandlord\b|\blease\b|\brent(ed|al)?\b|\btenant\b|5[- ]?year/i.test(q)) return 'RESOLVE_CONSENT';
   if (/checklist|draft.*list|bank doc|document list/i.test(q)) return 'GENERATE_CHECKLIST';
-  if (/missing|evidence|unknown|blocker|gap/i.test(q)) return 'IDENTIFY_MISSING_EVIDENCE';
-  if (/bill|tnb|tariff|310|300\s*kw|1,200,000|import/i.test(q)) return 'INTERPRET_BILL';
-  if (/policy|atap|selco|get|clause|rule|seda|year 11/i.test(q)) return 'EXPLAIN_POLICY';
-  if (/financ|loan|ppa|cash|debt|repayment|interest|reserve|quote/i.test(q)) return 'COMPARE_FINANCING';
-  if (/exclud|why not|reject|ineligible|cash purchase|why.*second/i.test(q)) return 'WHY_EXCLUDED';
-  if (/recommend|explain|why.*top|pathway|summary|overview/i.test(q)) return 'EXPLAIN_RECOMMENDATION';
+  if (/\bmissing\b|\bevidence\b|\bunknown\b|\bblocker\b|\bgap\b/i.test(q)) return 'IDENTIFY_MISSING_EVIDENCE';
+  if (/\bbill(s)?\b|\btnb\b|\btariff\b|\b310\b|300\s*kw|1,200,000|\bimport\b/i.test(q)) return 'INTERPRET_BILL';
+  if (/\bpolicy\b|\batap\b|\bselco\b|\bget\b|\bclause\b|\brule\b|\bseda\b|year 11/i.test(q)) return 'EXPLAIN_POLICY';
+  if (/financ|\bloan\b|\bppa\b|\bcash\b|\bdebt\b|\brepayment\b|\binterest\b|\breserve\b|\bquote\b|\bbudget\b/i.test(q)) return 'COMPARE_FINANCING';
+  if (/exclud|why not|\breject\b|\bineligible\b|cash purchase|why.*second/i.test(q)) return 'WHY_EXCLUDED';
+  if (/recommend|\bexplain\b|why.*top|\bpathway\b|\bsummary\b|\boverview\b/i.test(q)) return 'EXPLAIN_RECOMMENDATION';
   return 'GENERAL';
 }
 
@@ -81,8 +81,8 @@ export function generateCopilotResponse(input: CopilotQueryInput): CopilotMessag
         citations: [
           {
             id: 'CIT-REG-AGG',
-            label: 'Regional Aggregate Overview (consented synthetic cohort)',
-            route: '/regional',
+            label: 'Regional Aggregate Reports (consented synthetic cohort)',
+            route: '/app/reports',
             evidenceQuality: 'ASSUMED',
             detail: '20 synthetic businesses across Kulai & Sedenak; small groups (<5) suppressed.',
           },
@@ -104,8 +104,8 @@ export function generateCopilotResponse(input: CopilotQueryInput): CopilotMessag
       citations: [
         {
           id: 'CIT-REG-FUNNEL',
-          label: 'IRDA Regional Overview & Intervention Lab',
-          route: '/regional/interventions',
+          label: 'Regional Aggregate Reports (consented synthetic cohort)',
+          route: '/app/reports',
           evidenceQuality: 'ASSUMED',
           detail: 'Aggregate-only DTO; no individual enterprise records exposed.',
         },
@@ -358,8 +358,8 @@ export function generateCopilotResponse(input: CopilotQueryInput): CopilotMessag
       citations: [
         {
           id: 'CIT-BILL',
-          label: 'Assessment Review — Synthetic Bill Evidence',
-          route: `/app/projects/${pid}/assessment/review`,
+          label: 'Smart Assessment — Synthetic Bill Evidence',
+          route: '/app/assessment',
           evidenceQuality: 'ASSUMED',
           detail: 'Synthetic demo bills — not issued by TNB.',
         },

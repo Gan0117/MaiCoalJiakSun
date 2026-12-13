@@ -27,6 +27,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import type { ApprovalDecision } from '@/contracts/p04';
+import { FACTORIES, factoryForProject } from '@/domain/enterprise/factories';
 import { useP04Monitoring } from '@/stores/p04Monitoring';
 import { useSession } from '@/stores/session';
 import { Page } from '@/components/layout/Page';
@@ -100,18 +101,18 @@ export default function DiagnosisReviewPage() {
     );
   }
 
-  // Resolve target diagnosis or revision record
+  // Resolve target diagnosis or revision record strictly (never fall back to an unrelated event)
   const matchedRevision =
     revisionReviews.find((r) => r.id === eventId) ??
-    revisionReviews.find((r) => r.diagnosisEventId === eventId) ??
-    revisionReviews[0];
+    revisionReviews.find((r) => r.diagnosisEventId === eventId);
 
   const matchedDiagnosis =
     diagnosisEvents.find((d) => d.id === eventId) ??
     (matchedRevision?.diagnosisEventId
       ? diagnosisEvents.find((d) => d.id === matchedRevision.diagnosisEventId)
-      : undefined) ??
-    diagnosisEvents[0];
+      : undefined);
+
+  const studioProjectId = factoryForProject(FACTORIES, projectId)?.projectId ?? projectId;
 
   if (!matchedDiagnosis && !matchedRevision) {
     return (
@@ -621,7 +622,7 @@ export default function DiagnosisReviewPage() {
                   icon={<Compass size={15} />}
                   onClick={() =>
                     navigate(
-                      `/app/projects/PROJ-A/studio?revisionEvent=${encodeURIComponent(matchedRevision.id)}&additionalKwp=${matchedRevision.proposedAdditionalKwp}`,
+                      `/app/projects/${studioProjectId}/studio?revisionEvent=${encodeURIComponent(matchedRevision.id)}&additionalKwp=${matchedRevision.proposedAdditionalKwp}`,
                     )
                   }
                 >
