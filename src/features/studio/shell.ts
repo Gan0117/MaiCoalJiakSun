@@ -16,16 +16,41 @@ export interface FactoryAShellEntry {
   };
 }
 
-export const FACTORY_A_ENTRY = manifest.models.find((m) => m.id === 'factory-a-v2') as unknown as FactoryAShellEntry;
-const entry = FACTORY_A_ENTRY;
+function isFactoryAShellEntry(m: unknown): m is FactoryAShellEntry {
+  if (!m || typeof m !== 'object') return false;
+  const obj = m as Record<string, unknown>;
+  const cal = obj.calibration as Record<string, unknown> | undefined;
+  const prov = obj.provenance as Record<string, unknown> | undefined;
+  return (
+    obj.id === 'factory-a-v2'
+    && typeof obj.file === 'string'
+    && typeof obj.geometryRef === 'string'
+    && !!prov
+    && typeof prov.modelTask === 'string'
+    && !!cal
+    && typeof cal.meshCutHeightM === 'number'
+    && Array.isArray(cal.annexRectXZ)
+    && cal.annexRectXZ.length === 4
+    && cal.annexRectXZ.every((n) => typeof n === 'number')
+  );
+}
+
+function toRect(arr: number[]): Rect {
+  return [arr[0], arr[1], arr[2], arr[3]];
+}
+
+const found = (manifest.models as unknown[]).find(isFactoryAShellEntry);
+if (!found) throw new Error('Missing calibrated factory-a-v2 entry in models manifest');
+
+export const FACTORY_A_ENTRY: FactoryAShellEntry = found;
 
 export const FACTORY_A_SHELL = {
-  url: entry.file,
-  geometryRef: entry.geometryRef,
+  url: found.file,
+  geometryRef: found.geometryRef,
   /** Mesh roof was removed above this height; the procedural roof deck starts here. */
-  cutHeightM: entry.calibration.meshCutHeightM,
-  annexRect: entry.calibration.annexRectXZ as unknown as Rect,
-  modelTask: entry.provenance.modelTask,
+  cutHeightM: found.calibration.meshCutHeightM,
+  annexRect: toRect(found.calibration.annexRectXZ),
+  modelTask: found.provenance.modelTask,
 } as const;
 
 /** Parapet above the roof deck (m). */

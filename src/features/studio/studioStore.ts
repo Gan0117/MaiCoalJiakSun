@@ -11,7 +11,7 @@ import { clearScenarioDraft, readScenarioDraft, saveScenarioDraft } from '@/stor
 import { evaluateSharedScenario, hashScenarioInputs } from '@/stores/p02Evaluation';
 import { currentResetGeneration, registerReset } from '@/stores/reset';
 import { asPanelLayout, blockingReason, canonicalLayout, groupRot, MAX_BLOCK_M, nextPanelId, panelBlocks, panelGaps, panelRect, panelSize, sameLayout, snapCentre, snapDelta, capacityKwp, type PanelLayout, type PlacedPanel } from './layout';
-import { adviceText, bestSpots, checkLayout, DEFAULT_LATITUDE, HEAVY_SHADE_BELOW, panelAccess, reasonText, SHADED_BELOW, walkwayGrid } from './placement';
+import { adviceText, bestSpots, checkLayout, DEFAULT_LATITUDE, HEAVY_SHADE_BELOW, panelAccess, PanelIndex, reasonText, SHADED_BELOW, walkwayGrid } from './placement';
 import { applyAssumptions, explainChange, readAssumptions, ASSUMPTIONS, type AssumptionKey, type AssumptionValues, type ChangeExplanation } from './assumptions';
 
 /** One undoable draft state (FR-053): layout, assumption overrides and ownership what-if. */
@@ -209,9 +209,10 @@ function groupCells(m: SceneModel, x: number, z: number, rot: 0 | 90, g: PanelGr
 function describeGroup(m: SceneModel, l: PanelLayout, cells: { x: number; z: number }[], rot: 0 | 90, lat: number, at: { x: number; z: number }): Ghost {
   let reason: string | null = null;
   let sum = 0;
+  const taken = new PanelIndex(l.panels);
   const out = cells.map((c) => {
     const p = { ...c, rot };
-    const r = blockingReason(m, p, l.panels);
+    const r = blockingReason(m, p, taken.near(p));
     if (r && !reason) reason = reasonText(m, r);
     const access = r === 'OFF_ROOF' ? 0 : panelAccess(m, p, lat);
     sum += access;

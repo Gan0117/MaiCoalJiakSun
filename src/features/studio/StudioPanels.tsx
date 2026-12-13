@@ -3,6 +3,7 @@
  * saved versions, comparison, brief export and decision review (FR-063, FR-064, FR-066).
  */
 import { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Link } from 'react-router-dom';
 import { Download, RotateCcw, Save } from 'lucide-react';
 import { useFormat } from '@/i18n';
@@ -159,7 +160,16 @@ function BlockerList({ label, items, tone }: { label: string; items: string[]; t
 
 export function VersionsPanel({ projectId, projectName }: { projectId: string; projectName: string }) {
   const f = useFormat();
-  const st = useStudio();
+  const st = useStudio(useShallow((s) => ({
+    evaluation: s.evaluation,
+    revision: s.revision,
+    assumptionBase: s.assumptionBase,
+    overrides: s.overrides,
+    pathway: s.pathway,
+    layout: s.layout,
+    tenure: s.tenure,
+    restore: s.restore,
+  })));
   const all = useSnapshots((s) => s.snapshots);
   const reviews = useSnapshots((s) => s.reviews);
   const save = useSnapshots((s) => s.save);

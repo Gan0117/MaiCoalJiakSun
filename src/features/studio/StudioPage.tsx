@@ -4,6 +4,7 @@
  * SVG Roof Plan → valid/invalid drag → numeric capacity in whole panels.
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
 import { Box, Check, ChevronDown, ChevronUp, Columns2, Copy, Factory, Grid3X3, House, Info, Map as MapIcon, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelTop, Radio, ReceiptText, RefreshCw, RotateCcw, ScanLine, Settings, ShoppingBag, SunMedium, TriangleAlert, Zap, Redo2, Undo2, Clock, X, MousePointerClick, Save, Trash2, Sun } from 'lucide-react';
 import type { ProjectSummary } from '@/contracts/domain';
@@ -17,6 +18,7 @@ import { Menu, MenuItem, MenuLabel } from '@/components/ui/Menu';
 import type { MonthlyEnergy } from '@/services/contracts/ServiceAdapter';
 import { cn } from '@/components/ui/cn';
 import { ErrorState, Skeleton } from '@/components/feedback/States';
+import { hasWebGL } from '@/lib/webgl';
 import { SimulationBanner } from '@/components/evidence/SimulationBanner';
 import { toSceneModel, type SceneModel } from '@/features/gis/buildingModel';
 import { capacityKwp, gridPitch, groupRot, panelRect, panelsForCapacity, sameLayout, type PanelLayout } from './layout';
@@ -50,15 +52,6 @@ const MORE_TABS: { value: Exclude<ResultsTab, 'production' | 'savings'>; label: 
   { value: 'versions', label: 'Versions' },
 ];
 
-function hasWebGL(): boolean {
-  try {
-    const c = document.createElement('canvas');
-    return !!(c.getContext('webgl2') || c.getContext('webgl'));
-  } catch {
-    return false;
-  }
-}
-
 const KIND: Record<string, PathwayKind> = { 'P-LOAN': 'ROOFTOP_OWNED', 'P-CASH': 'ROOFTOP_OWNED', 'P-PPA': 'ROOFTOP_PPA', 'P-GET': 'PROCUREMENT' };
 type ViewMode = 'split' | '3d' | 'plan';
 
@@ -69,7 +62,9 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const [searchParams] = useSearchParams();
   const revisionEvent = searchParams.get('revisionEvent');
   const additionalKwp = searchParams.get('additionalKwp');
+  const baselineSnapshot = searchParams.get('baseline') ?? 'SNAP-C-001';
   const [expansionBannerDismissed, setExpansionBannerDismissed] = useState(false);
+  const appliedExpansion = useRef<string | null>(null);
   const financeContext = location.state?.financeContext;
   const financeScenario = financeContext?.projectId === project.id
     && typeof financeContext.scenarioId === 'string' ? financeContext.scenarioId : undefined;
@@ -126,11 +121,41 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
   const [showObstacles, setShowObstacles] = useState(true);
   const [showSun, setShowSun] = useState(false);
   const [shellFailed, setShellFailed] = useState(false);
+  const [contextLost, setContextLost] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<ResultsTab>('production');
   const moreTab = MORE_TABS.find((m) => m.value === inspectorTab) ?? null;
   const [pathTab, setPathTab] = useState<'site' | 'system'>('system');
 
-  const st = useStudio();
+  const st = useStudio(useShallow((s) => ({
+    projectId: s.projectId,
+    pathway: s.pathway,
+    layout: s.layout,
+    latitude: s.latitude,
+    moduleW: s.moduleW,
+    revision: s.revision,
+    evaluation: s.evaluation,
+    tenure: s.tenure,
+    overrides: s.overrides,
+    assumptionBase: s.assumptionBase,
+    explanation: s.explanation,
+    rejection: s.rejection,
+    advisory: s.advisory,
+    placeMode: s.placeMode,
+    placeGroup: s.placeGroup,
+    past: s.past,
+    future: s.future,
+    init: s.init,
+    selectPathway: s.selectPathway,
+    resetDraft: s.resetDraft,
+    undo: s.undo,
+    redo: s.redo,
+    selectShaded: s.selectShaded,
+    addWalkways: s.addWalkways,
+    setPanelCount: s.setPanelCount,
+    clearPanels: s.clearPanels,
+    hoverPlace: s.hoverPlace,
+    placePanel: s.placePanel,
+  })));
   // Monthly energy and bills belong to the evaluated scenario of the current revision only.
   const evDone = st.evaluation.revision === st.revision && (st.evaluation.status === 'fixture' || st.evaluation.status === 'computed');
   const evScenario = evDone ? (st.evaluation.result?.scenarioId ?? null) : null;
@@ -223,6 +248,25 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
     appliedNavigation.current = location.key;
     st.selectPathway(pathway ?? null);
   }, [financeScenario, location.key, model, paths.status, pathways, project.id, st.projectId, st.selectPathway]);
+
+  // FR-089: Open an unsaved incremental expansion draft from Monitor / Copilot without mutating installed baseline.
+  useEffect(() => {
+    const addKwpNum = Number(additionalKwp);
+    if (!revisionEvent || !Number.isFinite(addKwpNum) || addKwpNum <= 0) return;
+    if (st.projectId !== project.id || !model || paths.status !== 'success') return;
+    if (appliedExpansion.current === location.key) return;
+    const rooftop = (st.pathway && (st.pathway.kind === 'ROOFTOP_OWNED' || st.pathway.kind === 'ROOFTOP_PPA'))
+      ? st.pathway
+      : pathways.find((p) => p.id === 'P-LOAN') ?? pathways.find((p) => p.kind === 'ROOFTOP_OWNED' || p.kind === 'ROOFTOP_PPA');
+    if (!rooftop) return;
+    appliedExpansion.current = location.key;
+    if (st.pathway?.id !== rooftop.id) {
+      st.selectPathway(rooftop);
+    }
+    const basePanels = rooftop.canonicalPanels;
+    const extraPanels = Math.max(1, Math.round((addKwpNum * 1000) / st.moduleW));
+    st.setPanelCount(basePanels + extraPanels);
+  }, [revisionEvent, additionalKwp, location.key, model, paths.status, pathways, project.id, st.projectId, st.pathway, st.moduleW, st.selectPathway, st.setPanelCount]);
 
   // Free, sunny grid spots left: the most a capacity request can add.
   const freeSpots = useMemo(() => (model && st.layout ? bestSpots(model, st.layout, 100_000, st.latitude).length : 0), [model, st.layout, st.latitude]);
@@ -369,8 +413,8 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
             Proposed expansion simulation draft ({revisionEvent}
             {additionalKwp ? ` · +${additionalKwp} kWp` : ''}).
           </strong>{' '}
-          Linked to monitoring diagnosis event {revisionEvent}. Baseline <strong>SNAP-C-001</strong> and installed{' '}
-          <strong>200 kWp</strong> remain unchanged until human approval and commissioning evidence are recorded.
+          Loaded into an unsaved draft linked to monitoring diagnosis event {revisionEvent}. Baseline <strong>{baselineSnapshot}</strong> and installed{' '}
+          <strong>{Math.round(((st.pathway?.canonicalPanels ?? 400) * st.moduleW) / 1000)} kWp</strong> remain unchanged until human approval and commissioning evidence are recorded.
         </SimulationBanner>
       )}
       {evCurrent && ev.status === 'unsupported' && (
@@ -533,13 +577,27 @@ export default function StudioPage({ project: projectProp, factory = null }: { p
               <Info size={14} aria-hidden="true" /> Why results changed
             </button>
           ))}
-          {!webgl && <SimulationBanner kind="offline" className="m-2">3D needs WebGL, which is unavailable here. The Roof Plan offers the same editing.</SimulationBanner>}
+          {(!webgl || contextLost) && <SimulationBanner kind="offline" className="m-2">{contextLost ? '3D WebGL context was lost. Switching to the Roof Plan preserves the same geometry and editing.' : '3D needs WebGL, which is unavailable here. The Roof Plan offers the same editing.'}</SimulationBanner>}
           {shellFailed && <SimulationBanner kind="offline" className="m-2">The Hi3D building model could not load; a simple block is shown. Geometry and editing are unaffected.</SimulationBanner>}
           <div className={cn('grid min-h-0 flex-1', view === 'split' ? 'grid-rows-2 xl:grid-cols-2 xl:grid-rows-1' : 'grid-cols-1')}>
-            {view !== 'plan' && webgl && (
+            {view !== 'plan' && webgl && !contextLost && (
               <div className="relative min-h-[300px]">
                 <Suspense fallback={<Skeleton className="absolute inset-4" />}>
-                  <StudioScene model={model} view={cam} nonce={nonce} showUsable={showUsable} showObstacles={showObstacles} showDims={showDims} showSun={showSun} onShellError={() => setShellFailed(true)} hideProposed={hideProposed} />
+                  <StudioScene
+                    model={model}
+                    view={cam}
+                    nonce={nonce}
+                    showUsable={showUsable}
+                    showObstacles={showObstacles}
+                    showDims={showDims}
+                    showSun={showSun}
+                    onShellError={() => setShellFailed(true)}
+                    onContextLost={() => {
+                      setContextLost(true);
+                      setView('plan');
+                    }}
+                    hideProposed={hideProposed}
+                  />
                 </Suspense>
               </div>
             )}
@@ -981,7 +1039,12 @@ function DesignThumb({ model, layout }: { model: SceneModel; layout: PanelLayout
 
 function DesignsCard({ projectId, model }: { projectId: string; model: SceneModel }) {
   const f = useFormat();
-  const st = useStudio();
+  const st = useStudio(useShallow((s) => ({
+    layout: s.layout,
+    latitude: s.latitude,
+    moduleW: s.moduleW,
+    openLayout: s.openLayout,
+  })));
   const all = useDesigns((s) => s.designs);
   const { save, rename, remove } = useDesigns.getState();
   const designs = useMemo(() => all.filter((d) => d.projectId === projectId), [all, projectId]);

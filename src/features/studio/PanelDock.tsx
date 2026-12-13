@@ -4,6 +4,7 @@
  * (bottom-centre) when panels are picked, and a short first-use guide.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Check, ChevronDown, CircleHelp, MousePointerClick, Plus, RectangleHorizontal, RectangleVertical, RotateCw, Save, Sparkles, Trash2, X } from 'lucide-react';
 import type { SceneModel } from '@/features/gis/buildingModel';
 import { useFormat } from '@/i18n';
@@ -26,7 +27,24 @@ const GUIDE_KEY = 'enerpath-studio-guide-seen';
 
 export function PanelDock({ model, projectId, freeSpots, capex, specYield }: { model: SceneModel; projectId: string; freeSpots: number; capex: number | null; specYield: number | null }) {
   const f = useFormat();
-  const st = useStudio();
+  const st = useStudio(useShallow((s) => ({
+    layout: s.layout,
+    latitude: s.latitude,
+    moduleW: s.moduleW,
+    placeRot: s.placeRot,
+    selection: s.selection,
+    placeMode: s.placeMode,
+    placeGroup: s.placeGroup,
+    gridSnap: s.gridSnap,
+    rotateSelected: s.rotateSelected,
+    removeSelected: s.removeSelected,
+    setSelection: s.setSelection,
+    setPlaceMode: s.setPlaceMode,
+    setPlaceGroup: s.setPlaceGroup,
+    setPlaceRot: s.setPlaceRot,
+    setGridSnap: s.setGridSnap,
+    fillBest: s.fillBest,
+  })));
   const designs = useDesigns((s) => s.designs);
   // Phones start folded so the roof stays visible; one tap opens the tools.
   const [open, setOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 640);
@@ -150,7 +168,12 @@ export function PanelDock({ model, projectId, freeSpots, capex, specYield }: { m
 /** Technical and financial details of the selected modules (FR-050): ID, position, sun access, cost and yield. */
 function SelectionDetails({ model, capex, specYield }: { model: SceneModel; capex: number | null; specYield: number | null }) {
   const f = useFormat();
-  const st = useStudio();
+  const st = useStudio(useShallow((s) => ({
+    layout: s.layout,
+    selection: s.selection,
+    moduleW: s.moduleW,
+    latitude: s.latitude,
+  })));
   const picked = (st.layout?.panels ?? []).filter((p) => st.selection.includes(p.id));
   if (!picked.length) return null;
   const kwp = capacityKwp(picked.length, st.moduleW);
