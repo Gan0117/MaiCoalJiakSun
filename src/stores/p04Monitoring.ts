@@ -452,14 +452,18 @@ function createInitialState() {
 /* Store interface & actions                                                  */
 /* -------------------------------------------------------------------------- */
 
+export interface ImportObservationsStoreOptions extends Partial<ObservationValidationOptions> {
+  projectId?: string;
+}
+
 export interface P04MonitoringState extends ReturnType<typeof createInitialState> {
   importObservations: (
     rows: readonly ObservationImportRow[],
-    options?: Partial<ObservationValidationOptions>,
+    options?: ImportObservationsStoreOptions,
   ) => ExtendedObservationImportResult;
   importObservationsCsv: (
     csvText: string,
-    options?: Partial<ObservationValidationOptions>,
+    options?: ImportObservationsStoreOptions,
   ) => ExtendedObservationImportResult;
   excludeObservation: (observationId: string, reason: string) => void;
   recordSafetyAlarm: (observationId: string, alarm: SevereSafetyAlarm) => DiagnosisEventRecord | null;
@@ -510,9 +514,11 @@ export const useP04Monitoring = create<P04MonitoringState>((set, get) => ({
 
   importObservations: (rows, options) => {
     const state = get();
-    const settings = state.settingsByProject[state.projectId] ?? DEFAULT_MONITORING_SETTINGS;
+    const targetProjectId = options?.projectId ?? state.projectId;
+    const targetSiteId = options?.siteId ?? (targetProjectId === 'PROJ-C' ? state.siteId : targetProjectId);
+    const settings = state.settingsByProject[targetProjectId] ?? state.settingsByProject[state.projectId] ?? DEFAULT_MONITORING_SETTINGS;
     const result = validateObservationImport(rows, {
-      siteId: options?.siteId ?? state.siteId,
+      siteId: targetSiteId,
       existingObservations: state.observations,
       installedCapacityKwp: options?.installedCapacityKwp ?? state.baselineSnapshot.installedCapacityKwp,
       coverageThresholdPct: options?.coverageThresholdPct ?? settings.coverageThresholdPct,
@@ -527,13 +533,28 @@ export const useP04Monitoring = create<P04MonitoringState>((set, get) => ({
     }
 
     const nextObservations = [...state.observations, ...result.accepted];
-    const nextTriggers = evaluateSustainedTriggers(nextObservations, settings, state.severeAlarmsByObsId);
-    const triggerByObsId = new Map(nextTriggers.items.map((item) => [item.observationId, item]));
+    const projCSummary = evaluateSustainedTriggers(
+      nextObservations.filter((o) => o.siteId === state.siteId),
+      state.settingsByProject[state.projectId] ?? DEFAULT_MONITORING_SETTINGS,
+      state.severeAlarmsByObsId,
+    );
+    const siteTriggers =
+      targetSiteId === state.siteId
+        ? projCSummary
+        : evaluateSustainedTriggers(
+            nextObservations.filter((o) => o.siteId === targetSiteId),
+            settings,
+            state.severeAlarmsByObsId,
+          );
+    const triggerByObsId = new Map(siteTriggers.items.map((item) => [item.observationId, item]));
+    const baselineIdForTarget =
+      targetProjectId === 'PROJ-C' ? state.baselineSnapshot.id : `SNAP-${targetProjectId}-COMM`;
 
     // Sync calculated decision actions onto newly accepted observations.
     const enrichedObservations = nextObservations.map((obs) => {
+      if (obs.siteId !== targetSiteId || obs.excluded) return obs;
       const trig = triggerByObsId.get(obs.id);
-      if (!trig || obs.excluded) return obs;
+      if (!trig) return obs;
       return {
         ...obs,
         baselineDeviationPct: trig.deviation.baselineDeviationPct,
@@ -549,8 +570,8 @@ export const useP04Monitoring = create<P04MonitoringState>((set, get) => ({
       if (trig && (trig.requiresReviewEvent || trig.triggerKind === 'INSUFFICIENT_DATA')) {
         createdDiagnoses.push(
           buildDiagnosisEvent(acceptedObs, trig, {
-            projectId: state.projectId,
-            baselineSnapshotId: state.baselineSnapshot.id,
+            projectId: targetProjectId,
+            baselineSnapshotId: baselineIdForTarget,
           }),
         );
       }
@@ -559,7 +580,7 @@ export const useP04Monitoring = create<P04MonitoringState>((set, get) => ({
     const nextRevision = state.eventRevision + 1;
     set({
       observations: enrichedObservations,
-      triggerSummary: nextTriggers,
+      triggerSummary: projCSummary,
       diagnosisEvents: [...createdDiagnoses, ...state.diagnosisEvents],
       lastImportResult: result,
       eventRevision: nextRevision,
@@ -567,9 +588,9 @@ export const useP04Monitoring = create<P04MonitoringState>((set, get) => ({
 
     emit({
       type: 'OBSERVATION_IMPORTED',
-      projectId: state.projectId,
-      scenarioId: state.baselineSnapshot.scenarioId,
-      snapshotId: state.baselineSnapshot.id,
+      projectId: targetProjectId,
+      scenarioId: targetProjectId === 'PROJ-C' ? state.baselineSnapshot.scenarioId : 'COMMISSIONED-DEMO',
+      snapshotId: baselineIdForTarget,
       revision: nextRevision,
       action: `Imported ${result.accepted.length} observation(s)`,
     });
@@ -577,9 +598,9 @@ export const useP04Monitoring = create<P04MonitoringState>((set, get) => ({
     for (const diag of createdDiagnoses) {
       emit({
         type: 'DIAGNOSIS_CREATED',
-        projectId: state.projectId,
-        scenarioId: state.baselineSnapshot.scenarioId,
-        snapshotId: state.baselineSnapshot.id,
+        projectId: targetProjectId,
+        scenarioId: targetProjectId === 'PROJ-C' ? state.baselineSnapshot.scenarioId : 'COMMISSIONED-DEMO',
+        snapshotId: baselineIdForTarget,
         revision: nextRevision,
         action: `Created diagnosis ${diag.id}`,
       });
@@ -595,6 +616,8 @@ export const useP04Monitoring = create<P04MonitoringState>((set, get) => ({
 
   excludeObservation: (observationId, reason) => {
     const state = get();
+    const target = state.observations.find((o) => o.id === observationId);
+    if (!target) return;
     const settings = state.settingsByProject[state.projectId] ?? DEFAULT_MONITORING_SETTINGS;
     const nextObservations = state.observations.map((obs) =>
       obs.id === observationId
@@ -607,8 +630,38 @@ export const useP04Monitoring = create<P04MonitoringState>((set, get) => ({
           }
         : obs,
     );
-    const nextTriggers = evaluateSustainedTriggers(nextObservations, settings, state.severeAlarmsByObsId);
-    set({ observations: nextObservations, triggerSummary: nextTriggers });
+    const activeSiteId = state.projectId === 'PROJ-C' ? 'SITE-C' : state.projectId;
+    const nextTriggers = evaluateSustainedTriggers(
+      nextObservations.filter((o) => o.siteId === activeSiteId),
+      settings,
+      state.severeAlarmsByObsId,
+    );
+    const obsById = new Map(nextObservations.map((o) => [o.id, o]));
+    const trigByObsId = new Map(nextTriggers.items.map((t) => [t.observationId, t]));
+    const nextDiagnoses = state.diagnosisEvents.map((diag) => {
+      if (diag.observationIds.includes(observationId)) {
+        const allExcluded = diag.observationIds.every((id) => obsById.get(id)?.excluded);
+        if (allExcluded) {
+          return {
+            ...diag,
+            status: 'CLOSED' as const,
+            persistentTriggerMet: false,
+            snoozeReason: reason.trim() || 'Excluded by user',
+          };
+        }
+      }
+      if (diag.status === 'SNOOZED' || diag.status === 'CLOSED') return diag;
+      const anyPersistent = diag.observationIds.some(
+        (id) => trigByObsId.get(id)?.triggerKind === 'PERSISTENT_RESIDUAL',
+      );
+      return { ...diag, persistentTriggerMet: anyPersistent };
+    });
+    set({
+      observations: nextObservations,
+      triggerSummary: nextTriggers,
+      diagnosisEvents: nextDiagnoses,
+      eventRevision: state.eventRevision + 1,
+    });
   },
 
   recordSafetyAlarm: (observationId, alarm) => {
@@ -778,10 +831,29 @@ export const useP04Monitoring = create<P04MonitoringState>((set, get) => ({
       updatedBy,
     };
     const priorHistory = state.settingsHistoryByProject[projectId] ?? [current];
+    const activeSiteId = state.projectId === 'PROJ-C' ? 'SITE-C' : state.projectId;
     const nextTriggers =
       projectId === state.projectId
-        ? evaluateSustainedTriggers(state.observations, next, state.severeAlarmsByObsId)
+        ? evaluateSustainedTriggers(
+            state.observations.filter((o) => o.siteId === activeSiteId),
+            next,
+            state.severeAlarmsByObsId,
+          )
         : state.triggerSummary;
+    const trigByObsId = new Map(nextTriggers.items.map((t) => [t.observationId, t]));
+    const nextDiagnoses =
+      projectId === state.projectId
+        ? state.diagnosisEvents.map((diag) => {
+            if (diag.status === 'SNOOZED' || diag.status === 'CLOSED') return diag;
+            const matching = diag.observationIds.map((id) => trigByObsId.get(id)).filter((t): t is NonNullable<typeof t> => Boolean(t));
+            if (matching.length === 0) return diag;
+            const sustained = matching.some((t) => t.triggerKind === 'PERSISTENT_RESIDUAL');
+            return {
+              ...diag,
+              persistentTriggerMet: sustained,
+            };
+          })
+        : state.diagnosisEvents;
 
     set({
       settingsByProject: { ...state.settingsByProject, [projectId]: next },
@@ -790,6 +862,7 @@ export const useP04Monitoring = create<P04MonitoringState>((set, get) => ({
         [projectId]: [...priorHistory, next],
       },
       triggerSummary: nextTriggers,
+      diagnosisEvents: nextDiagnoses,
     });
 
     return next;

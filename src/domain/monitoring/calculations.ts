@@ -534,7 +534,7 @@ export function validateObservationImport(
   const issues: ObservationValidationIssue[] = [];
 
   const existingIntervals = existingObservations
-    .filter((o) => !o.excluded && o.status !== 'EXCLUDED')
+    .filter((o) => o.siteId === siteId && !o.excluded && o.status !== 'EXCLUDED')
     .map((o) => ({
       id: o.id,
       periodStart: o.periodStart,

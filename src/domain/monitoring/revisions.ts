@@ -7,6 +7,7 @@
  *   immutability and keeping actualInstalledKwp = 200 until commissioning evidence (FR-082, FR-089, FR-090).
  */
 import type { Role } from '@/contracts/domain';
+import { FACTORIES, factoryForProject } from '@/domain/enterprise/factories';
 import type {
   ExpansionCase,
   RevisionCandidateOption,
@@ -713,6 +714,7 @@ export function recordCommissioningEvidence(
  * proposed expansion draft without changing the installed baseline (FR-089).
  */
 export function buildStudioRevisionHandoff(proposal: RevisionProposal): StudioRevisionHandoff {
+  const studioProjectId = factoryForProject(FACTORIES, proposal.projectId)?.projectId ?? proposal.projectId;
   return {
     draftId: `DRAFT-${proposal.id}`,
     parentSnapshotId: proposal.parentSnapshotId,
@@ -721,6 +723,6 @@ export function buildStudioRevisionHandoff(proposal: RevisionProposal): StudioRe
     proposedTotalKwp: proposal.proposedTotalKwp,
     actualInstalledKwp: proposal.actualInstalledKwp,
     mutatesInstalledBaseline: false,
-    targetRoute: `/app/projects/${proposal.projectId}/studio?revisionDraft=${encodeURIComponent(proposal.id)}&parent=${encodeURIComponent(proposal.parentSnapshotId)}`,
+    targetRoute: `/app/projects/${studioProjectId}/studio?revisionEvent=${encodeURIComponent(proposal.id)}&additionalKwp=${proposal.proposedAdditionalKwp}&baseline=${encodeURIComponent(proposal.parentSnapshotId)}`,
   };
 }

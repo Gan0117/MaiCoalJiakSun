@@ -30,6 +30,7 @@ import type { ApprovalDecision } from '@/contracts/p04';
 import { FACTORIES, factoryForProject } from '@/domain/enterprise/factories';
 import { useP04Monitoring } from '@/stores/p04Monitoring';
 import { useSession } from '@/stores/session';
+import { canAccessBusinessWorkspace, canApproveInternal, canMutateProject, roleReadOnlyNotice } from '@/features/auth/permissions';
 import { Page } from '@/components/layout/Page';
 import { ProjectContextHeader } from '@/components/p04/ProjectContextHeader';
 import { ApprovalDialog } from '@/components/p04/ApprovalDialog';
@@ -75,6 +76,7 @@ export default function DiagnosisReviewPage() {
   const simulateLowWeatherStress = useP04Monitoring((s) => s.simulateLowWeatherStress);
   const simulateDemandGrowth = useP04Monitoring((s) => s.simulateDemandGrowth);
   const reviewRevision = useP04Monitoring((s) => s.reviewRevision);
+  const recordRevisionCommissioning = useP04Monitoring((s) => s.recordRevisionCommissioning);
   const snoozeDiagnosisEvent = useP04Monitoring((s) => s.snoozeDiagnosisEvent);
 
   const [showLowWeather, setShowLowWeather] = useState(true);
@@ -85,9 +87,18 @@ export default function DiagnosisReviewPage() {
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const [snoozeReason, setSnoozeReason] = useState('');
   const [snoozeUntil, setSnoozeUntil] = useState('2027-08-31');
+  const [modifyOpen, setModifyOpen] = useState(false);
+  const [modifiedKwp, setModifiedKwp] = useState('50');
+  const [modifyReason, setModifyReason] = useState('');
+  const [commRef, setCommRef] = useState('TNB-EXP-METER-DEMO-2028');
+  const [commDate, setCommDate] = useState('2028-04-01');
+  const [commTotalKwp, setCommTotalKwp] = useState('250');
   const [actionBanner, setActionBanner] = useState<{ tone: 'success' | 'warning' | 'danger'; text: string } | null>(null);
 
-  if (role === 'REGIONAL') {
+  const canMutate = canMutateProject(role);
+  const canApprove = canApproveInternal(role);
+
+  if (!canAccessBusinessWorkspace(role)) {
     return (
       <Page title="Diagnosis & Revision Review">
         <UnauthorisedState
@@ -218,6 +229,72 @@ export default function DiagnosisReviewPage() {
     setSnoozeReason('');
   };
 
+  const handleModifySubmit = () => {
+    if (!matchedRevision) return;
+    const parsed = Number(modifiedKwp);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 300) {
+      setActionBanner({ tone: 'danger', text: 'Modified additional capacity must be between 0 and 300 kWp.' });
+      return;
+    }
+    const res = reviewRevision(matchedRevision.id, {
+      action: 'MODIFY',
+      modifiedAdditionalKwp: parsed,
+      actorRole: role,
+      actorName: `${role} reviewer (demo)`,
+      reason: modifyReason.trim() || `Adjusted proposed expansion draft to +${parsed} kWp (installed baseline stays ${matchedRevision.actualInstalledKwp} kWp).`,
+    });
+    if (!res.ok) {
+      setActionBanner({ tone: 'danger', text: res.error ?? 'Failed to modify proposed expansion.' });
+      return;
+    }
+    setModifyOpen(false);
+    setModifyReason('');
+    setCommTotalKwp(String(res.proposal.proposedTotalKwp));
+    setActionBanner({
+      tone: 'success',
+      text: `Updated ${matchedRevision.id} proposed draft to +${res.proposal.proposedAdditionalKwp} kWp (${res.proposal.proposedTotalKwp} kWp total draft; installed remains ${res.proposal.actualInstalledKwp} kWp).`,
+    });
+  };
+
+  const handleProfessionalReviewRequest = () => {
+    if (!matchedRevision) return;
+    const res = reviewRevision(matchedRevision.id, {
+      action: 'REQUEST_EVIDENCE',
+      actorRole: role,
+      actorName: `${role} reviewer (demo)`,
+      reason: 'Requested independent professional structural, electrical & inverter inspection before expansion.',
+      requestedEvidenceItems: ['Independent professional engineer structural & inverter inspection report'],
+    });
+    if (!res.ok) {
+      setActionBanner({ tone: 'danger', text: res.error ?? 'Unable to request professional review.' });
+      return;
+    }
+    setActionBanner({
+      tone: 'warning',
+      text: `Requested professional engineering review for ${matchedRevision.id}. Revision remains IN_REVIEW.`,
+    });
+  };
+
+  const handleRecordCommissioning = () => {
+    if (!matchedRevision) return;
+    const parsed = Number(commTotalKwp);
+    const res = recordRevisionCommissioning(matchedRevision.id, {
+      evidenceReference: commRef.trim(),
+      commissionedAt: commDate,
+      verifiedTotalInstalledKwp: parsed,
+      recordedByRole: role,
+      recordedByName: `${role} user (demo)`,
+    });
+    if (!res.ok) {
+      setActionBanner({ tone: 'danger', text: res.error ?? 'Unable to record commissioning evidence.' });
+      return;
+    }
+    setActionBanner({
+      tone: 'success',
+      text: `Verified commissioning evidence recorded (${commRef.trim()}). Installed capacity updated to ${res.proposal.actualInstalledKwp} kWp.`,
+    });
+  };
+
   return (
     <Page title={`Diagnosis Review · ${eventId}`}>
       <div className="space-y-5">
@@ -248,6 +325,12 @@ export default function DiagnosisReviewPage() {
           staleNotice={policyStaleNotice?.message}
           dataAsOf="2027-07-01 (simulated)"
         />
+
+        {!canMutate && (
+          <SimulationBanner kind="conditional">
+            {roleReadOnlyNotice(role)}
+          </SimulationBanner>
+        )}
 
         {actionBanner && (
           <div
@@ -282,14 +365,26 @@ export default function DiagnosisReviewPage() {
                   Observed Performance vs Immutable Baseline &amp; Weather-Adjusted Expectation
                 </h2>
               </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                icon={<Wrench size={14} />}
-                onClick={() => setCalibrationOpen((v) => !v)}
-              >
-                Original model may be inaccurate — Request offline calibration
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<BellOff size={14} />}
+                  disabled={!canApprove && !canMutate}
+                  onClick={() => setSnoozeOpen((v) => !v)}
+                >
+                  Snooze with reason
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<Wrench size={14} />}
+                  disabled={!canMutate}
+                  onClick={() => setCalibrationOpen((v) => !v)}
+                >
+                  Original model may be inaccurate — Request offline calibration
+                </Button>
+              </div>
             </div>
 
             <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -356,6 +451,40 @@ export default function DiagnosisReviewPage() {
                 </ul>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Shared Snooze-with-reason control for both Diagnosis Events and Revisions */}
+        {snoozeOpen && (
+          <div className="flex flex-wrap items-end gap-2 rounded-lg border border-warning/40 bg-warning-soft p-3 text-xs">
+            <div className="min-w-[220px] flex-1">
+              <label htmlFor="diag-snooze-reason" className="block font-semibold text-ink">
+                Snooze reason (required)
+              </label>
+              <input
+                id="diag-snooze-reason"
+                type="text"
+                value={snoozeReason}
+                onChange={(e) => setSnoozeReason(e.target.value)}
+                placeholder="e.g. Awaiting Q3 inverter maintenance report before reviewing event"
+                className="mt-1 w-full rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-xs text-ink"
+              />
+            </div>
+            <div>
+              <label htmlFor="diag-snooze-until" className="block font-semibold text-ink">
+                Snooze until
+              </label>
+              <input
+                id="diag-snooze-until"
+                type="date"
+                value={snoozeUntil}
+                onChange={(e) => setSnoozeUntil(e.target.value)}
+                className="mt-1 rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-xs text-ink"
+              />
+            </div>
+            <Button size="sm" variant="primary" onClick={handleSnoozeSubmit}>
+              Confirm snooze
+            </Button>
           </div>
         )}
 
@@ -622,7 +751,7 @@ export default function DiagnosisReviewPage() {
                   icon={<Compass size={15} />}
                   onClick={() =>
                     navigate(
-                      `/app/projects/${studioProjectId}/studio?revisionEvent=${encodeURIComponent(matchedRevision.id)}&additionalKwp=${matchedRevision.proposedAdditionalKwp}`,
+                      `/app/projects/${studioProjectId}/studio?revisionEvent=${encodeURIComponent(matchedRevision.id)}&additionalKwp=${matchedRevision.proposedAdditionalKwp}&baseline=${encodeURIComponent(matchedRevision.parentSnapshotId)}`,
                     )
                   }
                 >
@@ -631,13 +760,32 @@ export default function DiagnosisReviewPage() {
                 <Button
                   variant="secondary"
                   icon={<BellOff size={15} />}
+                  disabled={!canApprove && !canMutate}
                   onClick={() => setSnoozeOpen((v) => !v)}
                 >
                   Snooze with reason
                 </Button>
                 <Button
+                  variant="secondary"
+                  disabled={!canApprove}
+                  onClick={() => {
+                    setModifiedKwp(String(matchedRevision.proposedAdditionalKwp));
+                    setModifyOpen((v) => !v);
+                  }}
+                >
+                  Modify (+kWp)
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={!canApprove}
+                  onClick={handleProfessionalReviewRequest}
+                >
+                  Request professional review
+                </Button>
+                <Button
                   variant="primary"
                   icon={<ShieldCheck size={15} />}
+                  disabled={!canApprove}
                   onClick={() => setApprovalOpen(true)}
                 >
                   Record human review decision
@@ -649,35 +797,80 @@ export default function DiagnosisReviewPage() {
               <strong>Governance invariants:</strong> Approving for internal review sets <code>acceptChangesInstalledState = false</code> (actual installed stays <strong>{matchedRevision.actualInstalledKwp} kWp</strong> until commissioning evidence). Declining preserves original approved baseline <strong>{matchedRevision.parentSnapshotId}</strong>.
             </SimulationBanner>
 
-            {snoozeOpen && (
-              <div className="flex flex-wrap items-end gap-2 rounded-lg border border-warning/40 bg-warning-soft p-3 text-xs">
-                <div className="min-w-[220px] flex-1">
-                  <label htmlFor="rev-snooze-reason" className="block font-semibold text-ink">
-                    Snooze reason (required)
+            {modifyOpen && (
+              <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border bg-surface-sunken/60 p-3 text-xs">
+                <div>
+                  <label htmlFor="rev-modify-kwp" className="block font-semibold text-ink">
+                    Proposed additional kWp
                   </label>
                   <input
-                    id="rev-snooze-reason"
+                    id="rev-modify-kwp"
+                    type="number"
+                    min={0}
+                    max={300}
+                    step={5}
+                    value={modifiedKwp}
+                    onChange={(e) => setModifiedKwp(e.target.value)}
+                    className="mt-1 w-32 rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-xs text-ink"
+                  />
+                </div>
+                <div className="min-w-[220px] flex-1">
+                  <label htmlFor="rev-modify-reason" className="block font-semibold text-ink">
+                    Modification rationale
+                  </label>
+                  <input
+                    id="rev-modify-reason"
                     type="text"
-                    value={snoozeReason}
-                    onChange={(e) => setSnoozeReason(e.target.value)}
-                    placeholder="e.g. Awaiting Q3 inverter maintenance report before reviewing expansion"
+                    value={modifyReason}
+                    onChange={(e) => setModifyReason(e.target.value)}
+                    placeholder="e.g. Right-size expansion to match transformer headroom"
                     className="mt-1 w-full rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-xs text-ink"
                   />
                 </div>
-                <div>
-                  <label htmlFor="rev-snooze-until" className="block font-semibold text-ink">
-                    Snooze until
-                  </label>
-                  <input
-                    id="rev-snooze-until"
-                    type="date"
-                    value={snoozeUntil}
-                    onChange={(e) => setSnoozeUntil(e.target.value)}
-                    className="mt-1 rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-xs text-ink"
-                  />
+                <Button size="sm" variant="primary" onClick={handleModifySubmit}>
+                  Apply kWp edit
+                </Button>
+              </div>
+            )}
+
+            {matchedRevision.status === 'APPROVED_DEMO' && (
+              <div className="rounded-lg border border-[#bbf0cc] bg-success-soft/40 p-3 text-xs space-y-2">
+                <div className="font-semibold text-ink">Record Verified Commissioning Evidence (Updates Installed kWp)</div>
+                <div className="grid gap-2 sm:grid-cols-4 items-end">
+                  <div className="sm:col-span-2">
+                    <label htmlFor="rev-comm-ref" className="block font-medium text-ink">Commissioning evidence reference</label>
+                    <input
+                      id="rev-comm-ref"
+                      type="text"
+                      value={commRef}
+                      onChange={(e) => setCommRef(e.target.value)}
+                      className="mt-1 w-full rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-xs text-ink"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="rev-comm-kwp" className="block font-medium text-ink">Verified total kWp</label>
+                    <input
+                      id="rev-comm-kwp"
+                      type="number"
+                      min={1}
+                      value={commTotalKwp}
+                      onChange={(e) => setCommTotalKwp(e.target.value)}
+                      className="mt-1 w-full rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-xs text-ink"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="rev-comm-date" className="block font-medium text-ink">Commissioned date</label>
+                    <input
+                      id="rev-comm-date"
+                      type="date"
+                      value={commDate}
+                      onChange={(e) => setCommDate(e.target.value)}
+                      className="mt-1 w-full rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-xs text-ink"
+                    />
+                  </div>
                 </div>
-                <Button size="sm" variant="primary" onClick={handleSnoozeSubmit}>
-                  Confirm snooze
+                <Button size="sm" variant="primary" disabled={!canMutate || !commRef.trim()} onClick={handleRecordCommissioning}>
+                  Record commissioning evidence
                 </Button>
               </div>
             )}

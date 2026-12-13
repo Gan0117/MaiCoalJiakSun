@@ -19,6 +19,8 @@ import { SimulationBanner } from '@/components/evidence/SimulationBanner';
 export interface ObservationImportModalProps {
   open: boolean;
   onClose: () => void;
+  projectId?: string;
+  siteId?: string;
 }
 
 type ImportTab = 'manual' | 'csv';
@@ -33,7 +35,7 @@ const SAMPLE_ERROR_CSV = `periodStart,periodEnd,actualKwh,weatherAdjustedKwh,bas
 2027-08-01,2027-08-31,999999,23600,23600,,,35000,95,kWh,Asia/Kuala_Lumpur,INVERTER_EXPORT,MONTHLY
 2027-10-01,2027-10-31,19800,22400,22400,,,35000,82,kWh,Asia/Kuala_Lumpur,INVERTER_EXPORT,MONTHLY`;
 
-export function ObservationImportModal({ open, onClose }: ObservationImportModalProps) {
+export function ObservationImportModal({ open, onClose, projectId, siteId }: ObservationImportModalProps) {
   const importObservations = useP04Monitoring((s) => s.importObservations);
   const importObservationsCsv = useP04Monitoring((s) => s.importObservationsCsv);
   const resetMonitoring = useP04Monitoring((s) => s.reset);
@@ -88,13 +90,13 @@ export function ObservationImportModal({ open, onClose }: ObservationImportModal
       cadence: 'MONTHLY',
     };
     const exclusions = excludeRow && exclusionReason.trim() ? { 0: exclusionReason.trim() } : undefined;
-    const res = importObservations([row], { exclusions });
+    const res = importObservations([row], { projectId, siteId, exclusions });
     setResult(res);
   };
 
   const handleCsvSubmit = () => {
     setReloadedNotice(null);
-    const res = importObservationsCsv(csvText);
+    const res = importObservationsCsv(csvText, projectId || siteId ? { projectId, siteId } : undefined);
     setResult(res);
   };
 
@@ -125,9 +127,11 @@ export function ObservationImportModal({ open, onClose }: ObservationImportModal
       description="Enter monthly readings or upload CSV/bill exports. Records stay in browser memory only (not persisted to localStorage) and are validated before acceptance."
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          <Button variant="ghost" size="sm" icon={<RotateCcw size={14} />} onClick={handleReloadCanonical}>
-            Reload canonical demo series
-          </Button>
+          {(!siteId || siteId === 'SITE-C') ? (
+            <Button variant="ghost" size="sm" icon={<RotateCcw size={14} />} onClick={handleReloadCanonical}>
+              Reload canonical demo series
+            </Button>
+          ) : <span />}
           <div className="flex items-center gap-2">
             <Button variant="ghost" onClick={onClose}>
               Close

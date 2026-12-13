@@ -16,11 +16,14 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useP04Monitoring, type LifecycleEventKind } from '@/stores/p04Monitoring';
+import { useSession } from '@/stores/session';
+import { canMutateProject } from '@/features/auth/permissions';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 
 export interface AssetAndEventTimelineProps {
   projectId: string;
+  commissioningNote?: string;
 }
 
 const EVENT_KIND_LABEL: Record<LifecycleEventKind, string> = {
@@ -33,12 +36,18 @@ const EVENT_KIND_LABEL: Record<LifecycleEventKind, string> = {
   EXPANSION_REQUEST: 'Expansion review',
 };
 
-export function AssetAndEventTimeline({ projectId }: AssetAndEventTimelineProps) {
+export function AssetAndEventTimeline({ projectId, commissioningNote }: AssetAndEventTimelineProps) {
   const assetHealth = useP04Monitoring((s) => s.assetHealth);
   const lifecycleEvents = useP04Monitoring((s) => s.lifecycleEvents);
   const recordSafetyAlarm = useP04Monitoring((s) => s.recordSafetyAlarm);
   const acknowledgeLifecycleEvent = useP04Monitoring((s) => s.acknowledgeLifecycleEvent);
+  const role = useSession((s) => s.role);
+  const canMutate = canMutateProject(role);
   const [alarmSimulated, setAlarmSimulated] = useState(false);
+
+  const isCanonical = projectId === 'PROJ-C';
+  const visibleAssets = isCanonical ? assetHealth : [];
+  const visibleEvents = isCanonical ? lifecycleEvents : [];
 
   const handleSimulateSafetyAlarm = () => {
     recordSafetyAlarm('OBS-FAULT-2', {
@@ -50,6 +59,20 @@ export function AssetAndEventTimeline({ projectId }: AssetAndEventTimelineProps)
     });
     setAlarmSimulated(true);
   };
+
+  if (!isCanonical) {
+    return (
+      <div className="rounded-xl border border-border bg-surface p-5 space-y-2 text-xs">
+        <div className="flex items-center gap-2">
+          <Badge tone="sim">SIMULATED_INSTALLED</Badge>
+          <h3 className="text-sm font-semibold text-ink">{projectId} Commissioned Assets</h3>
+        </div>
+        <p className="text-muted">
+          {commissioningNote || 'Unlocked from Adoption commissioning proof. Import monthly bills or inverter CSV records to build operational history.'}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -69,6 +92,7 @@ export function AssetAndEventTimeline({ projectId }: AssetAndEventTimelineProps)
             size="sm"
             variant="danger"
             icon={<ShieldAlert size={14} />}
+            disabled={!canMutate}
             onClick={handleSimulateSafetyAlarm}
           >
             {alarmSimulated ? 'Re-trigger severe safety alarm (demo)' : 'Simulate severe safety alarm'}
@@ -76,7 +100,7 @@ export function AssetAndEventTimeline({ projectId }: AssetAndEventTimelineProps)
         </div>
 
         <div className="mt-4 grid gap-3 md:grid-cols-3">
-          {assetHealth.map((asset) => {
+          {visibleAssets.map((asset) => {
             const Icon = asset.kind === 'PV_ARRAY' ? Sun : asset.kind === 'INVERTER' ? Cpu : Gauge;
             const statusTone =
               asset.maintenanceStatus === 'ALARM_ACTIVE'
@@ -164,7 +188,7 @@ export function AssetAndEventTimeline({ projectId }: AssetAndEventTimelineProps)
         </div>
 
         <ul className="mt-3 space-y-2">
-          {lifecycleEvents.map((evt) => {
+          {visibleEvents.map((evt) => {
             const sevTone = evt.severity === 'CRITICAL' ? 'danger' : evt.severity === 'WARNING' ? 'warning' : 'info';
             const reviewTarget =
               evt.linkedEntityId && (evt.linkedEntityId.startsWith('DIAG-') || evt.linkedEntityId.startsWith('REV-'))
@@ -199,6 +223,7 @@ export function AssetAndEventTimeline({ projectId }: AssetAndEventTimelineProps)
                       size="sm"
                       variant="ghost"
                       icon={<Check size={13} />}
+                      disabled={!canMutate}
                       onClick={() => acknowledgeLifecycleEvent(evt.id)}
                     >
                       Acknowledge

@@ -10,7 +10,7 @@
  *   vs Actual charts & tables, Diagnosis Inbox, Asset & Lifecycle Timeline,
  *   Observation Import Modal, and Alert Settings Dialog.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Activity,
@@ -24,10 +24,12 @@ import {
   Upload,
   WifiOff,
 } from 'lucide-react';
-import { DEFAULT_MONITORING_SETTINGS } from '@/domain/monitoring/calculations';
+import { DEFAULT_MONITORING_SETTINGS, evaluateSustainedTriggers } from '@/domain/monitoring/calculations';
+import { useP04Adoption } from '@/stores/p04Adoption';
 import { useP04Monitoring } from '@/stores/p04Monitoring';
 import { useProjects } from '@/stores/projects';
 import { useSession } from '@/stores/session';
+import { canAccessBusinessWorkspace, canMutateProject, roleReadOnlyNotice } from '@/features/auth/permissions';
 import { Page } from '@/components/layout/Page';
 import { ProjectContextHeader } from '@/components/p04/ProjectContextHeader';
 import { ChartWithTable } from '@/components/p04/ChartWithTable';
@@ -68,7 +70,7 @@ export default function EnergyMonitorPage() {
   const revisionReviews = useP04Monitoring((s) => s.revisionReviews);
   const adapterStatus = useP04Monitoring((s) => s.adapterStatus);
   const policyStaleNotice = useP04Monitoring((s) => s.policyStaleNotice);
-  const settings = useP04Monitoring((s) => s.settingsByProject['PROJ-C'] ?? DEFAULT_MONITORING_SETTINGS);
+  const settingsByProject = useP04Monitoring((s) => s.settingsByProject);
   const simulateAdapterFailure = useP04Monitoring((s) => s.simulateAdapterFailure);
   const retryAdapterSync = useP04Monitoring((s) => s.retryAdapterSync);
   const excludeObservation = useP04Monitoring((s) => s.excludeObservation);
@@ -78,27 +80,90 @@ export default function EnergyMonitorPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [excludingId, setExcludingId] = useState<string | null>(null);
   const [excludeReason, setExcludeReason] = useState('');
+  const [periodFilter, setPeriodFilter] = useState<'ALL' | '2027-Q1' | '2027-Q2' | 'LAST_3'>('ALL');
+
+  const canMutate = canMutateProject(role);
 
   // Resolve projectId: route param > activeProjectId > PROJ-C
   const resolvedProjectId = routeProjectId ?? activeProjectId ?? 'PROJ-C';
-  const isInstalledProject = resolvedProjectId === 'PROJ-C';
+  const settings = settingsByProject[resolvedProjectId] ?? settingsByProject['PROJ-C'] ?? DEFAULT_MONITORING_SETTINGS;
+  const adoptionByProject = useP04Adoption((s) => s.byProject);
+  const adoptionSlice = adoptionByProject[resolvedProjectId];
+  const loadProjectAdoption = useP04Adoption((s) => s.loadProjectAdoption);
+  useEffect(() => {
+    if (canAccessBusinessWorkspace(role) && resolvedProjectId !== 'PROJ-C' && !adoptionSlice?.loaded) {
+      void loadProjectAdoption(resolvedProjectId);
+    }
+  }, [role, resolvedProjectId, adoptionSlice?.loaded, loadProjectAdoption]);
+
+  const installedProjects = useMemo(() => {
+    const ids = new Set<string>(['PROJ-C']);
+    for (const [pid, sl] of Object.entries(adoptionByProject)) {
+      if (sl.workstreams.some((w) => w.id === 'INSTALLATION' && w.status === 'COMPLETED_DEMO')) {
+        ids.add(pid);
+      }
+    }
+    return [...ids];
+  }, [adoptionByProject]);
+
+  const installationWs = adoptionSlice?.workstreams.find((w) => w.id === 'INSTALLATION');
+  const isCommissionedInAdoption = installationWs?.status === 'COMPLETED_DEMO';
+  const isCanonicalInstalled = resolvedProjectId === 'PROJ-C';
+  const isInstalledProject = isCanonicalInstalled || isCommissionedInAdoption;
+  const resolvedSiteId = isCanonicalInstalled ? 'SITE-C' : resolvedProjectId;
 
   // Keep all hooks above early return guards to preserve React hook ordering
   const activeObs = useMemo(
     () =>
       observations
+        .filter((o) => o.siteId === resolvedSiteId)
         .slice()
         .sort((a, b) => a.periodStart.localeCompare(b.periodStart)),
-    [observations],
+    [observations, resolvedSiteId],
   );
 
+  const filteredObs = useMemo(() => {
+    if (periodFilter === '2027-Q1') return activeObs.filter((o) => o.periodStart >= '2027-01' && o.periodStart < '2027-04');
+    if (periodFilter === '2027-Q2') return activeObs.filter((o) => o.periodStart >= '2027-04' && o.periodStart < '2027-07');
+    if (periodFilter === 'LAST_3') return activeObs.slice(-3);
+    return activeObs;
+  }, [activeObs, periodFilter]);
+
+  const projectTriggerSummary = useMemo(
+    () =>
+      isCanonicalInstalled
+        ? triggerSummary
+        : evaluateSustainedTriggers(activeObs, settings, {}),
+    [isCanonicalInstalled, triggerSummary, activeObs, settings],
+  );
+
+  const projectDiagnoses = useMemo(
+    () => diagnosisEvents.filter((d) => d.projectId === resolvedProjectId),
+    [diagnosisEvents, resolvedProjectId],
+  );
+
+  const projectRevisions = useMemo(
+    () => revisionReviews.filter((r) => r.projectId === resolvedProjectId),
+    [revisionReviews, resolvedProjectId],
+  );
+
+  const diagnosisByObsId = useMemo(() => {
+    const map = new Map<string, (typeof projectDiagnoses)[number]>();
+    for (const d of projectDiagnoses) {
+      for (const oid of d.observationIds) {
+        map.set(oid, d);
+      }
+    }
+    return map;
+  }, [projectDiagnoses]);
+
   const triggerByObsId = useMemo(
-    () => new Map(triggerSummary.items.map((item) => [item.observationId, item])),
-    [triggerSummary.items],
+    () => new Map(projectTriggerSummary.items.map((item) => [item.observationId, item])),
+    [projectTriggerSummary.items],
   );
 
   // Role guard against REGIONAL
-  if (role === 'REGIONAL') {
+  if (!canAccessBusinessWorkspace(role)) {
     return (
       <Page title="Energy Monitor">
         <div data-tour="monitor">
@@ -165,25 +230,25 @@ export default function EnergyMonitorPage() {
     );
   }
 
-  const chartCategories = activeObs.map((o) => `${o.id} (${o.periodStart.slice(0, 7)})`);
+  const chartCategories = filteredObs.map((o) => `${o.id} (${o.periodStart.slice(0, 7)})`);
   const generationSeries = [
     {
       id: 'baseline',
       label: 'Original Baseline',
       color: '#64748b',
-      values: activeObs.map((o) => o.baselineKwh),
+      values: filteredObs.map((o) => o.baselineKwh),
     },
     {
       id: 'weather-adjusted',
       label: 'Weather-Adjusted Expectation',
       color: '#0284c7',
-      values: activeObs.map((o) => o.weatherAdjustedKwh),
+      values: filteredObs.map((o) => o.weatherAdjustedKwh),
     },
     {
       id: 'actual',
       label: 'Actual Generation',
       color: '#16a34a',
-      values: activeObs.map((o) => o.actualKwh),
+      values: filteredObs.map((o) => o.actualKwh),
     },
   ];
 
@@ -192,7 +257,7 @@ export default function EnergyMonitorPage() {
       id: 'weather-factor-pct',
       label: 'Weather-Adjusted / Baseline (%)',
       color: '#0f766e',
-      values: activeObs.map((o) =>
+      values: filteredObs.map((o) =>
         o.baselineKwh && o.weatherAdjustedKwh ? Math.round((o.weatherAdjustedKwh / o.baselineKwh) * 1000) / 10 : null,
       ),
     },
@@ -200,7 +265,7 @@ export default function EnergyMonitorPage() {
       id: 'coverage-pct',
       label: 'Data Coverage (%)',
       color: '#d97706',
-      values: activeObs.map((o) => o.coveragePct),
+      values: filteredObs.map((o) => o.coveragePct),
       dashed: true,
     },
   ];
@@ -210,15 +275,59 @@ export default function EnergyMonitorPage() {
   return (
     <Page title="Energy Monitor">
       <div data-tour="monitor" className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="monitor-project-switcher" className="font-semibold text-ink">Installed project:</label>
+            <select
+              id="monitor-project-switcher"
+              value={resolvedProjectId}
+              onChange={(e) => navigate(`/app/projects/${e.target.value}/monitor`)}
+              className="rounded-md border border-border-strong bg-surface px-2.5 py-1 text-xs text-ink"
+            >
+              {installedProjects.map((pid) => (
+                <option key={pid} value={pid}>
+                  {pid}{pid === 'PROJ-C' ? ' (Installed Reference Demo)' : ' (Commissioned Demo)'}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="monitor-period-filter" className="font-semibold text-ink">Period window:</label>
+            <select
+              id="monitor-period-filter"
+              value={periodFilter}
+              onChange={(e) => setPeriodFilter(e.target.value as 'ALL' | '2027-Q1' | '2027-Q2' | 'LAST_3')}
+              className="rounded-md border border-border-strong bg-surface px-2.5 py-1 text-xs text-ink"
+            >
+              <option value="ALL">All recorded periods ({activeObs.length})</option>
+              <option value="LAST_3">Most recent 3 periods</option>
+              <option value="2027-Q1">2027 Q1 (Jan–Mar)</option>
+              <option value="2027-Q2">2027 Q2 (Apr–Jun)</option>
+            </select>
+          </div>
+        </div>
+
+        {!canMutate && (
+          <SimulationBanner kind="conditional">
+            {roleReadOnlyNotice(role)}
+          </SimulationBanner>
+        )}
+
         <ProjectContextHeader
-          projectId="PROJ-C"
-          projectName="Installed Reference Site — Johor (Simulated)"
-          scenarioId={baseline.scenarioId}
-          scenarioRevision={baseline.revision}
+          projectId={resolvedProjectId}
+          projectName={
+            isCanonicalInstalled
+              ? 'Installed Reference Site — Johor (Simulated)'
+              : resolvedProjectId === 'PROJ-A'
+                ? 'Factory 01 — Kulai (Commissioned Demo)'
+                : `Project ${resolvedProjectId} (Commissioned Demo)`
+          }
+          scenarioId={isCanonicalInstalled ? baseline.scenarioId : 'COMMISSIONED-DEMO'}
+          scenarioRevision={isCanonicalInstalled ? baseline.revision : 1}
           scenarioStatus="INSTALLED_SIMULATED"
           role={role}
           staleNotice={policyStaleNotice?.message}
-          dataAsOf="2027-07-01 (simulated)"
+          dataAsOf={isCanonicalInstalled ? '2027-07-01 (simulated)' : 'Commissioned (simulated)'}
         />
 
         {/* Prominent SimulationBanner */}
@@ -226,16 +335,24 @@ export default function EnergyMonitorPage() {
           kind="demo"
           action={
             <div className="flex shrink-0 flex-wrap gap-2">
-              <Button size="sm" variant="secondary" icon={<Upload size={14} />} onClick={() => setImportOpen(true)}>
+              <Button size="sm" variant="secondary" icon={<Upload size={14} />} disabled={!canMutate} onClick={() => setImportOpen(true)}>
                 Import observations
               </Button>
-              <Button size="sm" variant="secondary" icon={<SlidersHorizontal size={14} />} onClick={() => setSettingsOpen(true)}>
+              <Button size="sm" variant="secondary" icon={<SlidersHorizontal size={14} />} disabled={!canMutate} onClick={() => setSettingsOpen(true)}>
                 Alert settings (v{settings.version})
               </Button>
             </div>
           }
         >
-          <strong>SIMULATED_INSTALLED · Synthetic Monthly Demo Data:</strong> PROJ-C uses simulated future operational history (Mar–Jun 2027) and is <strong>not live monitoring</strong>. No real inverter, utility SCADA, or live weather API is connected.
+          {isCanonicalInstalled ? (
+            <>
+              <strong>SIMULATED_INSTALLED · Synthetic Monthly Demo Data:</strong> PROJ-C uses simulated future operational history (Mar–Jun 2027) and is <strong>not live monitoring</strong>. No real inverter, utility SCADA, or live weather API is connected.
+            </>
+          ) : (
+            <>
+              <strong>SIMULATED_INSTALLED · Unlocked from Commissioning Proof:</strong> Monitoring activated for {resolvedProjectId} ({installationWs?.notes || 'simulated commissioning evidence recorded'}). Import monthly bills or inverter CSV records to track performance; canonical SNAP-C-001 remains isolated.
+            </>
+          )}
         </SimulationBanner>
 
         {/* Locked Immutable Baseline Card + Adapter & Sync Status Bar */}
@@ -248,20 +365,29 @@ export default function EnergyMonitorPage() {
                   <Badge tone="dark" icon={<Lock size={11} />}>
                     Locked Immutable Baseline
                   </Badge>
-                  <Badge tone="sim">{baseline.id}</Badge>
+                  <Badge tone="sim">{isCanonicalInstalled ? baseline.id : `SNAP-${resolvedProjectId}-COMM`}</Badge>
                   <EvidenceBadge
                     evidence={{
                       quality: 'ASSUMED',
                       origin: 'DEMO',
-                      sourceLabel: 'Immutable approved baseline snapshot (SNAP-C-001) — never overwritten by observations or revisions.',
-                      date: baseline.commissioningDate,
+                      sourceLabel: isCanonicalInstalled
+                        ? 'Immutable approved baseline snapshot (SNAP-C-001) — never overwritten by observations or revisions.'
+                        : `Commissioned demo baseline for ${resolvedProjectId} (${installationWs?.notes || 'SIMULATED_INSTALLED'}).`,
+                      date: isCanonicalInstalled ? baseline.commissioningDate : installationWs?.updatedAt?.slice(0, 10) ?? '2026-12-13',
                       limitations: ['Specific yield assumed at 1,350 kWh/kWp/yr; recalibration requires offline validation.'],
                     }}
                   />
                 </div>
-                <h2 className="mt-2 text-base font-semibold text-ink">{baseline.name}</h2>
+                <h2 className="mt-2 text-base font-semibold text-ink">
+                  {isCanonicalInstalled ? baseline.name : `${resolvedProjectId} Commissioned Baseline (Simulated)`}
+                </h2>
               </div>
-              <span className="text-xs text-muted">Commissioned: <strong className="text-ink">{baseline.commissioningDate}</strong></span>
+              <span className="text-xs text-muted">
+                Commissioned:{' '}
+                <strong className="text-ink">
+                  {isCanonicalInstalled ? baseline.commissioningDate : installationWs?.updatedAt?.slice(0, 10) ?? 'Simulated'}
+                </strong>
+              </span>
             </div>
 
             <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -286,9 +412,9 @@ export default function EnergyMonitorPage() {
               <div className="rounded-lg border border-border bg-surface-sunken/60 p-2.5">
                 <dt className="text-[11px] text-muted">Persistent Alert</dt>
                 <dd className="mt-0.5">
-                  {triggerSummary.persistentAlertActive ? (
+                  {projectTriggerSummary.persistentAlertActive ? (
                     <Badge tone="danger" icon={<AlertTriangle size={11} />}>
-                      Active ({triggerSummary.persistentObservationIds.length})
+                      Active ({projectTriggerSummary.persistentObservationIds.length})
                     </Badge>
                   ) : (
                     <Badge tone="success" icon={<CheckCircle2 size={11} />}>
@@ -321,7 +447,7 @@ export default function EnergyMonitorPage() {
 
             <div className="mt-3 flex flex-wrap gap-2">
               {isAdapterDown ? (
-                <Button size="sm" variant="primary" icon={<RefreshCw size={13} />} onClick={retryAdapterSync}>
+                <Button size="sm" variant="primary" icon={<RefreshCw size={13} />} disabled={!canMutate} onClick={retryAdapterSync}>
                   Retry sync
                 </Button>
               ) : (
@@ -329,6 +455,7 @@ export default function EnergyMonitorPage() {
                   size="sm"
                   variant="secondary"
                   icon={<WifiOff size={13} />}
+                  disabled={!canMutate}
                   onClick={() =>
                     simulateAdapterFailure('Simulated inverter CSV gateway timeout / stale weather feed')
                   }
@@ -347,7 +474,7 @@ export default function EnergyMonitorPage() {
           label="Energy Monitor sections"
           tabs={[
             { value: 'overview', label: 'Performance & Deviations', count: activeObs.length },
-            { value: 'inbox', label: 'Diagnosis & Revision Inbox', count: diagnosisEvents.length + revisionReviews.length },
+            { value: 'inbox', label: 'Diagnosis & Revision Inbox', count: projectDiagnoses.length + projectRevisions.length },
             { value: 'assets', label: 'Assets & Lifecycle Timeline' },
           ]}
         />
@@ -393,7 +520,7 @@ export default function EnergyMonitorPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {activeObs.map((obs) => {
+                    {filteredObs.map((obs) => {
                       const trig = triggerByObsId.get(obs.id);
                       const baseDev = trig ? trig.deviation.baselineDeviationPct : obs.baselineDeviationPct;
                       const adjDev = trig ? trig.deviation.adjustedDeviationPct : obs.adjustedDeviationPct;
@@ -433,9 +560,9 @@ export default function EnergyMonitorPage() {
                           </td>
                           <td className="px-2.5 py-2 text-right">
                             <div className="flex justify-end gap-1.5">
-                              {!obs.excluded && (
+                              {!obs.excluded && diagnosisByObsId.has(obs.id) && (
                                 <Link
-                                  to={`/app/projects/PROJ-C/monitor/review/DIAG-${obs.id}`}
+                                  to={`/app/projects/${resolvedProjectId}/monitor/review/${diagnosisByObsId.get(obs.id)!.id}`}
                                   className="rounded-md border border-border-strong bg-surface px-2 py-1 text-[11px] font-medium text-ink hover:bg-surface-sunken"
                                 >
                                   Review
@@ -444,11 +571,12 @@ export default function EnergyMonitorPage() {
                               {!obs.excluded && (
                                 <button
                                   type="button"
+                                  disabled={!canMutate}
                                   onClick={() => {
                                     setExcludingId(obs.id);
                                     setExcludeReason('');
                                   }}
-                                  className="rounded-md px-1.5 py-1 text-[11px] text-muted hover:bg-surface-sunken hover:text-ink"
+                                  className="rounded-md px-1.5 py-1 text-[11px] text-muted hover:bg-surface-sunken hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                                 >
                                   Exclude
                                 </button>
@@ -504,29 +632,31 @@ export default function EnergyMonitorPage() {
             />
 
             {/* Diagnosis & Revision Inbox Summary */}
-            <DiagnosisInboxSection diagnosisEvents={diagnosisEvents} revisionReviews={revisionReviews} />
+            <DiagnosisInboxSection projectId={resolvedProjectId} diagnosisEvents={projectDiagnoses} revisionReviews={projectRevisions} />
           </div>
         )}
 
         {/* TAB 2: Diagnosis & Revision Inbox */}
         {tab === 'inbox' && (
-          <DiagnosisInboxSection diagnosisEvents={diagnosisEvents} revisionReviews={revisionReviews} />
+          <DiagnosisInboxSection projectId={resolvedProjectId} diagnosisEvents={projectDiagnoses} revisionReviews={projectRevisions} />
         )}
 
         {/* TAB 3: Assets & Lifecycle Timeline */}
-        {tab === 'assets' && <AssetAndEventTimeline projectId="PROJ-C" />}
+        {tab === 'assets' && <AssetAndEventTimeline projectId={resolvedProjectId} commissioningNote={installationWs?.notes} />}
 
-        <ObservationImportModal open={importOpen} onClose={() => setImportOpen(false)} />
-        <AlertSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} projectId="PROJ-C" />
+        <ObservationImportModal open={importOpen} onClose={() => setImportOpen(false)} projectId={resolvedProjectId} siteId={resolvedSiteId} />
+        <AlertSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} projectId={resolvedProjectId} />
       </div>
     </Page>
   );
 }
 
 function DiagnosisInboxSection({
+  projectId,
   diagnosisEvents,
   revisionReviews,
 }: {
+  projectId: string;
   diagnosisEvents: ReturnType<typeof useP04Monitoring.getState>['diagnosisEvents'];
   revisionReviews: ReturnType<typeof useP04Monitoring.getState>['revisionReviews'];
 }) {
@@ -567,7 +697,7 @@ function DiagnosisInboxSection({
                 Incremental CAPEX: RM {NUM.format(rev.incrementalCapexRm)} · Net benefit: RM {NUM.format(rev.incrementalAnnualNetRm)}/yr · Simple payback: {rev.incrementalPaybackYears ? `${rev.incrementalPaybackYears.toFixed(2)} yrs` : 'N/A'} · Parent: {rev.parentSnapshotId}
               </p>
             </div>
-            <ButtonLink to={`/app/projects/PROJ-C/monitor/review/${rev.id}`} size="sm" variant="primary" icon={<ArrowRight size={13} />}>
+            <ButtonLink to={`/app/projects/${projectId}/monitor/review/${rev.id}`} size="sm" variant="primary" icon={<ArrowRight size={13} />}>
               Review {rev.id}
             </ButtonLink>
           </div>
@@ -608,7 +738,7 @@ function DiagnosisInboxSection({
                   </p>
                 )}
               </div>
-              <ButtonLink to={`/app/projects/PROJ-C/monitor/review/${diag.id}`} size="sm" variant="secondary" icon={<ArrowRight size={13} />}>
+              <ButtonLink to={`/app/projects/${projectId}/monitor/review/${diag.id}`} size="sm" variant="secondary" icon={<ArrowRight size={13} />}>
                 Open diagnosis
               </ButtonLink>
             </div>
