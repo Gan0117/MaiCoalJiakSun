@@ -2,6 +2,7 @@
  * Asset Health, Safety-Alarm Simulation, Contract/ATAP Expiry Timeline &
  * Unified Lifecycle Event Feed (§6.10, FR-086).
  */
+import { InfoTip } from '@/components/ui/InfoTip';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -64,7 +65,7 @@ export function AssetAndEventTimeline({ projectId, commissioningNote }: AssetAnd
     return (
       <div className="rounded-xl border border-border bg-surface p-5 space-y-2 text-xs">
         <div className="flex items-center gap-2">
-          <Badge tone="sim">SIMULATED_INSTALLED</Badge>
+          <Badge tone="sim">Simulated system</Badge>
           <h3 className="text-sm font-semibold text-ink">{projectId} Commissioned Assets</h3>
         </div>
         <p className="text-muted">
@@ -83,10 +84,7 @@ export function AssetAndEventTimeline({ projectId, commissioningNote }: AssetAnd
             <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
               <Wrench size={15} className="text-accent-strong" />
               Installed Asset Health &amp; Safety Alarm Trigger (Demo)
-            </h3>
-            <p className="mt-0.5 text-xs text-muted">
-              Routine weather-adjusted residuals require 2 consecutive periods before escalating, whereas a single severe safety/asset alarm triggers immediate inspection.
-            </p>
+            <InfoTip>Routine weather-adjusted residuals require 2 consecutive periods before escalating, whereas a single severe safety/asset alarm triggers immediate inspection.</InfoTip></h3>
           </div>
           <Button
             size="sm"
@@ -155,7 +153,7 @@ export function AssetAndEventTimeline({ projectId, commissioningNote }: AssetAnd
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <div className="rounded-lg border border-border p-3">
             <Badge tone="sim">2027-01-01</Badge>
-            <p className="mt-1.5 text-xs font-semibold text-ink">Commissioning Baseline (SNAP-C-001)</p>
+            <p className="mt-1.5 text-xs font-semibold text-ink">Commissioning baseline</p>
             <p className="mt-0.5 text-[11px] text-muted">
               200 kWp DC / 180 kWac installed baseline locked. 10-year illustrative commercial loan starts.
             </p>

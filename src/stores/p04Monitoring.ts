@@ -19,7 +19,7 @@ import type {
   ObservationImportRow,
   RevisionProposal,
 } from '@/contracts/p04';
-import rawFixture from '@/fixtures/enerpath.v1.json';
+import rawFixture from '@/fixtures/maicoaljiaksun.v1.json';
 import {
   DEFAULT_MONITORING_SETTINGS,
   evaluateSustainedTriggers,
@@ -402,7 +402,7 @@ function buildSeedAssetHealth(): AssetHealthRecord[] {
 
 function buildSeedAdapterStatus(): DeviceAdapterStatus {
   return {
-    adapterName: 'MaiCoalJiakSun Offline Telemetry & Weather Adapter (Demo)',
+    adapterName: 'Monthly upload (demo)',
     mode: 'MOCK_OFFLINE',
     lastSyncAt: '2027-07-01T09:00:00+08:00',
     status: 'OFFLINE_DEMO',
