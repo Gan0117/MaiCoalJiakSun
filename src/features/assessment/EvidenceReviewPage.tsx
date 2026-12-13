@@ -1,3 +1,4 @@
+import { humanize } from '@/lib/humanize';
 import { Page } from '@/components/layout/Page';
 import { EmptyState, ErrorState, LoadingBlock } from '@/components/feedback/States';
 import { Badge } from '@/components/ui/Badge';
@@ -44,12 +45,12 @@ export default function EvidenceReviewPage() {
       <PageHeader
         meta={
           <>
-            <Badge tone="sim">DEMO · Assessment Review</Badge>
-            <Badge tone="neutral">{project.mode}</Badge>
+            <Badge tone="sim">Demo data</Badge>
+            <Badge tone="neutral">{humanize(project.mode)}</Badge>
           </>
         }
         title="Evidence Review & Energy Assessment"
-        subtitle="Verified vs assumed demand, resource yield, monthly energy balance, and five-dimensional candidate screening."
+        subtitle="Demand, yield and energy balance by evidence quality."
       />
       <div className="space-y-6">
         <div data-p01-slot="evidence-review" />
