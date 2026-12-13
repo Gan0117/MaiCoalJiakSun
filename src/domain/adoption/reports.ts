@@ -163,8 +163,30 @@ export interface BuildReportInput {
 
 function isFieldAllowed(fieldKey: string, included: Set<string>, excluded: Set<string>): boolean {
   if (excluded.has(fieldKey)) return false;
-  if (included.size === 0) return true;
   return included.has(fieldKey);
+}
+
+/**
+ * Enforce role-based access on report history & active preview (FR-096, NFR-023):
+ * REGIONAL users may only access aggregate-only REGIONAL reports.
+ */
+export function filterAccessibleReports(reports: readonly ReportRecord[], role: Role): ReportRecord[] {
+  if (role === 'REGIONAL') {
+    return reports.filter((r) => r.templateId === 'REGIONAL');
+  }
+  return [...reports];
+}
+
+export function resolveAccessiblePreviewReport(
+  viewingHistoryReport: ReportRecord | null,
+  liveReport: ReportRecord,
+  role: Role,
+): ReportRecord {
+  if (!viewingHistoryReport) return liveReport;
+  if (role === 'REGIONAL' && viewingHistoryReport.templateId !== 'REGIONAL') {
+    return liveReport;
+  }
+  return viewingHistoryReport;
 }
 
 /** Build a deterministic, version-bound, redacted report record with A4 print HTML. */
@@ -190,40 +212,53 @@ export function buildReportRecord(input: BuildReportInput): ReportRecord {
       agg.groupCount === null ||
       agg.groupCount === undefined ||
       agg.groupCount < 5;
-    const sections: ReportSection[] = isSuppressed
-      ? [
-          {
-            heading: 'Privacy Suppression Notice',
-            rows: [
-              { label: 'Zone', value: agg?.zoneId ?? 'Unspecified' },
-              { label: 'Status', value: 'SUPPRESSED — insufficient group size (< 5)' },
-            ],
-            notes: ['All aggregate counts, capacities and barrier distributions are suppressed to prevent small-group identification.'],
-          },
-        ]
-      : [
-          {
-            heading: `Regional Aggregate Summary (${agg.zoneId} · ${agg.period})`,
-            rows: [
-              { label: 'Consented group count (synthetic)', value: formatNum(agg.groupCount) },
-              { label: 'Assessed', value: formatNum(agg.assessed) },
-              { label: 'Feasible+', value: formatNum(agg.feasible) },
-              { label: 'RFQ+', value: formatNum(agg.rfq) },
-              { label: 'Financing arranged+', value: formatNum(agg.financingArranged) },
-              { label: 'Signed+', value: formatNum(agg.signed) },
-              { label: 'Implemented (demo)', value: formatNum(agg.implemented) },
-              { label: 'Candidate capacity', value: formatNum(agg.potentialCapacityKwp, 'kWp') },
-              { label: 'Demo installed capacity', value: formatNum(agg.verifiedCapacityKwp, 'kWp') },
-            ],
-          },
-          {
-            heading: 'Overlapping Barrier Counts',
-            rows: Object.entries(agg.barrierCounts).map(([k, v]) => ({
-              label: k,
-              value: formatNum(v),
-            })),
-          },
-        ];
+    const sections: ReportSection[] = [];
+    if (isSuppressed) {
+      sections.push({
+        heading: 'Privacy Suppression Notice',
+        rows: [
+          { label: 'Zone', value: agg?.zoneId ?? 'Unspecified' },
+          { label: 'Status', value: 'SUPPRESSED — insufficient group size (< 5)' },
+        ],
+        notes: ['All aggregate counts, capacities and barrier distributions are suppressed to prevent small-group identification.'],
+      });
+    } else {
+      if (isFieldAllowed('regionalAggregates', incSet, excSet)) {
+        sections.push({
+          heading: `Regional Aggregate Summary (${agg.zoneId} · ${agg.period})`,
+          rows: [
+            { label: 'Consented group count (synthetic)', value: formatNum(agg.groupCount) },
+            { label: 'Assessed', value: formatNum(agg.assessed) },
+            { label: 'Feasible+', value: formatNum(agg.feasible) },
+            { label: 'RFQ+', value: formatNum(agg.rfq) },
+            { label: 'Financing arranged+', value: formatNum(agg.financingArranged) },
+            { label: 'Signed+', value: formatNum(agg.signed) },
+            { label: 'Implemented (demo)', value: formatNum(agg.implemented) },
+            { label: 'Candidate capacity', value: formatNum(agg.potentialCapacityKwp, 'kWp') },
+            { label: 'Demo installed capacity', value: formatNum(agg.verifiedCapacityKwp, 'kWp') },
+          ],
+        });
+      }
+      if (isFieldAllowed('barrierCounts', incSet, excSet)) {
+        sections.push({
+          heading: 'Overlapping Barrier Counts',
+          rows: Object.entries(agg.barrierCounts).map(([k, v]) => ({
+            label: k,
+            value: formatNum(v),
+          })),
+        });
+      }
+      // Always preserve mandatory privacy/suppression notice when explicitly included or when data sections are redacted
+      if (isFieldAllowed('suppressionNotice', incSet, excSet) || sections.length === 0) {
+        sections.push({
+          heading: 'Privacy & Suppression Policy Notice',
+          rows: [
+            { label: 'Minimum group threshold', value: '5 consented businesses (groups < 5 or unknown count are suppressed)' },
+            { label: 'Enterprise field exclusion', value: 'Company names, raw bills, account numbers, exact locations and financials are strictly excluded.' },
+          ],
+        });
+      }
+    }
 
     const disclaimer =
       'Aggregate-only synthetic regional brief (ENERPATH-FIXTURE-1.0.0). Contains zero enterprise raw bills, company names, exact locations or financial records. Not official IRDA statistics.';
@@ -563,14 +598,13 @@ export function buildReportRecord(input: BuildReportInput): ReportRecord {
   const blockers = isFieldAllowed('blockers', incSet, excSet)
     ? (res?.blockers ?? []).map((b) => `[${b.severity}/${b.status}] ${b.id} (${b.category}, owner: ${b.ownerRole})`)
     : [];
-  const nextSteps =
-    !excSet.has('nextSteps') && (incSet.has('nextSteps') || !meta.defaultIncludedFields.includes('nextSteps'))
-      ? (res?.blockers ?? [])
-          .filter((b) => b.status !== 'RESOLVED')
-          .flatMap((b) => b.nextActions)
-          .slice(0, 5)
-      : [];
-  if (nextSteps.length === 0 && !excSet.has('nextSteps') && incSet.has('nextSteps')) {
+  const nextSteps = isFieldAllowed('nextSteps', incSet, excSet)
+    ? (res?.blockers ?? [])
+        .filter((b) => b.status !== 'RESOLVED')
+        .flatMap((b) => b.nextActions)
+        .slice(0, 5)
+    : [];
+  if (nextSteps.length === 0 && isFieldAllowed('nextSteps', incSet, excSet)) {
     nextSteps.push('Confirm versioned assumptions and obtain authorised human sign-off before external commitment.');
   }
 
