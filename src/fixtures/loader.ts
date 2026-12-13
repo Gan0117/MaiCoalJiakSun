@@ -3,7 +3,7 @@
  * version, validates the sections P01 relies on, and exposes read-only
  * projections. Feature code must use the service adapter, not this file.
  */
-import raw from './enerpath.v1.json';
+import raw from './maicoaljiaksun.v1.json';
 import { FIXTURE_VERSION, type CanonicalFixture } from '@/contracts/fixture';
 
 export class FixtureValidationError extends Error {

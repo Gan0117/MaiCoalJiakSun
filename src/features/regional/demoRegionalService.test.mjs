@@ -73,7 +73,7 @@ const { defaults, brief } = await vite.ssrLoadModule('/src/features/regional/int
 
 test('all canonical intervention combinations count each eligible organisation once', async () => {
   const { readFile } = await import('node:fs/promises');
-  const fixture = JSON.parse(await readFile(new URL('../../fixtures/enerpath.v1.json', import.meta.url), 'utf8'));
+  const fixture = JSON.parse(await readFile(new URL('../../fixtures/maicoaljiaksun.v1.json', import.meta.url), 'utf8'));
   for (const row of fixture.interventionCases) {
     const plan = { ...defaults, budget: row.fundRm, mediation: row.landlordMediation ? 4 : 0, advisory: row.policyAdvisory ? 4 : 0 };
     const result = runPlan(all, receipt(CONTRIBUTION_FIELDS), plan);

@@ -203,7 +203,7 @@ export function buildReportRecord(input: BuildReportInput): ReportRecord {
   const res = input.scenarioResult;
   const scenarioId = res?.scenarioId ?? 'N/A';
   const scenarioRevision = res?.revision ?? 1;
-  const calculationVersion = res?.calculationVersion ?? 'ENERPATH-FIXTURE-1.0.0';
+  const calculationVersion = res?.calculationVersion ?? 'MAICOALJIAKSUN-FIXTURE-1.0.0';
 
   // Aggregate-only REGIONAL guard (FR-096, NFR-023)
   if (input.templateId === 'REGIONAL') {
@@ -263,7 +263,7 @@ export function buildReportRecord(input: BuildReportInput): ReportRecord {
     }
 
     const disclaimer =
-      'Aggregate-only synthetic regional brief (ENERPATH-FIXTURE-1.0.0). Contains zero enterprise raw bills, company names, exact locations or financial records. Not official IRDA statistics.';
+      'Aggregate-only synthetic regional brief (MAICOALJIAKSUN-FIXTURE-1.0.0). Contains zero enterprise raw bills, company names, exact locations or financial records. Not official IRDA statistics.';
 
     const record: ReportRecord = {
       id: `RPT-REGIONAL-${Date.now()}`,

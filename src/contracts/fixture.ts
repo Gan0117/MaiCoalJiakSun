@@ -1,11 +1,11 @@
 /**
- * Shape of the canonical fixture (ENERPATH-FIXTURE-1.0.0) for the sections
+ * Shape of the canonical fixture (MAICOALJIAKSUN-FIXTURE-1.0.0) for the sections
  * P01 consumes directly. Other sections stay `unknown` here so that each
  * owning package types its own projection instead of blind-casting the file.
  */
 import type { Asset, Blocker, ProjectMode, RuleCheck, ScenarioResult, SiteProfile } from './domain';
 
-export const FIXTURE_VERSION = 'ENERPATH-FIXTURE-1.0.0' as const;
+export const FIXTURE_VERSION = 'MAICOALJIAKSUN-FIXTURE-1.0.0' as const;
 export const FIXTURE_SHA256 = 'b51bf33323adae028a438bd8beb0d46cc63a1923b1152acdfe9083e90f99ea28' as const;
 
 export interface FixtureBill {

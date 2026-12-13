@@ -84,7 +84,7 @@ export function programmeGuide(id: string, ruleSetId?: string): ProgrammeGuide {
   return (
     GUIDES[key] ?? {
       id,
-      what: 'Versioned policy or programme rule in the EnerPath evaluation register.',
+      what: 'Versioned policy or programme rule in the MaiCoalJiakSun evaluation register.',
       benefit: 'Contributes screening checks and compatibility rules to the active scenario.',
       applicability: 'Applies when selected in the active scenario policy set.',
       preparation: 'Review the rule trace and required evidence before internal approval.',

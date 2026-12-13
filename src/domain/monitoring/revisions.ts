@@ -14,7 +14,7 @@ import type {
   RevisionDecision,
   RevisionProposal,
 } from '@/contracts/p04';
-import rawFixture from '@/fixtures/enerpath.v1.json';
+import rawFixture from '@/fixtures/maicoaljiaksun.v1.json';
 
 const SEASONAL_YIELD_VECTOR = [115, 110, 125, 118, 115, 105, 112, 118, 112, 112, 102, 106] as const;
 const CANONICAL_BASE_DEMAND_KWH = 1_200_000;
