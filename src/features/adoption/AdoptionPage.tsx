@@ -180,6 +180,11 @@ export default function AdoptionPage() {
     }
   }, [projectId, slice?.loaded, liveBlockers, recomputeMilestones]);
 
+  // Combined Audit Log (FR-100) — must stay above early returns to preserve React hook order
+  const combinedAudit = useMemo(() => {
+    return [...adoptionAuditLog, ...sharingAuditLog].sort((a, b) => (a.at < b.at ? 1 : -1));
+  }, [adoptionAuditLog, sharingAuditLog]);
+
   if (role === 'REGIONAL') {
     return (
       <Page title={t('nav.adoption')}>
@@ -213,11 +218,6 @@ export default function AdoptionPage() {
     milestones.find((m) => m.status === 'BLOCKED') ??
     milestones[0] ??
     null;
-
-  // Combined Audit Log (FR-100)
-  const combinedAudit = useMemo(() => {
-    return [...adoptionAuditLog, ...sharingAuditLog].sort((a, b) => (a.at < b.at ? 1 : -1));
-  }, [adoptionAuditLog, sharingAuditLog]);
 
   return (
     <Page title={t('nav.adoption')}>

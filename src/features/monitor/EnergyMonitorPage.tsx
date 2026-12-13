@@ -83,6 +83,20 @@ export default function EnergyMonitorPage() {
   const resolvedProjectId = routeProjectId ?? activeProjectId ?? 'PROJ-C';
   const isInstalledProject = resolvedProjectId === 'PROJ-C';
 
+  // Keep all hooks above early return guards to preserve React hook ordering
+  const activeObs = useMemo(
+    () =>
+      observations
+        .slice()
+        .sort((a, b) => a.periodStart.localeCompare(b.periodStart)),
+    [observations],
+  );
+
+  const triggerByObsId = useMemo(
+    () => new Map(triggerSummary.items.map((item) => [item.observationId, item])),
+    [triggerSummary.items],
+  );
+
   // Role guard against REGIONAL
   if (role === 'REGIONAL') {
     return (
@@ -150,19 +164,6 @@ export default function EnergyMonitorPage() {
       </Page>
     );
   }
-
-  const activeObs = useMemo(
-    () =>
-      observations
-        .slice()
-        .sort((a, b) => a.periodStart.localeCompare(b.periodStart)),
-    [observations],
-  );
-
-  const triggerByObsId = useMemo(
-    () => new Map(triggerSummary.items.map((item) => [item.observationId, item])),
-    [triggerSummary.items],
-  );
 
   const chartCategories = activeObs.map((o) => `${o.id} (${o.periodStart.slice(0, 7)})`);
   const generationSeries = [
