@@ -22,6 +22,8 @@ const PAGES: Record<string, LazyExoticComponent<ComponentType>> = {
   privacy: lazy(() => import('@/features/privacy/PrivacyPage')),
 };
 
+const EvidenceReviewPage = lazy(() => import('@/features/assessment/EvidenceReviewPage'));
+
 const PolicyAdminListPage = lazy(() =>
   import('@/features/policy-admin/PolicyAdminPage').then((m) => ({ default: m.PolicyAdminListPage })),
 );
@@ -52,10 +54,12 @@ export const routes: RouteObject[] = [
         };
       }),
       { path: '/app/factories/:factoryId/studio', element: <div className="solar-workspace h-full"><Suspense fallback={null}><FactoryStudioRoute /></Suspense></div> },
+      { path: '/app/assessment/review', element: <Suspense fallback={null}><EvidenceReviewPage /></Suspense> },
       {
         path: '/app/projects/:projectId',
         element: <ProjectContext />,
         children: [
+          { path: 'assessment/review', element: <Suspense fallback={null}><EvidenceReviewPage /></Suspense> },
           { path: 'studio', element: <div className="solar-workspace h-full"><Suspense fallback={null}><StudioSlot /></Suspense></div> },
           { path: 'policy', element: <Suspense fallback={null}><PAGES.policy /></Suspense> },
           { path: 'finance', element: <Suspense fallback={null}><PAGES.finance /></Suspense> },
