@@ -711,12 +711,41 @@ export function MapView(props: MapViewProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.features, props.drawnSites, props.layers, props.imagery]);
 
-  // Sun time: throttle shadow recomputation during continuous scrubbing/playback.
+  const lastShadowUpdateRef = useRef(0);
+  const shadowTimerRef = useRef<number | null>(null);
+
+  // Clean up any pending trailing shadow timer on unmount.
+  useEffect(() => {
+    return () => {
+      if (shadowTimerRef.current !== null) {
+        window.clearTimeout(shadowTimerRef.current);
+        shadowTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  // Sun time: true leading + trailing 48ms throttle so continuous playback updates smoothly.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready.current) return;
-    const id = window.setTimeout(() => updateShadows(map), 48);
-    return () => window.clearTimeout(id);
+    const now = performance.now();
+    const elapsed = now - lastShadowUpdateRef.current;
+    if (elapsed >= 48) {
+      if (shadowTimerRef.current !== null) {
+        window.clearTimeout(shadowTimerRef.current);
+        shadowTimerRef.current = null;
+      }
+      lastShadowUpdateRef.current = now;
+      updateShadows(map);
+    } else if (shadowTimerRef.current === null) {
+      shadowTimerRef.current = window.setTimeout(() => {
+        shadowTimerRef.current = null;
+        const m = mapRef.current;
+        if (!m || !ready.current) return;
+        lastShadowUpdateRef.current = performance.now();
+        updateShadows(m);
+      }, 48 - elapsed);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.sunAt, props.shadows]);
 
