@@ -95,120 +95,161 @@ When a factory stalls at landlord consent, scheme eligibility, or financing read
 
 ### Solution
 
-**MaiCoalJiakSun** connects **SME Factory Operators, Policy & Finance Reviewers, and Regional Planners (IRDA)** in one end-to-end, deterministic workflow — **Explore → Design & Assess → Verify Policy → Finance & Adopt → Monitor & Report → Regional Insight**.
+**MaiCoalJiakSun** is a decision workspace that takes one Johor SME factory from *"should we go solar?"* to a commissioned, monitored rooftop system, and gives IRDA an anonymised view of where factories get stuck along the way.
 
-Every calculation in this prototype runs deterministically in the browser over a versioned synthetic fixture (`ENERPATH-FIXTURE-1.0.0`, Johor industrial sites), behind a typed `ServiceAdapter` ready to swap in live backend APIs. Prototype boundaries are kept explicit throughout the UI: synthetic tariff/yield estimates, illustrative financing comparisons, and simulated monitoring baselines are clearly labelled and never presented as official SEDA/ST/TNB determinations or binding bank offers.
+It is **not** a solar calculator and **not** an installer portal. It does not sell panels, rank installers or take a cut of any quote. Its job is to tell the factory owner, honestly, **which pathway fits, what is still blocking it, and what evidence is missing**, so the owner walks into talks with a landlord, bank or installer already prepared.
 
-| Stage | What MaiCoalJiakSun does |
-|---|---|
-| **1. Explore (3D Factory Map)** | Locates Johor industrial parks and factory roofs on an interactive MapLibre GL 3D map with live SunCalc solar altitude, azimuth, and shadow previews across time of day and season. |
-| **2. Design & Assess (Energy Studio)** | Lets operators place rooftop solar arrays in a 3D Three.js studio, inspect shading and roof constraints, and run deterministic energy yield, bill-offset, and carbon-avoidance estimates. |
-| **3. Verify Policy & Evidence** | Evaluates site readiness against structured Malaysian policy rules (**Solar ATAP / SELCO / PPA**), flags missing evidence (TNB bill, tenancy/landlord consent, single-line diagram), and tracks rule revisions. |
-| **4. Finance & Adopt** | Compares financing routes (Cash, Green Loan, Solar Lease / PPA) side-by-side, executes a financing application & document checklist, and guides installation milestones with an audit log. |
-| **5. Monitor & Report** | Tracks post-adoption generation, savings, and anomalies with an advisory Operations Copilot, and exports **audience-redacted** reports (`SME_OWNER`, `FINANCIER`, `LANDLORD`, `MONITOR`, `REGIONAL`). |
-| **6. Regional Insight (IRDA)** | Aggregates opted-in, k-anonymised (`k >= 5` suppression) barrier signals into a regional overview, barrier heatmap, and Intervention Lab so planners can model targeted support without seeing individual SME records. |
+Every number in the prototype comes from deterministic engines running in the browser over one versioned synthetic dataset, `MAICOALJIAKSUN-FIXTURE-1.0.0` (`src/fixtures/maicoaljiaksun.v1.json`). The dataset models a fictional SME, *Kulai Precision Components*, plus a planned plot in Eco Business Park 9 (EBP9) and a 20-business synthetic regional cohort. The policy rules point at real public sources (SEDA, Suruhanjaya Tenaga, TNB, MGTC), but the app always labels its results as screening, never as an approval.
 
-**Three perspectives, one shared decision core:**
+#### The decision loop
 
-- **SME Factory Owner / Operator** — starts from their factory roof on the 3D map, tests array layout and shading, checks policy & evidence gaps, compares financing, tracks milestones, and controls data-sharing consent.
-- **Financier / Landlord / Reviewer** — receives strictly redacted, audience-scoped reports showing only the fields permitted for their role (e.g., capacity & roof terms for landlords; bankability pack for financiers).
-- **Regional Planner (IRDA)** — views anonymised estate-level adoption pipelines, top barriers, and runs what-if policy/financing interventions in the Intervention Lab.
+```mermaid
+flowchart LR
+    A["1 · Locate<br/>Factory map"] --> B["2 · Assess<br/>Smart Assessment<br/>7-step wizard"]
+    B --> C["3 · Design<br/>3D Energy Studio<br/>panels · shading · yield"]
+    C --> D["4 · Screen<br/>Policy Centre<br/>ATAP · SELCO · GET · CRESS · GITA"]
+    D --> E["5 · Choose<br/>Finance Hub<br/>Loan · Cash · PPA · GET"]
+    E --> F["6 · Execute<br/>Adoption roadmap<br/>RFQ · landlord · funding"]
+    F --> G["7 · Verify<br/>Energy Monitor<br/>predicted vs actual"]
+    G --> H["8 · Share<br/>Reports & Privacy<br/>scoped, consented"]
+    H -. "opt-in, groups of 5+" .-> I["IRDA Regional<br/>barriers · Intervention Lab"]
+```
 
-### Key Features
+| Step | Where | What the user gets |
+|---|---|---|
+| **1. Locate** | Factory map (`/app/explore`) | Their factories on a MapLibre map of the Kulai / Sedenak / EBP9 area, with a quick site card: system size, yearly production, demand offset, solar access and a monthly production vs usage chart. An offline schematic map is used automatically when live tiles cannot load. |
+| **2. Assess** | Smart Assessment (`/app/assessment`) | A 7-step wizard (site & mode, documents, operations, finance, goals & ESG, enrichment, evidence review) that works for an **existing factory** or a **future development**. Every answer can be marked *Unknown*; the side panel shows how complete the case is and which missing answers matter most for each pathway. |
+| **3. Design** | 3D Energy Studio (`/app/studio`) | A Three.js model of the factory roof with usable-area set-backs, keep-out zones and measured dimensions. Users place panels one by one, as rows or as tables, or auto-fill the sunny part of the roof, and see panel count, kWh/year, energy offset, bill savings and payback update live. A before/after toggle and "why results changed" panel explain every change. |
+| **4. Screen** | Policy Centre (`/app/policy`) | Rule-by-rule screening against Solar ATAP 2026, SELCO (self-consumption) 2026, TNB Green Electricity Tariff (GET), CRESS, GITA and legacy NEM, each linked to its public source. Each rule shows Pass / Conditional / Needs evidence / Fail, plus the exact evidence needed (for example a TNB bill, title or tenancy proof, or a utility connection study). Policy admins can review rule versions under `/admin/policies`. |
+| **5. Choose** | Finance Hub (`/app/finance`) | An interactive simulator (financing model, export arrangement, capacity, cash, loan terms) plus a side-by-side comparison of the ranked pathways: 25-year NPV, upfront capital, year-one net benefit and renewable share, with a 25-year cumulative cashflow chart and conservative / expected / optimistic sensitivity. |
+| **6. Execute** | Adoption (`/app/adoption`) | The procurement steps (shortlist suppliers → scoped RFQ → compare quotes → confirm funding) and an 8-milestone roadmap with owners, blockers and an activity log, in list or Kanban view. |
+| **7. Verify** | Energy Monitor (`/app/monitor`) | For an installed site: original baseline vs weather-adjusted expectation vs actual generation, a diagnosis inbox for under-performance or missing data, and a review flow that ranks likely causes by evidence quality. |
+| **8. Share** | Reports & Privacy (`/app/reports`, `/app/privacy`) | Seven report templates (decision brief, RFQ, landlord consent proposal, financing readiness pack, transition plan, prediction vs actual, regional brief), each limited to the fields its reader needs. Regional sharing is **off by default** and can be revoked at any time. |
+| **Region** | IRDA Regional (`/regional`, `/regional/map`, `/regional/interventions`) | Only for the IRDA role: an adoption funnel and barrier counts by zone and industry, built from opted-in businesses only, with any group under 5 suppressed. The Intervention Lab tests a support budget (grants, landlord mediation, policy advice, site inspections) and shows how many more businesses would become ready. |
 
-- **3D Johor Factory Map & Live Solar Shadows** — MapLibre GL extruded buildings with SunCalc real-time sun-path and throttled shadow rendering across Johor industrial zones.
-- **Interactive 3D Energy Studio** — Three.js (`@react-three/fiber`) rooftop workspace for panel layout, orientation, shading inspection, and deterministic yield sizing.
-- **Policy Centre & Evidence Review** — Structured Malaysian RE rule evaluation (Solar ATAP, SELCO, PPA), evidence gap checklist, and Policy Admin revision management.
-- **Financing Hub & Execution** — Side-by-side Cash, Green Loan, and Lease/PPA comparison with document-pack readiness and step-by-step financing execution.
-- **Adoption Roadmap & Milestone Tracking** — Guided stage-gated adoption checklist with timestamped audit trail and blocker resolution.
-- **Energy Monitor & Advisory Copilot** — Generation vs. baseline tracking, fault/alert inspection, and a grounded advisory copilot (suggestions only, never silent mutations).
-- **Privacy Centre & Audience-Redacted Reports** — Granular SME consent controls and strict audience-scoped export (`SME_OWNER`, `FINANCIER`, `LANDLORD`, `MONITOR`, `REGIONAL`) with print-safe report isolation.
-- **IRDA Regional Intelligence & Intervention Lab** — Anonymised regional dashboard, barrier map with small-group suppression (`k < 5` masked), and scenario simulation.
-- **Multi-Site Enterprise Portfolio** — Cross-factory comparison and prioritisation for SME groups operating multiple Johor sites.
+An **AI Copilot** is available on every page to explain results and suggest next steps. It is advisory only: it never changes a design, a rule result or a consent setting by itself.
+
+#### Who uses it
+
+- **Factory owner / operator** — the main user. Runs the assessment, designs the roof, compares pathways, follows the roadmap and decides what to share.
+- **Landlord, financier, installer, approver** — receive scoped reports or shared proposals (`/shared/:id`) with only the fields meant for them. A landlord sees roof and capacity terms, not the factory's bills.
+- **IRDA analyst** — sees only the regional workspace: aggregate funnels, barrier maps and the Intervention Lab, never a single factory's data.
+
+### What the demo factory shows
+
+Using the synthetic *Kulai Precision Components* case (3,200 m² building, 2,760 m² usable roof, 1.2 GWh/year demand):
+
+| | Top 1 · Bank loan (ATAP) | Top 2 · Solar PPA / leasing | Top 3 · TNB Green Electricity Tariff |
+|---|---|---|---|
+| System | 200 kWp, 400 × 500 W panels | 200 kWp, provider-owned | No installation |
+| Upfront | RM120,000 (80% loan) | RM0 | RM0 |
+| Year-one net benefit | RM36,181 | RM22,950 | −RM86,400 (premium) |
+| 25-year NPV | RM611,626 | RM166,941 | −RM1,104,482 |
+| Simple payback | 3.4 years | n/a | n/a |
+| Renewable share | 19.1% on-site | 19.1% on-site | 40% contractual |
+| Status | Conditional | Conditional | Needs evidence |
+
+The 200 kWp design produces about **270,000 kWh/year**, offsets about **22.5% of demand**, avoids about **RM103,000/year** in grid purchases and roughly **200 t CO₂e/year** (at the fixture's 0.74 kg/kWh grid factor). The app still marks the case **"Not ready to commit"**, because 3 blockers (site title, loan approval, certification) are open. That honesty is the point: the tool shows *what is left to do*, not just a payback figure.
+
+### Screenshots
+
+**3D Energy Studio** — 400 panels placed on the usable roof, with keep-out zone, dimensions and live production results.
+
+| 3D view | Top view |
+| :---: | :---: |
+| ![3D Energy Studio, perspective view](docs/screenshots/studio-3d.png) | ![3D Energy Studio, top view](docs/screenshots/studio-top.png) |
+
+**Planning and decision**
+
+| Factory map | Smart Assessment |
+| :---: | :---: |
+| ![Factory map with site card and monthly chart](docs/screenshots/factory-map.png) | ![Smart Assessment wizard](docs/screenshots/smart-assessment.png) |
+| **Policy Centre** | **Finance Hub · simulator** |
+| ![Policy Centre rule results](docs/screenshots/policy-centre.png) | ![Finance Hub cashflow simulator](docs/screenshots/finance-simulator.png) |
+| **Finance Hub · compare pathways** | **Adoption roadmap** |
+| ![Pathway comparison with NPV and upfront charts](docs/screenshots/finance-compare.png) | ![Adoption roadmap and readiness](docs/screenshots/adoption-roadmap.png) |
+
+**Operations and region**
+
+| Energy Monitor | Reports |
+| :---: | :---: |
+| ![Baseline vs actual generation chart](docs/screenshots/energy-monitor.png) | ![Report templates and preview](docs/screenshots/reports.png) |
+| **IRDA Regional Overview** | **IRDA Intervention Lab** |
+| ![Regional adoption funnel and barriers](docs/screenshots/regional.png) | ![Intervention Lab budget simulation](docs/screenshots/intervention-lab.png) |
 
 ---
 
 ## Quick Product Walkthrough
 
-```mermaid
-flowchart LR
-    MAP["1. Explore<br/>3D Johor Factory Map<br/>SunCalc sun & shadows"] --> STUDIO["2. Design & Assess<br/>3D Energy Studio<br/>kWp sizing · yield · CO2"]
-    STUDIO --> POLICY["3. Policy & Evidence<br/>Solar ATAP · SELCO · PPA<br/>evidence gap checks"]
-    POLICY --> FIN["4. Finance & Adopt<br/>Cash · Loan · Lease/PPA<br/>document pack & milestones"]
-    FIN --> MON["5. Monitor & Report<br/>Generation vs baseline<br/>audience-redacted exports"]
-    MON --> REG["6. Regional Insight<br/>Opt-in k-anonymised barriers<br/>IRDA Intervention Lab"]
-```
-
-**Illustrative walkthrough using synthetic fixture data (`ENERPATH-FIXTURE-1.0.0`):** a Johor SME such as *Kulai Precision Components* opens the 3D Factory Map, inspects roof geometry and afternoon shading, and launches the 3D Energy Studio to size a **200 kWp** rooftop array. The Policy Centre flags tenancy consent and TNB bill evidence before unlocking Financing Hub comparisons across Cash, Green Loan, and Solar Lease/PPA. Once a route is chosen, Adoption tracks milestones through commissioning into Energy Monitor, while Privacy-Safe Reporting lets the factory share a redacted summary with its landlord or financier — and contribute anonymised barrier signals to IRDA's Regional Overview.
-
-| 3D Energy Studio | Financing Hub | IRDA Regional Overview |
-| :---: | :---: | :---: |
-| ![3D Energy Studio](docs/screenshots/studio.png) | ![Financing Hub](docs/screenshots/finance.png) | ![IRDA Regional Overview](docs/screenshots/regional.png) |
+1. Open the [live demo](https://mai-coal-jiak-sun.vercel.app/). A first visit starts a 20-step guided tour of the factory owner's journey; you can skip it any time.
+2. On the **Factory map**, pick *Factory 01* and press **Open Studio**.
+3. In the **3D Energy Studio**, choose *Top 1 · P-LOAN* to load the 400-panel design, or add panels yourself with **Add panels**.
+4. Check **Policy Centre** for the 8 rule results and open blockers, then **Finance Hub → Compare options** for the three ranked pathways.
+5. Follow **Adoption** and **Energy Monitor** to see the roadmap and the simulated installed site (*Factory 03*).
+6. Switch the account role to **IRDA** to see the regional overview, barrier map and Intervention Lab.
 
 ---
 
 ## System Flow
 
-End-to-end journey from site discovery through financing, monitoring, and privacy-gated regional aggregation:
-
 ```mermaid
 flowchart LR
-    START["Select Factory Site<br/>Johor industrial estate"] --> GIS["3D Map & SunCalc<br/>roof footprint · shading"]
-    GIS --> DESIGN["3D Energy Studio<br/>panel layout · kWp capacity"]
-    DESIGN --> ASSESS["Deterministic Assessment<br/>kWh/yr · RM savings · t CO2/yr"]
-    ASSESS --> POL{"Policy & Evidence<br/>requirements met?"}
-    POL -- "Missing evidence" --> EVID["Evidence Checklist<br/>TNB bill · landlord consent · SLD"]
+    START["Factory selected"] --> ASSESS["Smart Assessment<br/>answers + Unknowns"]
+    ASSESS --> DESIGN["3D Energy Studio<br/>panel layout · shading"]
+    DESIGN --> CALC["Deterministic engines<br/>kWh · RM · t CO2e"]
+    CALC --> POL{"Policy screening<br/>rules met?"}
+    POL -- "Needs evidence" --> EVID["Evidence review<br/>bill · title/tenancy · studies"]
     EVID --> POL
-    POL -- "Ready" --> FIN["Financing Hub<br/>Cash · Green Loan · Lease/PPA"]
-    FIN --> EXEC["Financing Execution<br/>application pack · approval milestones"]
-    EXEC --> ADOPT["Adoption Roadmap<br/>EPC · Solar ATAP/SELCO · commissioning"]
-    ADOPT --> MON["Energy Monitor & Copilot<br/>baseline vs output · alerts"]
-    MON --> REP["Audience-Redacted Report<br/>SME · Financier · Landlord · Monitor"]
-    MON --> CONS{"SME Regional<br/>consent enabled?"}
-    CONS -- "No" --> PRIV["Kept private<br/>zero regional exposure"]
-    CONS -- "Yes" --> ANON["k-Anonymised Aggregation<br/>suppress groups with n < 5"]
-    ANON --> IRDA["IRDA Regional Overview<br/>Barrier Map & Intervention Lab"]
+    POL -- "Pass / Conditional" --> FIN["Finance Hub<br/>ranked pathways"]
+    FIN --> ADOPT["Adoption roadmap<br/>RFQ · landlord · funding · approvals"]
+    ADOPT --> MON["Energy Monitor<br/>predicted vs actual"]
+    MON --> REP["Scoped reports<br/>landlord · financier · installer"]
+    MON --> CONS{"Regional sharing<br/>turned on?"}
+    CONS -- "No (default)" --> PRIV["Stays private"]
+    CONS -- "Yes" --> ANON["Aggregate only<br/>groups under 5 suppressed"]
+    ANON --> IRDA["IRDA overview<br/>barriers · Intervention Lab"]
 ```
 
 ---
 
 ## System Architecture
 
-MaiCoalJiakSun is architected as a **modular frontend platform** with clean separation between UI workspaces, Zustand state stores, pure deterministic domain engines, and a typed `ServiceAdapter` boundary. All calculations run deterministically over `ENERPATH-FIXTURE-1.0.0` today, while preserving clean seams for a future backend API.
+MaiCoalJiakSun is a frontend-only prototype with a clean split between UI workspaces, Zustand stores, pure deterministic domain engines and a typed `ServiceAdapter` boundary. Today the adapter reads `MAICOALJIAKSUN-FIXTURE-1.0.0`; a live backend can replace it without UI changes.
 
 ```mermaid
 flowchart TB
-    subgraph UI["Presentation Layer · React 18 + Tailwind CSS 4"]
+    subgraph UI["Presentation · React 18 + Tailwind CSS 4"]
         direction LR
-        U_MAP["Explore & GIS<br/>MapLibre GL + SunCalc"]
+        U_MAP["Factory map<br/>MapLibre GL"]
+        U_ASS["Smart Assessment"]
         U_STU["3D Energy Studio<br/>Three.js + R3F"]
-        U_POL["Policy Centre &<br/>Policy Admin"]
-        U_FIN["Finance Hub &<br/>Adoption Roadmap"]
-        U_MON["Energy Monitor &<br/>Ops Copilot"]
-        U_REP["Reports, Privacy &<br/>Enterprise Portfolio"]
-        U_REG["IRDA Regional<br/>Overview & Lab"]
+        U_POL["Policy Centre &<br/>Policy admin"]
+        U_FIN["Finance Hub &<br/>Adoption"]
+        U_MON["Energy Monitor &<br/>AI Copilot"]
+        U_REP["Reports & Privacy"]
+        U_REG["IRDA Regional<br/>Overview · Map · Lab"]
     end
 
-    subgraph STATE["State & Event Bus · Zustand 5"]
+    subgraph STATE["State · Zustand 5"]
         direction LR
         S_SES["session · projects · events"]
-        S_GIS["gis · assessment"]
-        S_P02["p02Drafts · p02Evaluation · p02PolicyAdmin"]
-        S_P04["p04Adoption · p04Monitoring · p04Copilot · p04Sharing"]
+        S_GIS["gis · assessment · studio"]
+        S_P02["p02 drafts · evaluation · policy admin"]
+        S_P04["p04 adoption · monitoring · copilot · sharing"]
     end
 
-    subgraph DOM["Pure Deterministic Domain Engines · src/domain/"]
+    subgraph DOM["Deterministic domain engines · src/domain/"]
         direction LR
         D_ENG["energy · geometry · assessment · optimisation"]
         D_POL["policy · blockers · finance"]
-        D_OPS["adoption · monitoring · portfolio · enterprise · sites"]
+        D_OPS["adoption · monitoring · portfolio · sites"]
     end
 
-    subgraph SVC["Service Adapter & Contracts · src/services/"]
+    subgraph SVC["Service adapter · src/services/"]
         direction LR
-        C_TYP["Typed Contracts<br/>src/contracts/"]
-        C_ADP["ServiceAdapter Interface<br/>MockAdapter (active) / HttpAdapter (future)"]
-        C_FIX[("ENERPATH-FIXTURE-1.0.0<br/>src/fixtures/enerpath.v1.json")]
+        C_TYP["Typed contracts<br/>src/contracts/"]
+        C_ADP["ServiceAdapter<br/>MockServiceAdapter (active)"]
+        C_FIX[("MAICOALJIAKSUN-FIXTURE-1.0.0<br/>src/fixtures/maicoaljiaksun.v1.json")]
     end
 
     UI <--> STATE
@@ -218,82 +259,63 @@ flowchart TB
     C_ADP --> C_FIX
 ```
 
-**Architecture layers**
-
 | Layer | Responsibility |
 |---|---|
-| **Presentation (`src/features/`, `src/app/`)** | Role-aware AppShell, responsive navigation, guided tour, and 18 focused feature workspaces covering GIS, 3D Studio, Policy, Finance, Adoption, Monitoring, Reports, Privacy, Enterprise, and Regional Intelligence. |
-| **State & Event Bus (`src/stores/`)** | Modular Zustand stores with deterministic demo reset (`reset.ts`), cross-module event log (`events.ts`), and strict role/session gating (`session.ts`). |
-| **Pure Domain Engines (`src/domain/`)** | Side-effect-free TypeScript calculators for roof geometry, solar yield, policy rule evaluation, financing comparisons, adoption state transitions, monitoring baselines, and privacy redaction. |
-| **Service Adapter (`src/services/`)** | Typed `ServiceAdapter` contract backed by `src/fixtures/enerpath.v1.json` (`ENERPATH-FIXTURE-1.0.0`), isolating UI and stores from data transport so live APIs can replace mocks without UI rewrites. |
-| **Privacy & Redaction Guardrails** | Strict field-level allowlists per report audience (`SME_OWNER`, `FINANCIER`, `LANDLORD`, `MONITOR`, `REGIONAL`), synchronous `REGIONAL` history/preview isolation, and `k < 5` small-group suppression. |
+| **Presentation (`src/features/`, `src/app/`)** | Role-aware app shell, sidebar navigation, guided tour and the feature workspaces listed above. IRDA accounts only see `/regional`. |
+| **State (`src/stores/`)** | Zustand stores with a deterministic demo reset (`reset.ts`), a cross-module event log (`events.ts`) and role/session gating (`session.ts`). |
+| **Domain engines (`src/domain/`)** | Side-effect-free TypeScript for roof geometry, yield, policy rules, financing, adoption state, monitoring baselines and report redaction. |
+| **Service adapter (`src/services/`)** | Typed `ServiceAdapter` backed by the fixture, so live APIs can replace the mock without UI rewrites. |
+| **Privacy guardrails** | Per-report field allowlists that fail closed, regional sharing off by default, aggregate-only regional output and suppression of any group under 5 businesses. |
 
 ---
 
 ## Core Features
 
-### 1. 3D Johor Factory Map & Solar Shadow Preview (`/app/explore`)
-Interactive MapLibre GL 3D map of Johor industrial estates with extruded factory footprints, clickable site inspection cards, and live SunCalc solar position and throttled shadow simulation across hours and seasons.
+### 1. Factory map (`/app/explore`)
+MapLibre GL map of the factories with a site card (size, production, demand offset, solar access) and a monthly production vs usage chart. Falls back to an offline schematic map when live tiles are unavailable, so the demo never breaks.
 
-### 2. 3D Energy Studio & Rooftop Sizing (`/app/studio`, `/app/projects/:id`)
-Three.js (`@react-three/fiber` + `@react-three/drei`) 3D rooftop canvas allowing operators to configure solar array placement, inspect obstructions and shading, and compute deterministic kWp capacity, annual kWh yield, and CO₂ avoidance.
+### 2. Smart Assessment (`/app/assessment`)
+Seven-step wizard for existing factories and future developments. Answers can be *Unknown*, and the app ranks the unanswered questions by how much they change each pathway.
 
-### 3. Policy Centre, Evidence Review & Policy Admin (`/app/policy`, `/app/policy-admin`)
-Evaluates factory eligibility and compliance readiness against structured Malaysian renewable energy rules (**Solar ATAP**, **SELCO**, **PPA**), tracks required evidence documents, and lets administrators inspect or draft policy rule revisions.
+### 3. 3D Energy Studio (`/app/studio`)
+Three.js (`@react-three/fiber` + `@react-three/drei`) roof model with usable area, keep-out zones and dimensions. Place single panels, rows or tables, auto-fill the sunny roof, switch 3D / split / roof-plan views, compare before and after, and save design snapshots. Production, bill savings and readiness update live.
 
-### 4. Financing Hub & Execution (`/app/finance`)
-Compares **Cash / CapEx**, **Green Loan**, and **Solar Lease / PPA** options side-by-side with payback, cashflow, and illustrative savings estimates, then transitions directly into financing application execution and lender document-pack tracking.
+### 4. Policy Centre and Policy admin (`/app/policy`, `/admin/policies`)
+Screens the case against Solar ATAP, SELCO, GET, CRESS, GITA and legacy NEM with a rule trace, blockers and the evidence each rule needs. Each programme links to its public source and is marked as partly checked or needing manual review.
 
-### 5. Adoption Roadmap & Audit Trail (`/app/adoption`)
-Stage-gated implementation workflow from assessment sign-off through landlord consent, EPC selection, utility submission, and commissioning — with blocker alerts and an append-only action log.
+### 5. Finance Hub (`/app/finance`)
+Simulator plus ranked comparison of bank loan, cash, solar PPA / leasing, GET and hybrid pathways, with NPV, upfront capital, year-one benefit, payback, 25-year cashflow and sensitivity cases. Figures are indicative, not bank offers.
 
-### 6. Energy Monitor & Operations Copilot (`/app/monitor`)
-Monitors simulated post-installation output against expected baselines, highlights generation dips or inverter alerts, and provides an advisory Operations Copilot that proposes next actions while keeping humans in control.
+### 6. Adoption (`/app/adoption`)
+Procurement steps and an 8-milestone roadmap (assessment, internal review, property confirmation, technical assessment and RFQ, financing, approvals and installation, commissioning and export permission, monitor and verify) with blockers and an activity log.
 
-### 7. Privacy Centre & Audience-Redacted Reports (`/app/privacy`, `/app/reports`)
-Gives SMEs explicit consent controls over what can be shared externally and generates **audience-scoped reports** with strict redaction:
+### 7. Energy Monitor (`/app/monitor`)
+Baseline vs weather-adjusted vs actual generation for an installed site, a diagnosis inbox and a cause review that ranks candidate causes by evidence quality.
 
-```mermaid
-stateDiagram-v2
-    direction LR
+### 8. Reports, sharing and Privacy (`/app/reports`, `/app/privacy`, `/shared/:id`)
+Seven report templates, each scoped to its reader. Regional sharing is off by default, shows exactly what planners would see, and keeps a consent history.
 
-    state "Report Audience Policy" as AUD {
-        SME_OWNER : Full site, financial & operational pack
-        FINANCIER : Bankability, cashflow & evidence pack
-        LANDLORD : Capacity & roof terms only (no bill/finance leaks)
-        MONITOR : Baseline summary & telemetry only
-        REGIONAL : k-anonymised aggregates only (n < 5 suppressed)
-    }
-```
-
-- Every audience is enforced via explicit field allowlists (`isFieldAllowed`) — empty allowlists fail closed.
-- Switching to `REGIONAL` synchronously clears single-site previews and history to prevent cross-context leakage.
-- Print/PDF export isolates the report document cleanly so navigation chrome never leaks onto exported pages.
-
-### 8. IRDA Regional Overview, Barrier Map & Intervention Lab (`/app/regional`)
-Aggregates opted-in SME signals across Johor industrial estates into regional adoption funnels, barrier heatmaps (with `k < 5` group suppression), and an **Intervention Lab** for simulating targeted policy or financing incentives.
-
-### 9. Multi-Site Enterprise Portfolio (`/app/enterprise`)
-Allows multi-factory manufacturing groups to compare roof potential, policy readiness, and payback across all sites in one portfolio view.
+### 9. IRDA Regional (`/regional`, `/regional/map`, `/regional/interventions`)
+Aggregate adoption funnel, barrier counts by zone and industry, and an Intervention Lab that tests a funding budget and support options against the opted-in cohort.
 
 ---
 
 ## Innovation
 
-Generic solar calculators estimate rough kWh on a single web form, spreadsheets hold financing tables, and government agencies rely on slow manual surveys. None of them connects **3D rooftop feasibility → policy evidence → financing execution → post-install monitoring → privacy-safe regional policy intelligence** in one loop.
-
-| Need | Generic Solar Calculators | Spreadsheets & PDFs | Single-Vendor EPC Portals | MaiCoalJiakSun |
+| Need | Solar calculators | Spreadsheets & PDFs | Installer portals | MaiCoalJiakSun |
 |---|---|---|---|---|
-| **Inspect real roof & shading** | Static area input | None | Sales-gated quote | Live 3D MapLibre + Three.js studio with SunCalc shadows |
-| **Verify Malaysian policy & evidence** | Omitted | Scattered PDFs | Verbal advice | Structured rule engine (Solar ATAP / SELCO / PPA) + evidence checklist |
-| **Compare financing fairly** | Simple payback only | Manual formulas | Vendor's own PPA/loan | Side-by-side Cash, Green Loan, and Lease/PPA + execution pack |
-| **Share safely with stakeholders** | Full PDF dump | Manual redaction | None | Built-in audience-redacted reports (`SME`, `FINANCIER`, `LANDLORD`, `MONITOR`, `REGIONAL`) |
-| **Inform regional planners (IRDA)** | None | Delayed surveys | None | Opt-in, k-anonymised (`k >= 5`) barrier map & Intervention Lab |
+| **Fit the system to the real roof** | Roof area typed in | None | Quote after a site visit | 3D roof with keep-outs and panel placement |
+| **Know which scheme applies** | Not covered | Scattered guidelines | Verbal advice | Rule-by-rule screening with sources and evidence list |
+| **Compare ways to pay** | Simple payback | Manual formulas | Their own loan or PPA | Neutral ranking of loan, cash, PPA, GET and hybrid |
+| **Know what still blocks you** | Not covered | Not covered | Not covered | Blockers, readiness and roadmap in one place |
+| **Share safely** | Full PDF | Manual redaction | None | Reports scoped per reader, consent you control |
+| **Help planners target support** | None | Delayed surveys | None | Opt-in aggregate barriers and Intervention Lab |
 
-**What is new:**
-1. **Unified SME-to-Region Loop:** The same workflow that helps an SME factory reach solar commissioning also feeds consented, anonymised barrier telemetry to regional planners.
-2. **Privacy by Architecture:** Audience allowlists and `k >= 5` suppression are enforced deterministically in the domain layer, not as an afterthought.
-3. **Honest Prototype Boundaries:** Synthetic fixture data (`ENERPATH-FIXTURE-1.0.0`), illustrative model savings, and advisory copilot suggestions are transparently distinguished from official regulatory or bank approvals.
+**What is new**
+
+1. **One loop from roof to region.** The same workflow that gets a factory to commissioning also produces the barrier signal IRDA needs, but only with consent and only in groups of 5 or more.
+2. **Neutral by design.** No installer ranking, no referral fee, no sales lead. The app's only output is a better-prepared factory owner.
+3. **Honest about uncertainty.** Unknown answers, "needs evidence" rules and "not ready to commit" states are shown, not hidden behind a single payback number.
 
 ---
 
@@ -301,14 +323,15 @@ Generic solar calculators estimate rough kWh on a single web form, spreadsheets 
 
 ### Illustrative Model Case (Synthetic Fixture: *Kulai Precision Components*)
 
-> **Prototype disclosure:** The figures below are **deterministic model estimates** generated from synthetic fixture `ENERPATH-FIXTURE-1.0.0` to illustrate the decision workflow — they are not measured metered savings from an installed system.
+> **Prototype disclosure:** The figures below are **deterministic model estimates** generated from synthetic fixture `MAICOALJIAKSUN-FIXTURE-1.0.0` to illustrate the decision workflow — they are not measured metered savings from an installed system.
 
 | Illustrative Metric | Model Output (`Kulai Precision Components`) |
 |---|---|
 | **Modelled Rooftop Array Size** | **200 kWp** |
-| **Estimated Annual Bill Savings** | **~RM 103,000 / year** *(before loan repayments)* |
+| **Modelled Annual Generation** | **~270,000 kWh / year** (~22.5% of demand) |
+| **Estimated Avoided Grid Purchases** | **~RM 103,000 / year** *(before loan repayments)* |
 | **Estimated Payback (with RM120k upfront)** | **~3.4 years** |
-| **Estimated CO₂ Avoided** | **~170 tonnes CO₂ / year** |
+| **Estimated CO₂ Avoided** | **~200 tonnes CO₂e / year *(270,000 kWh × 0.74 kg/kWh)*** |
 
 ### Pilot Measurement Framework (Future Validation KPIs)
 
@@ -328,7 +351,7 @@ These KPIs define how a future Johor SME & IRDA pilot will measure real-world im
 
 ### Deterministic Domain & Fixture Provenance
 - All calculations in `src/domain/` are pure TypeScript functions with zero hidden network side effects, ensuring identical inputs always produce identical outputs for reproducible reviews and automated testing.
-- All synthetic Johor site profiles, tariffs, policy rules, financing products, and regional aggregates are versioned in `src/fixtures/enerpath.v1.json` (`ENERPATH-FIXTURE-1.0.0`) and accessed through `src/services/contracts/`.
+- All synthetic Johor site profiles, tariffs, policy rules, financing products, and regional aggregates are versioned in `src/fixtures/maicoaljiaksun.v1.json` (`MAICOALJIAKSUN-FIXTURE-1.0.0`) and accessed through `src/services/contracts/`.
 
 ### Performance & Rendering Safeguards
 - **Shadow throttling (`MapView.tsx`)**: SunCalc shadow updates use a leading+trailing 48 ms throttle so dragging the time-of-day slider stays fluid without starving MapLibre frames.
@@ -372,7 +395,7 @@ npm ci
 npm run dev
 ```
 
-No backend server, database, or secret API keys are required to run the full interactive prototype locally — all workspaces run deterministically over `ENERPATH-FIXTURE-1.0.0`.
+No backend server, database, or secret API keys are required to run the full interactive prototype locally — all workspaces run deterministically over `MAICOALJIAKSUN-FIXTURE-1.0.0`.
 
 ### Production Build & Preview
 
@@ -426,7 +449,7 @@ MaiCoalJiakSun/
 │   │   ├── regional/ · enterprise/   # IRDA Regional Overview, Lab & Portfolio
 │   │   └── auth/ · project/ · projects/ · shared/ · not-found/
 │   ├── fixtures/
-│   │   └── enerpath.v1.json          # Versioned synthetic Johor dataset (ENERPATH-FIXTURE-1.0.0)
+│   │   └── maicoaljiaksun.v1.json       # Versioned synthetic Johor dataset (MAICOALJIAKSUN-FIXTURE-1.0.0)
 │   ├── services/                     # Typed ServiceAdapter & mock implementation
 │   ├── stores/                       # Zustand stores (session, GIS, P02, P04, events)
 │   ├── tests/                        # Deterministic Vitest test suites
@@ -474,7 +497,7 @@ npm run build
 
 - **Balancing 3D visual clarity with browser performance:** Rendering extruded Johor factory rooftops alongside interactive SunCalc shadows required throttling shadow recalculations (48 ms leading+trailing) and isolating `maplibre-gl` and `three` into separate Vite vendor chunks.
 - **Preventing accidental data leakage across audiences:** Treating report redaction as an explicit allowlist per audience — and synchronously clearing single-site state when switching to `REGIONAL` — eliminated an entire class of cross-role leakage bugs.
-- **Keeping prototype honesty crystal clear:** Clearly separating deterministic synthetic estimates (`ENERPATH-FIXTURE-1.0.0`) from official SEDA/ST/TNB determinations or binding bank offers keeps the decision tool trustworthy for both SMEs and judges.
+- **Keeping prototype honesty crystal clear:** Clearly separating deterministic synthetic estimates (`MAICOALJIAKSUN-FIXTURE-1.0.0`) from official SEDA/ST/TNB determinations or binding bank offers keeps the decision tool trustworthy for both SMEs and judges.
 
 ---
 
