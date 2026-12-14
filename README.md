@@ -117,7 +117,7 @@ flowchart LR
 
 | Step | Where | What the user gets |
 |---|---|---|
-| **1. Locate** | Factory map (`/app/explore`) | Their factories on a MapLibre map of the Kulai / Sedenak / EBP9 area, with a quick site card: system size, yearly production, demand offset, solar access and a monthly production vs usage chart. An offline schematic map is used automatically when live tiles cannot load. |
+| **1. Locate** | Factory map (`/app/explore`) | Their factories in a 3D model of the industrial estate (MapLibre + Three.js, with 2D / 3D / orbit views and "zoom to roof"), with a quick site card: system size, yearly production, demand offset, solar access and a monthly production vs usage chart. An offline schematic map is used automatically when live tiles cannot load. |
 | **2. Assess** | Smart Assessment (`/app/assessment`) | A 7-step wizard (site & mode, documents, operations, finance, goals & ESG, enrichment, evidence review) that works for an **existing factory** or a **future development**. Every answer can be marked *Unknown*; the side panel shows how complete the case is and which missing answers matter most for each pathway. |
 | **3. Design** | 3D Energy Studio (`/app/studio`) | A Three.js model of the factory roof with usable-area set-backs, keep-out zones and measured dimensions. Users place panels one by one, as rows or as tables, or auto-fill the sunny part of the roof, and see panel count, kWh/year, energy offset, bill savings and payback update live. A before/after toggle and "why results changed" panel explain every change. |
 | **4. Screen** | Policy Centre (`/app/policy`) | Rule-by-rule screening against Solar ATAP 2026, SELCO (self-consumption) 2026, TNB Green Electricity Tariff (GET), CRESS, GITA and legacy NEM, each linked to its public source. Each rule shows Pass / Conditional / Needs evidence / Fail, plus the exact evidence needed (for example a TNB bill, title or tenancy proof, or a utility connection study). Policy admins can review rule versions under `/admin/policies`. |
@@ -153,29 +153,37 @@ The 200 kWp design produces about **270,000 kWh/year**, offsets about **22.5% of
 
 ### Screenshots
 
+**3D Factory map** — each factory sits in a 3D model of its industrial estate, with the proposed or installed array on the roof and the site card beside it.
+
+![3D Factory map, Factory 01 with proposed 200 kWp array](docs/screenshots/factory-map-3d.jpg)
+
+| Factory 02 · planned EBP9 plot (300 kWp) | Factory 03 · simulated installed site |
+| :---: | :---: |
+| ![Factory 02 planned plot with neighbouring tall building](docs/screenshots/factory-02-planned.jpg) | ![Factory 03 with installed solar](docs/screenshots/factory-03-installed.jpg) |
+
 **3D Energy Studio** — 400 panels placed on the usable roof, with keep-out zone, dimensions and live production results.
 
 | 3D view | Top view |
 | :---: | :---: |
-| ![3D Energy Studio, perspective view](docs/screenshots/studio-3d.png) | ![3D Energy Studio, top view](docs/screenshots/studio-top.png) |
+| ![3D Energy Studio, perspective view](docs/screenshots/studio-3d.jpg) | ![3D Energy Studio, top view](docs/screenshots/studio-top.jpg) |
 
 **Planning and decision**
 
-| Factory map | Smart Assessment |
+| Smart Assessment | Policy Centre |
 | :---: | :---: |
-| ![Factory map with site card and monthly chart](docs/screenshots/factory-map.png) | ![Smart Assessment wizard](docs/screenshots/smart-assessment.png) |
-| **Policy Centre** | **Finance Hub · simulator** |
-| ![Policy Centre rule results](docs/screenshots/policy-centre.png) | ![Finance Hub cashflow simulator](docs/screenshots/finance-simulator.png) |
-| **Finance Hub · compare pathways** | **Adoption roadmap** |
-| ![Pathway comparison with NPV and upfront charts](docs/screenshots/finance-compare.png) | ![Adoption roadmap and readiness](docs/screenshots/adoption-roadmap.png) |
+| ![Smart Assessment wizard](docs/screenshots/smart-assessment.jpg) | ![Policy Centre rule results](docs/screenshots/policy-centre.jpg) |
+| **Finance Hub · simulator** | **Finance Hub · compare pathways** |
+| ![Finance Hub cashflow simulator](docs/screenshots/finance-simulator.jpg) | ![Pathway comparison with NPV and upfront charts](docs/screenshots/finance-compare.jpg) |
 
 **Operations and region**
 
-| Energy Monitor | Reports |
+| Adoption roadmap | Energy Monitor |
 | :---: | :---: |
-| ![Baseline vs actual generation chart](docs/screenshots/energy-monitor.png) | ![Report templates and preview](docs/screenshots/reports.png) |
+| ![Adoption roadmap and readiness](docs/screenshots/adoption-roadmap.jpg) | ![Baseline vs actual generation chart](docs/screenshots/energy-monitor.jpg) |
+| **Reports** | |
+| ![Report templates and preview](docs/screenshots/reports.jpg) | |
 | **IRDA Regional Overview** | **IRDA Intervention Lab** |
-| ![Regional adoption funnel and barriers](docs/screenshots/regional.png) | ![Intervention Lab budget simulation](docs/screenshots/intervention-lab.png) |
+| ![Regional adoption funnel and barriers](docs/screenshots/regional.jpg) | ![Intervention Lab budget simulation](docs/screenshots/intervention-lab.jpg) |
 
 ---
 
